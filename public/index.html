@@ -183,12 +183,8 @@
       </div>
     </header>
 
-    <!-- ===================================================================== -->
-    <!-- MÓDULO A: PAINEL MASTER ADMIN                                         -->
-    <!-- ===================================================================== -->
+    <!-- MÓDULO A: PAINEL MASTER ADMIN -->
     <div id="visao-master" class="hidden max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
-
-      <!-- KPIs Consolidados -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="mom-card rounded-2xl p-5">
           <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Lojas Ativas / Total</div>
@@ -208,11 +204,10 @@
         <div class="mom-card rounded-2xl p-5">
           <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Chamadas IA (Custo Técnico)</div>
           <div id="master-kpi-gemini" class="text-3xl font-black text-[#9D4EDD] mt-1">0</div>
-          <div class="text-xs text-slate-400 mt-1">Requisições Gemini acumuladas</div>
+          <div id="master-kpi-gemini-sub" class="text-xs text-slate-400 mt-1">Requisições Gemini acumuladas</div>
         </div>
       </div>
 
-      <!-- Cadastro de Loja & Suporte -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="mom-card rounded-2xl p-6 lg:col-span-2 space-y-4">
           <div class="flex items-center justify-between">
@@ -226,7 +221,7 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">ID Único da Loja (sem espaços)</label>
-              <input type="text" id="form-loja-id" placeholder="ex: pastel_itu" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              <input type="text" id="form-loja-id" placeholder="ex: pasteldeiturossi" class="mom-input w-full p-2.5 rounded-xl text-sm" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">Nome do Estabelecimento</label>
@@ -265,7 +260,6 @@
           </div>
         </div>
 
-        <!-- Suporte MOM & Chamados -->
         <div class="mom-card rounded-2xl p-6 space-y-4">
           <h2 class="text-lg font-extrabold text-white">Suporte & Relatórios MOM</h2>
           <div>
@@ -288,7 +282,6 @@
         </div>
       </div>
 
-      <!-- Torre de Controle das Lojas -->
       <div class="mom-card rounded-2xl p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -303,30 +296,20 @@
       </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- MÓDULO B: PAINEL OPERACIONAL DO ESTABELECIMENTO                       -->
-    <!-- ===================================================================== -->
+    <!-- MÓDULO B: PAINEL OPERACIONAL DO ESTABELECIMENTO -->
     <div id="visao-loja" class="hidden flex-1 flex flex-col">
 
-      <!-- BANNER QR CODE WHATSAPP -->
-      <div id="box-qrcode" class="hidden bg-rose-950/50 border-b border-rose-500/50 py-5 px-4">
-        <div class="max-w-4xl mx-auto mom-card rounded-2xl p-5 flex flex-col md:flex-row items-center gap-6 border border-rose-500/50">
-          <div id="qrcode-canvas" class="p-3 bg-white rounded-xl shrink-0"></div>
-          <div class="space-y-1.5 text-center md:text-left">
-            <span id="badge-qr-topo" class="inline-block bg-rose-600 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase">WhatsApp Desconectado</span>
-            <h2 id="titulo-qr" class="text-xl font-extrabold text-white">Escaneie o QR Code para ativar o atendimento</h2>
-            <p id="desc-qr" class="text-slate-300 text-sm">
-              Abra o <strong>WhatsApp Business</strong> no celular da loja, toque em <strong>Dispositivos conectados &gt; Conectar um dispositivo</strong> e aponte a câmera para o código ao lado.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <!-- BARRA DE NAVEGAÇÃO & CONTROLE RÁPIDO -->
+      <!-- BARRA DE NAVEGAÇÃO (PEDIDOS & COMANDAS EM 1º + ABA WHATSAPP EXCLUSIVA) -->
       <nav class="bg-[#151D2B] border-b border-[#25334D]">
         <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap gap-1.5">
-            <button onclick="mudarAba('operacao')" id="tab-operacao" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn">
+            <button onclick="mudarAba('pedidos')" id="tab-pedidos" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn">
+              Pedidos & Comandas <span id="badge-pedidos" class="hidden ml-1 bg-[#0D131D] text-[#1CC6FF] text-xs font-black px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button onclick="mudarAba('whatsapp')" id="tab-whatsapp" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              WhatsApp <span id="badge-wpp-aba" class="ml-1 text-[11px] font-extrabold text-rose-400">●</span>
+            </button>
+            <button onclick="mudarAba('operacao')" id="tab-operacao" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Operação & Horários
             </button>
             <button onclick="mudarAba('cardapio')" id="tab-cardapio" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
@@ -338,20 +321,8 @@
             <button onclick="mudarAba('pagamentos')" id="tab-pagamentos" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Pagamentos, Pix & Cupons
             </button>
-            <button onclick="mudarAba('pedidos')" id="tab-pedidos" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              Pedidos & Comandas <span id="badge-pedidos" class="hidden ml-1 bg-[#1CC6FF] text-slate-950 text-xs font-black px-2 py-0.5 rounded-full">0</span>
-            </button>
             <button onclick="mudarAba('registros')" id="tab-registros" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Ocorrências & Logs <span id="badge-ocorrencias" class="hidden ml-1 bg-rose-600 text-white text-xs px-2 py-0.5 rounded-full">0</span>
-            </button>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <div id="badge-wpp" class="px-3 py-1.5 rounded-xl font-bold text-xs bg-[#0D131D] text-slate-300 border border-[#25334D]">
-              WhatsApp: Verificando...
-            </div>
-            <button onclick="trocarNumeroWhatsApp()" class="px-3 py-1.5 rounded-xl font-bold text-xs bg-purple-600/20 text-purple-300 border border-purple-500/40 hover:bg-purple-600/30">
-              Trocar Número
             </button>
           </div>
         </div>
@@ -360,12 +331,59 @@
       <!-- CONTEÚDO DAS ABAS -->
       <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
 
-        <!-- =============================================================== -->
-        <!-- ABA 1: OPERAÇÃO, PAUSA DE EMERGÊNCIA, RITMO E HORÁRIOS          -->
-        <!-- =============================================================== -->
-        <section id="sec-operacao" class="aba-sec space-y-6">
+        <!-- ABA 1 (PRIMEIRA): PEDIDOS FECHADOS VIA IA & COMANDAS -->
+        <section id="sec-pedidos" class="aba-sec space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Pedidos Fechados no WhatsApp & Impressão Térmica</h2>
+                <p class="text-xs text-slate-400">Acompanhe status do Pix, observação de maquininha/troco e avise o cliente com 1 clique quando sair para entrega.</p>
+              </div>
+            </div>
+            <div id="lista-pedidos-loja" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <p class="text-slate-500 text-sm">Nenhum pedido estruturado recebido ainda.</p>
+            </div>
+          </div>
+        </section>
 
-          <!-- PAUSA PROGRAMADA / BOTÃO DE EMERGÊNCIA -->
+        <!-- ABA ESPECÍFICA: WHATSAPP (QR CODE & TROCAR NÚMERO) -->
+        <section id="sec-whatsapp" class="aba-sec hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Conexão do WhatsApp no Celular</h2>
+                <p class="text-xs text-slate-400">Gere ou escaneie o QR Code para conectar o WhatsApp Business da loja ou trocar o número quando necessário.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div id="badge-wpp" class="px-3.5 py-2 rounded-xl font-bold text-xs bg-[#0D131D] text-slate-300 border border-[#25334D]">
+                  WhatsApp: Verificando...
+                </div>
+                <button onclick="trocarNumeroWhatsApp()" class="px-4 py-2 rounded-xl font-extrabold text-xs bg-purple-600/20 text-purple-300 border border-purple-500/40 hover:bg-purple-600/30">
+                  🔄 Trocar Número / Gerar Novo QR Code
+                </button>
+              </div>
+            </div>
+
+            <div id="box-qrcode" class="bg-[#0D131D] rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 border border-[#25334D]">
+              <div id="qrcode-canvas" class="p-3 bg-white rounded-xl shrink-0 min-w-[224px] min-h-[224px] flex items-center justify-center">
+                <span class="text-xs font-bold text-slate-700 text-center px-2">Aguardando QR Code do robô...</span>
+              </div>
+              <div class="space-y-2 text-center md:text-left">
+                <span id="badge-qr-topo" class="inline-block bg-rose-600 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase">WhatsApp Desconectado</span>
+                <h3 id="titulo-qr" class="text-xl font-extrabold text-white">Escaneie o QR Code para ativar o atendimento</h3>
+                <p id="desc-qr" class="text-slate-300 text-sm leading-relaxed">
+                  Abra o <strong>WhatsApp Business</strong> no celular da loja, toque em <strong>Dispositivos conectados &gt; Conectar um dispositivo</strong> e aponte a câmera para o código ao lado.
+                </p>
+                <p class="text-xs text-slate-400 pt-1">
+                  Se precisar conectar outro celular ou número, clique em <strong>Trocar Número / Gerar Novo QR Code</strong> acima.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA: OPERAÇÃO, PAUSA DE EMERGÊNCIA, RITMO E HORÁRIOS -->
+        <section id="sec-operacao" class="aba-sec hidden space-y-6">
           <div class="mom-card rounded-2xl p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border border-rose-500/30">
             <div>
               <div class="flex items-center gap-2">
@@ -394,7 +412,6 @@
             </div>
           </div>
 
-          <!-- RITMO DA COZINHA / MODO CHUVA -->
           <div class="mom-card rounded-2xl p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -447,7 +464,6 @@
             </div>
           </div>
 
-          <!-- MODO PRESENÇA & GRADE SEMANAL -->
           <div class="mom-card rounded-2xl p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
               <h2 class="text-lg font-extrabold text-white">Abrir apenas com o Painel aberto no navegador?</h2>
@@ -489,12 +505,8 @@
           </div>
         </section>
 
-        <!-- =============================================================== -->
-        <!-- ABA 2: CARDÁPIO, IDENTIDADE & ITENS ESGOTADOS HOJE              -->
-        <!-- =============================================================== -->
+        <!-- ABA: CARDÁPIO & IDENTIDADE -->
         <section id="sec-cardapio" class="aba-sec hidden space-y-6">
-
-          <!-- IDENTIDADE DA LOJA E NOME DA ATENDENTE -->
           <div class="mom-card rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
             <div class="flex items-center justify-between gap-4 bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
               <div class="flex items-center gap-3.5">
@@ -530,7 +542,6 @@
             </div>
           </div>
 
-          <!-- ITENS ESGOTADOS HOJE -->
           <div class="mom-card rounded-2xl p-6 space-y-3 border border-amber-500/30">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -544,7 +555,6 @@
             <input type="text" id="itensEsgotadosHoje" placeholder="Ex: Pastel de Camarão, Coca-Cola 2L, Catupiry Original" class="mom-input w-full p-3 rounded-xl text-sm font-bold text-amber-200" />
           </div>
 
-          <!-- CHECKLIST DE CARDÁPIO & UPLOAD UNIVERSAL -->
           <div class="mom-card rounded-2xl p-6 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -629,9 +639,7 @@
           </div>
         </section>
 
-        <!-- =============================================================== -->
-        <!-- ABA 3: ENTREGA & TAXAS (BAIRRO OU KM + PEDIDO MÍNIMO)           -->
-        <!-- =============================================================== -->
+        <!-- ABA: ENTREGA & TAXAS -->
         <section id="sec-entrega" class="aba-sec hidden space-y-6">
           <div class="mom-card rounded-2xl p-6 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -694,9 +702,7 @@
           </div>
         </section>
 
-        <!-- =============================================================== -->
-        <!-- ABA 4: PAGAMENTOS, PIX AUTOMÁTICO, MAQUININHA, TROCO & CUPONS -->
-        <!-- =============================================================== -->
+        <!-- ABA: PAGAMENTOS & CUPONS -->
         <section id="sec-pagamentos" class="aba-sec hidden space-y-6">
           <div class="mom-card rounded-2xl p-6 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -733,7 +739,6 @@
               </label>
             </div>
 
-            <!-- Provedor Pix Prático -->
             <div class="space-y-4 bg-[#0D131D] p-5 rounded-xl border border-[#25334D]">
               <div>
                 <label class="block text-xs font-extrabold uppercase tracking-wider text-[#1CC6FF] mb-2">Provedor Pix Prático (Ativação Rápida)</label>
@@ -785,35 +790,19 @@
               </div>
             </div>
 
-            <!-- CUPONS DE DESCONTO -->
             <div class="space-y-2 bg-[#0D131D] p-5 rounded-xl border border-[#25334D]">
               <label class="block text-xs font-extrabold uppercase tracking-wider text-[#9D4EDD]">🎟️ Cupons de Desconto Ativos (Pedido Inteiro ou por Item)</label>
               <p class="text-xs text-slate-400">
                 Cadastre 1 cupom por linha. Exemplos:<br>
-                • No pedido inteiro: <code>PRIMEIRACOMPRA: 10% | minimo: 30 | escopo: total</code> ou <code>LIVE10: R$ 10 | minimo: 50 | escopo: total</code><br>
-                • Em item específico: <code>REFRIGRATIS: R$ 8 | minimo: 45 | escopo: item(Refrigerante)</code>
+- No pedido inteiro: <code>PRIMEIRACOMPRA: 10% | minimo: 30 | escopo: total</code> ou <code>LIVE10: R$ 10 | minimo: 50 | escopo: total</code><br>
+- Em item específico: <code>REFRIGRATIS: R$ 8 | minimo: 45 | escopo: item(Refrigerante)</code>
               </p>
               <textarea id="cuponsAtivos" rows="4" placeholder="PRIMEIRACOMPRA: 10% | minimo: 30 | escopo: total&#10;LIVE10: R$ 10 | minimo: 50 | escopo: total" class="mom-input w-full p-3 rounded-xl text-xs font-mono"></textarea>
             </div>
           </div>
         </section>
 
-        <!-- ABA 5: PEDIDOS FECHADOS VIA IA & COMANDAS -->
-        <section id="sec-pedidos" class="aba-sec hidden space-y-6">
-          <div class="mom-card rounded-2xl p-6 space-y-4">
-            <div class="flex items-center justify-between">
-              <div>
-                <h2 class="text-lg font-extrabold text-white">Pedidos Fechados no WhatsApp & Impressão Térmica</h2>
-                <p class="text-xs text-slate-400">Acompanhe status do Pix, observação de maquininha/troco e avise o cliente com 1 clique quando sair para entrega.</p>
-              </div>
-            </div>
-            <div id="lista-pedidos-loja" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <p class="text-slate-500 text-sm">Nenhum pedido estruturado recebido ainda.</p>
-            </div>
-          </div>
-        </section>
-
-        <!-- ABA 6: OCORRÊNCIAS & REGISTROS -->
+        <!-- ABA: REGISTROS -->
         <section id="sec-registros" class="aba-sec hidden space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div class="mom-card p-5 rounded-2xl">
@@ -1200,7 +1189,9 @@
         totalFaturamento += fatLoja;
         totalGemini += Number(met.chamadasGemini || 0);
 
-        const pcOnline = status.botHeartbeat && (Date.now() - status.botHeartbeat < 90000);
+        const hbBot = Number(status.botHeartbeat || loja.botHeartbeat || 0);
+        const pcOnline = hbBot && (Date.now() - hbBot < 90000);
+        const wppOnline = !!(wpp.conectado || status.status === "conectado");
 
         let badgeLicenca = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400">Ativa (${diasRestantes}d)</span>`;
         if (expirada) {
@@ -1253,7 +1244,7 @@
 
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <div class="flex items-center gap-2">
-                <span class="${wpp.conectado ? 'text-emerald-400' : 'text-rose-400'} font-bold">● WPP ${wpp.conectado ? 'Online' : 'Offline'}</span>
+                <span class="${wppOnline ? 'text-emerald-400' : 'text-rose-400'} font-bold">● WPP ${wppOnline ? 'Online' : 'Offline'}</span>
                 <span class="${pcOnline ? 'text-emerald-400' : 'text-slate-500'} font-bold">● PC ${pcOnline ? 'Ativo' : 'Parado'}</span>
               </div>
               <div class="flex flex-wrap gap-1.5">
@@ -1383,14 +1374,82 @@ pause
     }
 
     // =========================================================================
-    // PAINEL OPERACIONAL DA LOJA
+    // PAINEL OPERACIONAL DA LOJA + ABA WHATSAPP (QR CODE & TROCAR NÚMERO)
     // =========================================================================
+    let estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
+    let ultimoQrDesenhado = "";
+
+    function renderizarEstadoWhatsappNoPainel() {
+      const canvasQr = document.getElementById("qrcode-canvas");
+      const badgeWpp = document.getElementById("badge-wpp");
+      const badgeWppAba = document.getElementById("badge-wpp-aba");
+      const badgeQrTopo = document.getElementById("badge-qr-topo");
+      const tituloQr = document.getElementById("titulo-qr");
+      const descQr = document.getElementById("desc-qr");
+
+      const qrAtivo = (estadoWppLoja.qrCode || "").trim();
+      const st = (estadoWppLoja.status || "").toLowerCase();
+      const estaConectado = !!(estadoWppLoja.conectado || st === "conectado" || st === "autenticado");
+      const estaReiniciando = st === "reiniciando_qr" || st === "trocando";
+
+      if (estaReiniciando && !qrAtivo) {
+        ultimoQrDesenhado = "";
+        canvasQr.innerHTML = "<div class='p-4 text-xs font-bold text-slate-900 text-center'>Gerando novo QR Code...<br>Aguarde alguns segundos.</div>";
+        badgeQrTopo.className = "inline-block bg-amber-500 text-slate-950 text-xs font-extrabold px-3 py-1 rounded-full uppercase";
+        badgeQrTopo.innerText = "Gerando Novo QR Code";
+        tituloQr.innerText = "Aguarde: gerando novo QR Code para troca de número...";
+        descQr.innerText = "O robô está preparando um novo QR Code. Assim que ele surgir ao lado, escaneie com o WhatsApp Business.";
+        badgeWpp.className = "px-3.5 py-2 rounded-xl font-bold text-xs bg-amber-500/20 text-amber-300 animate-pulse";
+        badgeWpp.innerText = "WhatsApp: Gerando QR Code...";
+        if (badgeWppAba) badgeWppAba.className = "ml-1 text-[11px] font-extrabold text-amber-300";
+      } else if (estaConectado && !qrAtivo) {
+        ultimoQrDesenhado = "";
+        canvasQr.innerHTML = "<div class='p-4 text-xs font-bold text-emerald-700 text-center'>✅ WhatsApp Conectado!<br>Clique em Trocar Número se quiser gerar outro QR Code.</div>";
+        badgeQrTopo.className = "inline-block bg-emerald-600 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase";
+        badgeQrTopo.innerText = "WhatsApp Conectado";
+        const numTxt = estadoWppLoja.numero ? ` (+${estadoWppLoja.numero})` : "";
+        tituloQr.innerText = `Atendimento conectado${numTxt}`;
+        descQr.innerText = "Seu WhatsApp Business está conectado e respondendo automaticamente. Caso precise trocar de aparelho ou número, clique em 'Trocar Número / Gerar Novo QR Code'.";
+        badgeWpp.className = "px-3.5 py-2 rounded-xl font-bold text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        badgeWpp.innerText = `WhatsApp: Online ✅${numTxt}`;
+        if (badgeWppAba) badgeWppAba.className = "ml-1 text-[11px] font-extrabold text-emerald-400";
+      } else if (qrAtivo) {
+        badgeQrTopo.className = "inline-block bg-rose-600 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase";
+        badgeQrTopo.innerText = "QR Code Pronto para Leitura";
+        tituloQr.innerText = "Escaneie o QR Code para ativar o atendimento";
+        descQr.innerHTML = "Abra o <strong>WhatsApp Business</strong> no celular da loja, toque em <strong>Dispositivos conectados &gt; Conectar um dispositivo</strong> e aponte a câmera para o QR Code ao lado.";
+        badgeWpp.className = "px-3.5 py-2 rounded-xl font-bold text-xs bg-rose-600 text-white animate-pulse";
+        badgeWpp.innerText = "WhatsApp: Ler QR Code";
+        if (badgeWppAba) badgeWppAba.className = "ml-1 text-[11px] font-extrabold text-rose-400";
+
+        if (qrAtivo !== ultimoQrDesenhado) {
+          ultimoQrDesenhado = qrAtivo;
+          canvasQr.innerHTML = "";
+          new QRCode(canvasQr, { text: qrAtivo, width: 200, height: 200 });
+        }
+      } else {
+        ultimoQrDesenhado = "";
+        canvasQr.innerHTML = "<span class='text-xs font-bold text-slate-700 text-center px-2'>Robô offline no PC.<br>Inicie o bot ou clique em Trocar Número / Gerar Novo QR Code.</span>";
+        badgeQrTopo.className = "inline-block bg-slate-700 text-slate-200 text-xs font-extrabold px-3 py-1 rounded-full uppercase";
+        badgeQrTopo.innerText = "Aguardando Robô";
+        tituloQr.innerText = "Conecte o WhatsApp pela aba WhatsApp";
+        descQr.innerText = "Verifique se o bot está rodando no computador da loja ou clique em 'Trocar Número / Gerar Novo QR Code' para solicitar um novo código.";
+        badgeWpp.className = "px-3.5 py-2 rounded-xl font-bold text-xs bg-[#0D131D] text-slate-400 border border-[#25334D]";
+        badgeWpp.innerText = "WhatsApp: Robô Offline no PC";
+        if (badgeWppAba) badgeWppAba.className = "ml-1 text-[11px] font-extrabold text-rose-400";
+      }
+    }
+
     function abrirPainelDaLoja(id) {
       lojaAtualId = id;
+      estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
+      ultimoQrDesenhado = "";
+
       document.getElementById("visao-master").classList.add("hidden");
       document.getElementById("tela-bloqueio").classList.add("hidden");
       document.getElementById("visao-loja").classList.remove("hidden");
       document.getElementById("box-status-loja").classList.remove("hidden");
+      mudarAba("pedidos");
 
       if (isMaster) {
         document.getElementById("btn-voltar-master").classList.remove("hidden");
@@ -1447,43 +1506,28 @@ pause
         }
       });
 
+      db.ref(`mom_clientes/${id}/qrCode`).on("value", (snap) => {
+        estadoWppLoja.qrCode = snap.val() || "";
+        renderizarEstadoWhatsappNoPainel();
+      });
+
+      db.ref(`mom_clientes/${id}/status`).on("value", (snap) => {
+        const stVal = snap.val();
+        if (typeof stVal === "string") {
+          estadoWppLoja.status = stVal;
+        } else if (stVal && typeof stVal === "object") {
+          estadoWppLoja.status = stVal.status || estadoWppLoja.status;
+        }
+        renderizarEstadoWhatsappNoPainel();
+      });
+
       db.ref(`mom_clientes/${id}/whatsapp`).on("value", (snap) => {
         const wpp = snap.val() || {};
-        const boxQr = document.getElementById("box-qrcode");
-        const canvasQr = document.getElementById("qrcode-canvas");
-        const badgeWpp = document.getElementById("badge-wpp");
-        const badgeQrTopo = document.getElementById("badge-qr-topo");
-        const tituloQr = document.getElementById("titulo-qr");
-        const descQr = document.getElementById("desc-qr");
-
-        if (wpp.trocando) {
-          boxQr.classList.remove("hidden");
-          canvasQr.innerHTML = "<div class='p-6 text-xs font-bold text-slate-900 text-center'>Desconectando número anterior...<br>Aguarde alguns segundos.</div>";
-          badgeQrTopo.innerText = "Trocando Número";
-          tituloQr.innerText = "Gerando novo QR Code...";
-          descQr.innerText = "Encerrando conexão antiga. Assim que o novo código aparecer, escaneie com o celular.";
-          badgeWpp.className = "px-3 py-1.5 rounded-xl font-bold text-xs bg-amber-500/20 text-amber-300 animate-pulse";
-          badgeWpp.innerText = "WhatsApp: Desconectando...";
-        } else if (wpp.conectado) {
-          boxQr.classList.add("hidden");
-          canvasQr.innerHTML = "";
-          const numTxt = wpp.numero ? ` (+${wpp.numero})` : "";
-          badgeWpp.className = "px-3 py-1.5 rounded-xl font-bold text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
-          badgeWpp.innerText = `WhatsApp: Online ✅${numTxt}`;
-        } else if (wpp.qr) {
-          boxQr.classList.remove("hidden");
-          canvasQr.innerHTML = "";
-          badgeQrTopo.innerText = "WhatsApp Desconectado";
-          tituloQr.innerText = "Escaneie o QR Code para ativar o atendimento";
-          descQr.innerHTML = "Abra o <strong>WhatsApp Business</strong>, toque em <strong>Dispositivos conectados &gt; Conectar um dispositivo</strong> e aponte a câmera.";
-          new QRCode(canvasQr, { text: wpp.qr, width: 200, height: 200 });
-          badgeWpp.className = "px-3 py-1.5 rounded-xl font-bold text-xs bg-rose-600 text-white animate-pulse";
-          badgeWpp.innerText = "WhatsApp: Ler QR Code";
-        } else {
-          boxQr.classList.add("hidden");
-          badgeWpp.className = "px-3 py-1.5 rounded-xl font-bold text-xs bg-[#0D131D] text-slate-400 border border-[#25334D]";
-          badgeWpp.innerText = "WhatsApp: Robô Offline no PC";
-        }
+        if (wpp.qr) estadoWppLoja.qrCode = wpp.qr;
+        if (wpp.trocando) estadoWppLoja.status = "reiniciando_qr";
+        estadoWppLoja.conectado = !!wpp.conectado;
+        estadoWppLoja.numero = wpp.numero || "";
+        renderizarEstadoWhatsappNoPainel();
       });
 
       db.ref(`mom_clientes/${id}/config`).on("value", (snap) => {
@@ -1918,8 +1962,12 @@ ${pedido.resumo || ""}
 
     function trocarNumeroWhatsApp() {
       if (!lojaAtualId) return;
-      if (!confirm("Deseja desconectar o WhatsApp atual para conectar um novo número via QR Code?")) return;
-      db.ref(`mom_clientes/${lojaAtualId}/comandos/trocarWhatsApp`).set(Date.now());
+      if (!confirm("Deseja desconectar o WhatsApp atual para gerar um novo QR Code e conectar outro número?")) return;
+      estadoWppLoja.qrCode = "";
+      estadoWppLoja.conectado = false;
+      estadoWppLoja.status = "reiniciando_qr";
+      renderizarEstadoWhatsappNoPainel();
+      db.ref(`mom_clientes/${lojaAtualId}/comandos/reiniciarQr`).set(true);
     }
 
     function definirModoDemanda(modo) {
@@ -2147,6 +2195,9 @@ ${pedido.resumo || ""}
         btn.className = "aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white";
       });
       document.getElementById(`tab-${nome}`).className = "aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn";
+      if (nome === "whatsapp") {
+        renderizarEstadoWhatsappNoPainel();
+      }
     }
 
     setInterval(() => {
