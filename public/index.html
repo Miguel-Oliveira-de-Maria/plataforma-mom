@@ -299,7 +299,7 @@
     <!-- MÓDULO B: PAINEL OPERACIONAL DO ESTABELECIMENTO -->
     <div id="visao-loja" class="hidden flex-1 flex flex-col">
 
-      <!-- BARRA DE NAVEGAÇÃO (PEDIDOS & COMANDAS EM 1º + ABA WHATSAPP EXCLUSIVA) -->
+      <!-- BARRA DE NAVEGAÇÃO -->
       <nav class="bg-[#151D2B] border-b border-[#25334D]">
         <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap gap-1.5">
@@ -311,6 +311,9 @@
             </button>
             <button onclick="mudarAba('operacao')" id="tab-operacao" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Operação & Horários
+            </button>
+            <button onclick="mudarAba('atendimento')" id="tab-atendimento" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Atendimento Humano
             </button>
             <button onclick="mudarAba('cardapio')" id="tab-cardapio" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Cardápio & Identidade
@@ -331,7 +334,7 @@
       <!-- CONTEÚDO DAS ABAS -->
       <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
 
-        <!-- ABA 1 (PRIMEIRA): PEDIDOS FECHADOS VIA IA & COMANDAS -->
+        <!-- ABA 1: PEDIDOS FECHADOS VIA IA & COMANDAS -->
         <section id="sec-pedidos" class="aba-sec space-y-6">
           <div class="mom-card rounded-2xl p-6 space-y-4">
             <div class="flex items-center justify-between">
@@ -346,7 +349,7 @@
           </div>
         </section>
 
-        <!-- ABA ESPECÍFICA: WHATSAPP (QR CODE & TROCAR NÚMERO) -->
+        <!-- ABA WHATSAPP (QR CODE & TROCAR NÚMERO) -->
         <section id="sec-whatsapp" class="aba-sec hidden space-y-6">
           <div class="mom-card rounded-2xl p-6 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
@@ -501,6 +504,77 @@
                 </thead>
                 <tbody id="tabela-horarios" class="divide-y divide-[#25334D]/60 text-sm"></tbody>
               </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA: ATENDIMENTO HUMANO -->
+        <section id="sec-atendimento" class="aba-sec hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Atendimento Humano & Contatos Alternativos</h2>
+                <p class="text-xs text-slate-400">Defina se a loja tem pessoa para atender no WhatsApp, por quanto tempo o robô pausa e como orientar clientes quando não houver atendimento humano no chat.</p>
+              </div>
+              <button onclick="salvarConfigLoja(true)" class="mom-gradient-btn px-5 py-2.5 rounded-xl text-sm shadow">
+                Salvar Atendimento Humano
+              </button>
+            </div>
+
+            <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2">
+              <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="chk-tem-atendente-whatsapp" onchange="atualizarEstadoAbaAtendimento()" class="w-5 h-5 accent-[#1CC6FF]" />
+                <span class="text-sm font-extrabold text-white">A loja possui atendente humano para atender no WhatsApp?</span>
+              </label>
+              <p class="text-xs text-slate-400 pl-8">
+                Se marcado, o robô pode pausar na conversa e acionar o atendente humano no WhatsApp. Se desmarcado, quando houver problema ou ocorrência fora do alcance do bot, orienta o cliente a ligar ou ir pessoalmente à loja.
+              </p>
+            </div>
+
+            <div id="bloco-config-humano-whatsapp" class="bg-[#0D131D] p-5 rounded-xl border-l-4 border-[#9D4EDD] border border-[#25334D] space-y-4 transition-opacity">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Por quantos minutos o robô deve ficar parado sem responder?</label>
+                  <input type="number" id="atend-pausa-min" min="1" max="1440" value="20" class="mom-input w-full p-3 rounded-xl text-sm font-bold" />
+                  <p class="text-[11px] text-slate-400 mt-1">Tempo em que o bot fica silencioso na conversa após intervenção/chamado humano.</p>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Disponibilidade do atendente humano</label>
+                  <select id="atend-modo-horario" onchange="atualizarEstadoAbaAtendimento()" class="mom-input w-full p-3 rounded-xl text-sm font-bold">
+                    <option value="mesmo_horario_loja">Mesmo horário de funcionamento da loja</option>
+                    <option value="horario_especifico">Horário específico</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="bloco-horario-especifico-humano" class="hidden">
+                <label class="block text-xs font-bold text-slate-300 mb-1">Qual o horário do atendente humano no WhatsApp?</label>
+                <input type="text" id="atend-horario-especifico" placeholder="Ex: Seg a Sex das 18h às 23h" class="mom-input w-full p-3 rounded-xl text-sm" />
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                <label class="flex items-center gap-3 cursor-pointer bg-[#151D2B] p-3 rounded-xl border border-[#25334D]">
+                  <input type="checkbox" id="atend-chamar-nao-resolver" checked class="w-4 h-4 accent-[#1CC6FF]" />
+                  <span class="text-xs font-bold text-slate-200">Chamar atendente humano quando o robô não conseguir resolver</span>
+                </label>
+
+                <label class="flex items-center gap-3 cursor-pointer bg-[#151D2B] p-3 rounded-xl border border-[#25334D]">
+                  <input type="checkbox" id="atend-alerta-sonoro" checked class="w-4 h-4 accent-[#9D4EDD]" />
+                  <span class="text-xs font-bold text-slate-200">Emitir alerta / som no painel quando chamar atendente humano</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#0D131D] p-5 rounded-xl border border-[#25334D]">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Telefone da loja (quando não há atendente no WhatsApp)</label>
+                <input type="text" id="atend-telefone-contato" placeholder="Ex: (19) 99017-7772" class="mom-input w-full p-3 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Endereço da loja (para ida presencial)</label>
+                <input type="text" id="atend-endereco-contato" placeholder="Ex: Rua / Bairro / Número" class="mom-input w-full p-3 rounded-xl text-sm" />
+              </div>
             </div>
           </div>
         </section>
@@ -913,6 +987,16 @@
       avisoExtra: "",
       infoEndereco: "",
       urlCardapioOnline: "",
+      atendimento: {
+        temAtendenteWhatsapp: false,
+        pausaHumanaMin: 20,
+        chamarHumanoAoFalhar: true,
+        modoHorarioHumano: "mesmo_horario_loja",
+        horarioHumano: "mesmo horário de funcionamento da loja",
+        alertaSonoroHumano: true,
+        telefoneContato: "",
+        enderecoContato: ""
+      },
       fontes: {
         linkOnline: true,
         fotoImpresso: false,
@@ -954,6 +1038,30 @@
         "6": { ativo: true, inicio: "18:00", fim: "23:00" }
       }
     };
+
+    function atualizarEstadoAbaAtendimento() {
+      const temHumano = document.getElementById("chk-tem-atendente-whatsapp").checked;
+      const bloco = document.getElementById("bloco-config-humano-whatsapp");
+      const inputPausa = document.getElementById("atend-pausa-min");
+      const selModo = document.getElementById("atend-modo-horario");
+      const chkChamar = document.getElementById("atend-chamar-nao-resolver");
+      const chkSom = document.getElementById("atend-alerta-sonoro");
+      const blocoEsp = document.getElementById("bloco-horario-especifico-humano");
+      const inputEsp = document.getElementById("atend-horario-especifico");
+
+      bloco.style.opacity = temHumano ? "1" : "0.5";
+      inputPausa.disabled = !temHumano;
+      selModo.disabled = !temHumano;
+      chkChamar.disabled = !temHumano;
+      chkSom.disabled = !temHumano;
+      inputEsp.disabled = !temHumano;
+
+      if (temHumano && selModo.value === "horario_especifico") {
+        blocoEsp.classList.remove("hidden");
+      } else {
+        blocoEsp.classList.add("hidden");
+      }
+    }
 
     auth.onAuthStateChanged((user) => {
       if (!user) {
@@ -1374,7 +1482,7 @@ pause
     }
 
     // =========================================================================
-    // PAINEL OPERACIONAL DA LOJA + ABA WHATSAPP (QR CODE & TROCAR NÚMERO)
+    // PAINEL OPERACIONAL DA LOJA + ABA WHATSAPP + ABA ATENDIMENTO HUMANO
     // =========================================================================
     let estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
     let ultimoQrDesenhado = "";
@@ -1536,6 +1644,7 @@ pause
           configAtual = {
             ...configAtual,
             ...v,
+            atendimento: { ...configAtual.atendimento, ...(v.atendimento || {}) },
             fontes: { ...configAtual.fontes, ...(v.fontes || {}) },
             entrega: { ...configAtual.entrega, ...(v.entrega || {}) },
             pagamentos: { ...configAtual.pagamentos, ...(v.pagamentos || {}) }
@@ -1555,6 +1664,16 @@ pause
         document.getElementById("avisoExtra").value = configAtual.avisoExtra || "";
         document.getElementById("infoEnderecoLoja").value = configAtual.infoEndereco || "";
         document.getElementById("urlCardapioOnline").value = configAtual.urlCardapioOnline || "";
+
+        document.getElementById("chk-tem-atendente-whatsapp").checked = configAtual.atendimento.temAtendenteWhatsapp === true;
+        document.getElementById("atend-pausa-min").value = configAtual.atendimento.pausaHumanaMin ?? configAtual.pausaHumanaMin ?? 20;
+        document.getElementById("atend-chamar-nao-resolver").checked = configAtual.atendimento.chamarHumanoAoFalhar !== false;
+        document.getElementById("atend-modo-horario").value = configAtual.atendimento.modoHorarioHumano || "mesmo_horario_loja";
+        document.getElementById("atend-horario-especifico").value = configAtual.atendimento.horarioHumano || "";
+        document.getElementById("atend-alerta-sonoro").checked = configAtual.atendimento.alertaSonoroHumano !== false;
+        document.getElementById("atend-telefone-contato").value = configAtual.atendimento.telefoneContato || "";
+        document.getElementById("atend-endereco-contato").value = configAtual.atendimento.enderecoContato || "";
+        atualizarEstadoAbaAtendimento();
 
         document.getElementById("chk-fonte-link").checked = !!configAtual.fontes.linkOnline;
         document.getElementById("chk-fonte-foto").checked = !!configAtual.fontes.fotoImpresso;
@@ -2072,7 +2191,27 @@ ${pedido.resumo || ""}
       document.getElementById("labelModoPresenca").innerText = configAtual.modoPresenca ? "SIM" : "NÃO";
       configAtual.tempoPreparo = document.getElementById("tempoPreparo").value || "20 a 30 minutos";
       configAtual.tempoEnvio = document.getElementById("tempoEnvio").value || "35 a 50 minutos";
-      configAtual.pausaHumanaMin = Number(document.getElementById("pausaHumanaMin").value) || 20;
+
+      const temHumano = document.getElementById("chk-tem-atendente-whatsapp").checked;
+      const pausaAtend = Math.max(1, Number(document.getElementById("atend-pausa-min").value) || Number(document.getElementById("pausaHumanaMin").value) || 20);
+      const modoHorarioHum = document.getElementById("atend-modo-horario").value || "mesmo_horario_loja";
+
+      configAtual.pausaHumanaMin = pausaAtend;
+      document.getElementById("pausaHumanaMin").value = pausaAtend;
+
+      configAtual.atendimento = {
+        temAtendenteWhatsapp: temHumano,
+        pausaHumanaMin: pausaAtend,
+        chamarHumanoAoFalhar: temHumano ? document.getElementById("atend-chamar-nao-resolver").checked : false,
+        modoHorarioHumano: modoHorarioHum,
+        horarioHumano: modoHorarioHum === "horario_especifico"
+          ? (document.getElementById("atend-horario-especifico").value.trim() || "mesmo horário de funcionamento da loja")
+          : "mesmo horário de funcionamento da loja",
+        alertaSonoroHumano: temHumano ? document.getElementById("atend-alerta-sonoro").checked : false,
+        telefoneContato: document.getElementById("atend-telefone-contato").value.trim(),
+        enderecoContato: document.getElementById("atend-endereco-contato").value.trim()
+      };
+
       configAtual.followUpAtivo = document.getElementById("chk-followup").checked;
       configAtual.aceitarAgendamento = document.getElementById("chk-agendamento").checked;
       configAtual.itensEsgotados = document.getElementById("itensEsgotadosHoje").value || "";
@@ -2197,6 +2336,9 @@ ${pedido.resumo || ""}
       document.getElementById(`tab-${nome}`).className = "aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn";
       if (nome === "whatsapp") {
         renderizarEstadoWhatsappNoPainel();
+      }
+      if (nome === "atendimento") {
+        atualizarEstadoAbaAtendimento();
       }
     }
 
