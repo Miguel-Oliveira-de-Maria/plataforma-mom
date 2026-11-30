@@ -34,32 +34,53 @@ admin.initializeApp({
 const db = admin.database();
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || fs.readFileSync(path.join(__dirname, "gemini.key"), "utf8").trim();
-const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
 function esperar(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function montarCadeiaGemini() {
+  const rotas = [
+    { rotulo: "Rota 1 (gemini-3.8-flash padrão)", modelo: "gemini-3.8-flash", apiVersion: undefined, esperaMs: 1200 },
+    { rotulo: "Rota 2 (gemini-3.8-flash v1beta)", modelo: "gemini-3.8-flash", apiVersion: "v1beta", esperaMs: 2000 },
+    { rotulo: "Rota 3 (gemini-3.8-flash v1)", modelo: "gemini-3.8-flash", apiVersion: "v1", esperaMs: 2800 },
+    { rotulo: "Rota 4 (gemini-3.8-flash nova instância)", modelo: "gemini-3.8-flash", apiVersion: undefined, esperaMs: 3600 },
+    { rotulo: "Rota 5 (gemini-3.8-flash v1beta backoff)", modelo: "gemini-3.8-flash", apiVersion: "v1beta", esperaMs: 4800 },
+    { rotulo: "Rota 6 (gemini-3.8-flash v1 final)", modelo: "gemini-3.8-flash", apiVersion: "v1", esperaMs: 0 }
+  ];
+  return rotas;
+}
+
 async function gerarRespostaGemini(conteudoPrompt) {
-  const tentativasMaximas = 3;
+  const cadeia = montarCadeiaGemini();
   let ultimoErro = null;
 
-  for (let tentativa = 1; tentativa <= tentativasMaximas; tentativa++) {
+  for (let i = 0; i < cadeia.length; i++) {
+    const etapa = cadeia[i];
     try {
-      const modelo = genAI.getGenerativeModel({ model: "gemini-3.8-flash" });
+      const clienteIA = new GoogleGenerativeAI(GEMINI_API_KEY);
+      const opcoesModelo = { model: etapa.modelo };
+      const opcoesChamada = etapa.apiVersion ? { apiVersion: etapa.apiVersion } : undefined;
+      const modelo = clienteIA.getGenerativeModel(opcoesModelo, opcoesChamada);
       const result = await modelo.generateContent(conteudoPrompt);
       const texto = result && result.response ? result.response.text().trim() : "";
-      if (texto) return texto;
+      if (texto) {
+        if (i > 0) {
+          console.log(`[IA] Resposta obtida na ${etapa.rotulo}`);
+        }
+        return texto;
+      }
     } catch (err) {
       ultimoErro = err;
-      console.error(`[IA - gemini-3.8-flash - tentativa ${tentativa}/${tentativasMaximas}] Falhou:`, err.message);
-      if (tentativa < tentativasMaximas) {
-        await esperar(1500 * tentativa);
+      const msgErro = err && err.message ? err.message : String(err);
+      console.error(`[IA - ${etapa.rotulo} - ${i + 1}/${cadeia.length}] Falhou:`, msgErro);
+      if (etapa.esperaMs > 0) {
+        await esperar(etapa.esperaMs);
       }
     }
   }
 
-  throw ultimoErro || new Error("O modelo gemini-3.8-flash não respondeu após novas tentativas.");
+  throw ultimoErro || new Error("Todas as 6 etapas da cadeia Gemini falharam.");
 }
 
 async function limparEstadoDigitando(chatObj) {
