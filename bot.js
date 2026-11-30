@@ -403,8 +403,12 @@ function limparSessaoWhatsApp() {
     path.join(__dirname, ".wwebjs_auth")
   ];
   for (const p of pastasPossiveis) {
-    if (fs.existsSync(p)) {
-      fs.rmSync(p, { recursive: true, force: true });
+    try {
+      if (fs.existsSync(p)) {
+        fs.rmSync(p, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
+      }
+    } catch (err) {
+      console.error(`Aviso ao limpar sessão (${p}):`, err.message);
     }
   }
 }
