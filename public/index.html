@@ -3,401 +3,2207 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Painel MOM — Atendimento Humano</title>
+  <title>MOM • Automação Inteligente para Delivery</title>
+  <link rel="icon" href="logo-min-whtp.png" type="image/png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <style>
-    * {
-      box-sizing: border-box;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    :root {
+      --bg-main: #0D131D;
+      --bg-card: #151D2B;
+      --bg-elevated: #1C2638;
+      --border-subtle: #25334D;
+      --cyan: #1CC6FF;
+      --royal: #3B66F5;
+      --purple: #9D4EDD;
+      --text-ice: #E6F7FF;
     }
-
     body {
-      margin: 0;
-      padding: 24px;
-      background: #f4f6f9;
-      color: #1f2937;
+      background-color: var(--bg-main);
+      color: var(--text-ice);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     }
-
-    .container {
-      max-width: 780px;
-      margin: 0 auto;
-      background: #ffffff;
-      border-radius: 12px;
-      padding: 24px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    .mom-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
     }
-
-    .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      border-bottom: 1px solid #e5e7eb;
-      padding-bottom: 16px;
-      margin-bottom: 20px;
+    .mom-input {
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-ice);
     }
-
-    .topbar h1 {
-      margin: 0;
-      font-size: 1.35rem;
+    .mom-input:focus {
+      border-color: var(--cyan);
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(28, 198, 255, 0.2);
     }
-
-    .loja-box {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .mom-gradient-btn {
+      background: linear-gradient(135deg, #1CC6FF 0%, #3B66F5 52%, #9D4EDD 100%);
+      color: #06101D;
+      font-weight: 800;
     }
-
-    .loja-box input {
-      width: 190px;
-      padding: 8px 10px;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
-      font-size: 0.92rem;
+    .mom-gradient-btn:hover {
+      filter: brightness(1.08);
     }
-
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 20px;
-      border-bottom: 1px solid #e5e7eb;
-      padding-bottom: 10px;
+    .mom-gradient-text {
+      background: linear-gradient(90deg, #1CC6FF 0%, #9D4EDD 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
-
-    .tab-btn {
-      padding: 9px 16px;
-      border: 1px solid #d1d5db;
-      background: #f9fafb;
-      color: #374151;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 0.92rem;
-    }
-
-    .tab-btn.active {
-      background: #4f46e5;
-      color: #ffffff;
-      border-color: #4f46e5;
-    }
-
-    .aba-painel {
-      display: none;
-    }
-
-    .aba-painel.active {
-      display: block;
-    }
-
-    h3 {
-      margin-top: 0;
-      margin-bottom: 14px;
-      font-size: 1.15rem;
-    }
-
-    .campo {
-      margin-top: 14px;
-    }
-
-    .campo label.bloco {
-      display: block;
-      font-weight: 600;
-      margin-bottom: 6px;
-      font-size: 0.93rem;
-    }
-
-    .checkbox-label {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.94rem;
-      cursor: pointer;
-    }
-
-    input[type="number"],
-    input[type="text"],
-    select {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid #d1d5db;
-      border-radius: 8px;
-      font-size: 0.95rem;
-      background: #ffffff;
-    }
-
-    input[type="number"] {
-      max-width: 180px;
-    }
-
-    .sub-bloco {
-      margin-top: 14px;
-      padding: 14px 16px;
-      border-left: 3px solid #4f46e5;
-      background: #f8fafc;
-      border-radius: 0 8px 8px 0;
-      transition: opacity 0.2s ease;
-    }
-
-    .dica {
-      font-size: 0.82rem;
-      color: #6b7280;
-      margin-top: 4px;
-    }
-
-    .acoes {
-      margin-top: 22px;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .btn-salvar {
-      padding: 11px 20px;
-      background: #16a34a;
-      color: #ffffff;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .btn-salvar:hover {
-      background: #15803d;
-    }
-
-    .status-msg {
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: #15803d;
+    @media print {
+      body * { visibility: hidden !important; }
+      #area-impressao-comanda, #area-impressao-comanda * { visibility: visible !important; }
+      #area-impressao-comanda {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        background: #fff !important;
+        color: #000 !important;
+        padding: 8px;
+        font-family: monospace;
+        font-size: 12px;
+      }
     }
   </style>
-
-  <!-- Firebase SDK (compatível com Realtime Database v9/v10 compat) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
-<body>
-  <div class="container">
-    <div class="topbar">
-      <h1>Plataforma MOM — Configuração da Loja</h1>
-      <div class="loja-box">
-        <label for="input-loja-id"><strong>Loja ID:</strong></label>
-        <input type="text" id="input-loja-id" value="pastel_itu" placeholder="Ex: pastel_itu" />
-      </div>
-    </div>
+<body class="min-h-screen flex flex-col">
 
-    <div class="tabs">
-      <button type="button" class="tab-btn active" data-aba="aba-atendimento-humano">
-        Atendimento Humano
-      </button>
-    </div>
+  <!-- ÁREA OCULTA PARA IMPRESSÃO TÉRMICA (58mm/80mm) -->
+  <div id="area-impressao-comanda" class="hidden"></div>
 
-    <!-- ABA: ATENDIMENTO HUMANO -->
-    <div id="aba-atendimento-humano" class="aba-painel active">
-      <h3>Atendimento Humano</h3>
-
-      <div class="campo">
-        <label class="checkbox-label">
-          <input type="checkbox" id="chk-tem-atendente-whatsapp" />
-          <span>A loja possui atendente humano para atender no WhatsApp?</span>
-        </label>
-        <div class="dica">
-          Se marcado, o robô pode pausar e acionar atendimento humano no WhatsApp. Se desmarcado, orienta contato por telefone ou ida presencial à loja.
+  <!-- TELA DE LOGIN -->
+  <div id="tela-login" class="fixed inset-0 z-50 bg-[#0D131D] flex items-center justify-center p-4">
+    <div class="mom-card rounded-2xl shadow-2xl max-w-md w-full p-8 space-y-6 border border-[#25334D]">
+      <div class="text-center space-y-2">
+        <div class="w-20 h-20 mx-auto rounded-2xl bg-[#0D131D] border border-[#1CC6FF]/40 flex items-center justify-center overflow-hidden shadow-lg">
+          <img src="logo-mom.png" onerror="this.style.display='none'; document.getElementById('logo-fallback-login').classList.remove('hidden');" alt="MOM" class="w-full h-full object-cover" />
+          <span id="logo-fallback-login" class="hidden text-2xl font-black mom-gradient-text tracking-wider">MOM</span>
         </div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-white">Plataforma <span class="mom-gradient-text">MOM</span></h1>
+        <p class="text-sm text-slate-400">Gestão Inteligente de Atendimento & Delivery</p>
       </div>
 
-      <div id="bloco-config-humano-whatsapp" class="sub-bloco">
-        <div class="campo" style="margin-top: 0;">
-          <label class="bloco" for="input-pausa-humana-min">
-            Por quantos minutos o robô deve ficar parado sem responder?
-          </label>
-          <input
-            type="number"
-            id="input-pausa-humana-min"
-            min="1"
-            max="1440"
-            value="20"
-          />
-          <div class="dica">Tempo em minutos em que o robô permanece em pausa na conversa após intervenção/chamado humano.</div>
+      <form onsubmit="fazerLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">E-mail de acesso</label>
+          <input type="email" id="login-email" required placeholder="seuemail@exemplo.com" class="mom-input w-full p-3.5 rounded-xl text-base" />
         </div>
-
-        <div class="campo">
-          <label class="checkbox-label">
-            <input type="checkbox" id="chk-chamar-humano-nao-resolver" checked />
-            <span>Chamar / encaminhar para o atendente humano quando o robô não conseguir resolver</span>
-          </label>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Senha</label>
+          <input type="password" id="login-senha" required placeholder="••••••••" class="mom-input w-full p-3.5 rounded-xl text-base" />
         </div>
-
-        <div class="campo">
-          <label class="bloco" for="sel-modo-horario-humano">Disponibilidade do atendente humano:</label>
-          <select id="sel-modo-horario-humano">
-            <option value="mesmo_horario_loja">Mesmo horário de funcionamento da loja</option>
-            <option value="horario_especifico">Horário específico</option>
-          </select>
-        </div>
-
-        <div id="bloco-horario-especifico-humano" class="campo" style="display: none;">
-          <label class="bloco" for="input-horario-humano">Qual o horário do atendente humano?</label>
-          <input
-            type="text"
-            id="input-horario-humano"
-            placeholder="Ex: Seg a Sex das 18h às 23h"
-          />
-        </div>
-
-        <div class="campo">
-          <label class="checkbox-label">
-            <input type="checkbox" id="chk-alerta-sonoro-humano" checked />
-            <span>Emitir alerta / som no painel quando chamar atendente humano</span>
-          </label>
-        </div>
-      </div>
-
-      <div class="campo">
-        <label class="bloco" for="input-telefone-contato">
-          Telefone da loja (para contato quando não há atendente no WhatsApp)
-        </label>
-        <input
-          type="text"
-          id="input-telefone-contato"
-          placeholder="Ex: (19) 99017-7772"
-        />
-      </div>
-
-      <div class="campo">
-        <label class="bloco" for="input-endereco-contato">
-          Endereço da loja (para ida presencial)
-        </label>
-        <input
-          type="text"
-          id="input-endereco-contato"
-          placeholder="Ex: Rua / Bairro / Número"
-        />
-      </div>
-
-      <div class="acoes">
-        <button type="button" id="btn-salvar-atendimento" class="btn-salvar">
-          Salvar configurações de atendimento
+        <p id="login-erro" class="hidden text-sm font-semibold text-rose-300 bg-rose-950/70 p-3 rounded-xl border border-rose-500/40"></p>
+        <button type="submit" id="btn-entrar" class="w-full mom-gradient-btn py-3.5 rounded-xl text-base shadow-lg transition">
+          Entrar na Plataforma
         </button>
-        <span id="status-salvar-atendimento" class="status-msg"></span>
+      </form>
+    </div>
+  </div>
+
+  <!-- TELA DE BLOQUEIO POR ASSINATURA VENCIDA / SEM VÍNCULO -->
+  <div id="tela-bloqueio" class="hidden fixed inset-0 z-40 bg-[#0D131D] flex items-center justify-center p-4">
+    <div class="mom-card rounded-2xl max-w-lg w-full p-8 text-center space-y-5 border border-rose-500/40">
+      <div class="w-16 h-16 mx-auto rounded-full bg-rose-500/10 border border-rose-500/40 flex items-center justify-center text-rose-400 text-2xl font-black">!</div>
+      <h2 id="bloqueio-titulo" class="text-2xl font-extrabold text-white">Acesso Suspenso</h2>
+      <p id="bloqueio-mensagem" class="text-slate-300 text-base leading-relaxed">
+        O período de assinatura desta unidade expirou. Entre em contato com o suporte MOM para liberar o acesso imediatamente.
+      </p>
+      <div class="pt-2 flex flex-wrap justify-center gap-3">
+        <button onclick="abrirChatSuporte()" class="mom-gradient-btn px-6 py-3 rounded-xl text-sm shadow">
+          Falar com Assistente MOM
+        </button>
+        <button onclick="sairDoPainel()" class="px-5 py-3 rounded-xl text-sm font-bold bg-slate-800 text-slate-200 hover:bg-slate-700">
+          Sair
+        </button>
       </div>
     </div>
   </div>
 
+  <!-- APLICAÇÃO PRINCIPAL -->
+  <div id="app-principal" class="hidden min-h-screen flex flex-col">
+
+    <!-- AVISO AMIGÁVEL DE VENCIMENTO (3 DIAS ANTES) -->
+    <div id="banner-vencimento-proximo" class="hidden bg-amber-500/15 border-b border-amber-500/40 px-4 py-2.5">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span id="texto-aviso-vencimento" class="font-bold text-amber-300">
+          ⚠️ Sua assinatura MOM vence em breve. Renove para evitar interrupção no atendimento.
+        </span>
+        <button onclick="solicitarRenovacaoRapida()" class="px-3 py-1 rounded-lg font-extrabold bg-amber-400 text-slate-950 hover:brightness-110">
+          Solicitar Renovação
+        </button>
+      </div>
+    </div>
+
+    <!-- CABEÇALHO GLOBAL MOM -->
+    <header class="bg-[#0D131D] border-b border-[#25334D] sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-xl bg-[#151D2B] border border-[#1CC6FF]/40 flex items-center justify-center overflow-hidden shrink-0">
+            <img src="logo-mom.png" onerror="this.style.display='none'; document.getElementById('logo-fallback-top').classList.remove('hidden');" alt="MOM" class="w-full h-full object-cover" />
+            <span id="logo-fallback-top" class="hidden text-base font-black mom-gradient-text">MOM</span>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <img id="header-logo-loja" src="" alt="Logo da Loja" class="hidden w-11 h-11 rounded-full object-cover border-2 border-[#9D4EDD] shadow" />
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xl font-black tracking-tight mom-gradient-text">MOM</span>
+                <span id="header-badge-unidade" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/30">
+                  Carregando...
+                </span>
+              </div>
+              <p id="header-subtitulo" class="text-xs text-slate-400">Central de Atendimento Autônomo</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="btn-voltar-master" onclick="abrirVisaoMaster()" class="hidden px-3.5 py-2 rounded-xl text-xs font-extrabold bg-purple-600/20 text-purple-300 border border-purple-500/40 hover:bg-purple-600/30">
+            ← Torre Master MOM
+          </button>
+
+          <div id="box-status-loja" class="hidden flex items-center gap-2.5 bg-[#151D2B] px-3.5 py-2 rounded-xl border border-[#25334D]">
+            <span id="status-dot" class="w-3 h-3 rounded-full bg-rose-500"></span>
+            <div>
+              <div id="status-text" class="font-bold text-xs text-white leading-tight">VERIFICANDO...</div>
+              <div id="status-sub" class="text-[11px] text-slate-400">Sincronizando</div>
+            </div>
+          </div>
+
+          <button onclick="sairDoPainel()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#151D2B] text-slate-300 border border-[#25334D] hover:text-white hover:border-slate-500">
+            Sair
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MÓDULO A: PAINEL MASTER ADMIN -->
+    <div id="visao-master" class="hidden max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="mom-card rounded-2xl p-5">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Lojas Ativas / Total</div>
+          <div id="master-kpi-lojas" class="text-3xl font-black text-[#1CC6FF] mt-1">0 / 0</div>
+          <div id="master-kpi-vencendo" class="text-xs text-amber-400 mt-1">0 vencendo em breve</div>
+        </div>
+        <div class="mom-card rounded-2xl p-5">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Atendimentos & Recuperações</div>
+          <div id="master-kpi-atendimentos" class="text-3xl font-black text-white mt-1">0</div>
+          <div id="master-kpi-horas" class="text-xs text-emerald-400 mt-1">0 recuperados • ~0h economizadas</div>
+        </div>
+        <div class="mom-card rounded-2xl p-5">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Faturamento Estimado Gerado</div>
+          <div id="master-kpi-faturamento" class="text-3xl font-black text-emerald-400 mt-1">R$ 0,00</div>
+          <div id="master-kpi-links" class="text-xs text-slate-400 mt-1">0 links/pedidos convertidos</div>
+        </div>
+        <div class="mom-card rounded-2xl p-5">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Chamadas IA (Custo Técnico)</div>
+          <div id="master-kpi-gemini" class="text-3xl font-black text-[#9D4EDD] mt-1">0</div>
+          <div id="master-kpi-gemini-sub" class="text-xs text-slate-400 mt-1">Requisições Gemini acumuladas</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="mom-card rounded-2xl p-6 lg:col-span-2 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-lg font-extrabold text-white">Cadastrar Nova Loja / Configurar Licença</h2>
+              <p class="text-xs text-slate-400">Defina os e-mails autorizados, dias de acesso e ticket médio para métricas.</p>
+            </div>
+            <button onclick="limparFormLoja()" class="text-xs font-bold text-[#1CC6FF] hover:underline">+ Limpar Formulário</button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">ID Único da Loja (sem espaços)</label>
+              <input type="text" id="form-loja-id" placeholder="ex: pasteldeiturossi" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">Nome do Estabelecimento</label>
+              <input type="text" id="form-loja-nome" placeholder="ex: Pastel D' Itu" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">Nome Padrão da Atendente IA</label>
+              <input type="text" id="form-loja-ia" value="Méllani" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-bold text-slate-300 mb-1">E-mails Autorizados da Loja (separados por vírgula)</label>
+              <input type="text" id="form-loja-emails" placeholder="pasteldeitucapivari@gmail.com, caixa@loja.com" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">Ticket Médio Estimado (R$)</label>
+              <input type="number" id="form-loja-ticket" value="45" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">Data Limite de Uso (Vencimento)</label>
+              <input type="date" id="form-loja-vencimento" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="definirDiasVencimento(30)" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">+30d</button>
+              <button type="button" onclick="definirDiasVencimento(90)" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">+90d</button>
+              <button type="button" onclick="definirDiasVencimento(3650)" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-[#1C2638] text-purple-300 border border-purple-500/30">Vitalício</button>
+            </div>
+            <button type="button" onclick="salvarLojaMaster()" class="mom-gradient-btn py-2.5 px-4 rounded-xl text-sm shadow">
+              Salvar Loja & Licença
+            </button>
+          </div>
+        </div>
+
+        <div class="mom-card rounded-2xl p-6 space-y-4">
+          <h2 class="text-lg font-extrabold text-white">Suporte & Relatórios MOM</h2>
+          <div>
+            <label class="block text-xs font-bold text-slate-300 mb-1">Seu WhatsApp de Suporte (DDI+DDD+Número)</label>
+            <div class="flex gap-2">
+              <input type="text" id="master-wpp-suporte" value="5519994489707" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              <button onclick="salvarConfigGlobalMaster()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-[#1CC6FF] text-slate-950">Salvar</button>
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Chamados Recebidos</span>
+              <span id="badge-chamados-master" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300">0</span>
+            </div>
+            <div id="lista-chamados-master" class="space-y-2 max-h-48 overflow-y-auto text-xs">
+              <p class="text-slate-500">Nenhum chamado pendente.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mom-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold text-white">Torre de Controle • Estabelecimentos Conectados</h2>
+            <p class="text-xs text-slate-400">Acompanhe saúde do PC, WhatsApp, faturamento estimado, vencimento, atualização remota e instalador de 1 clique.</p>
+          </div>
+        </div>
+
+        <div id="grid-lojas-master" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <p class="text-slate-400 text-sm">Nenhuma loja cadastrada ainda. Use o formulário acima para cadastrar as unidades.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- MÓDULO B: PAINEL OPERACIONAL DO ESTABELECIMENTO -->
+    <div id="visao-loja" class="hidden flex-1 flex flex-col">
+
+      <!-- BARRA DE NAVEGAÇÃO (PEDIDOS & COMANDAS EM 1º + ABA WHATSAPP EXCLUSIVA) -->
+      <nav class="bg-[#151D2B] border-b border-[#25334D]">
+        <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="mudarAba('pedidos')" id="tab-pedidos" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn">
+              Pedidos & Comandas <span id="badge-pedidos" class="hidden ml-1 bg-[#0D131D] text-[#1CC6FF] text-xs font-black px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button onclick="mudarAba('whatsapp')" id="tab-whatsapp" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              WhatsApp <span id="badge-wpp-aba" class="ml-1 text-[11px] font-extrabold text-rose-400">●</span>
+            </button>
+            <button onclick="mudarAba('operacao')" id="tab-operacao" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Operação & Horários
+            </button>
+            <button onclick="mudarAba('cardapio')" id="tab-cardapio" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Cardápio & Identidade
+            </button>
+            <button onclick="mudarAba('entrega')" id="tab-entrega" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Entrega & Taxas
+            </button>
+            <button onclick="mudarAba('pagamentos')" id="tab-pagamentos" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Pagamentos, Pix & Cupons
+            </button>
+            <button onclick="mudarAba('registros')" id="tab-registros" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Ocorrências & Logs <span id="badge-ocorrencias" class="hidden ml-1 bg-rose-600 text-white text-xs px-2 py-0.5 rounded-full">0</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <!-- CONTEÚDO DAS ABAS -->
+      <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+        <!-- ABA 1 (PRIMEIRA): PEDIDOS FECHADOS VIA IA & COMANDAS -->
+        <section id="sec-pedidos" class="aba-sec space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Pedidos Fechados no WhatsApp & Impressão Térmica</h2>
+                <p class="text-xs text-slate-400">Acompanhe status do Pix, observação de maquininha/troco e avise o cliente com 1 clique quando sair para entrega.</p>
+              </div>
+            </div>
+            <div id="lista-pedidos-loja" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <p class="text-slate-500 text-sm">Nenhum pedido estruturado recebido ainda.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA ESPECÍFICA: WHATSAPP (QR CODE & TROCAR NÚMERO) -->
+        <section id="sec-whatsapp" class="aba-sec hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Conexão do WhatsApp no Celular</h2>
+                <p class="text-xs text-slate-400">Gere ou escaneie o QR Code para conectar o WhatsApp Business da loja ou trocar o número quando necessário.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <div id="badge-wpp" class="px-3.5 py-2 rounded-xl font-bold text-xs bg-[#0D131D] text-slate-300 border border-[#25334D]">
+                  WhatsApp: Verificando...
+                </div>
+                <button onclick="trocarNumeroWhatsApp()" class="px-4 py-2 rounded-xl font-extrabold text-xs bg-purple-600/20 text-purple-300 border border-purple-500/40 hover:bg-purple-600/30">
+                  🔄 Trocar Número / Gerar Novo QR Code
+                </button>
+              </div>
+            </div>
+
+            <div id="box-qrcode" class="bg-[#0D131D] rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 border border-[#25334D]">
+              <div id="qrcode-canvas" class="p-3 bg-white rounded-xl shrink-0 min-w-[224px] min-h-[224px] flex items-center justify-center">
+                <span class="text-xs font-bold text-slate-700 text-center px-2">Aguardando QR Code do robô...</span>
+              </div>
+              <div class="space-y-2 text-center md:text-left">
+                <span id="badge-qr-topo" class="inline-block bg-rose-600 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase">WhatsApp Desconectado</span>
+                <h3 id="titulo-qr" class="text-xl font-extrabold text-white">Escaneie o QR Code para ativar o atendimento</h3>
+                <p id="desc-qr" class="text-slate-300 text-sm leading-relaxed">
+                  Abra o <strong>WhatsApp Business</strong> no celular da loja, toque em <strong>Dispositivos conectados &gt; Conectar um dispositivo</strong> e aponte a câmera para o código ao lado.
+                </p>
+                <p class="text-xs text-slate-400 pt-1">
+                  Se precisar conectar outro celular ou número, clique em <strong>Trocar Número / Gerar Novo QR Code</strong> acima.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA: OPERAÇÃO, PAUSA DE EMERGÊNCIA, RITMO E HORÁRIOS -->
+        <section id="sec-operacao" class="aba-sec hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border border-rose-500/30">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-lg font-extrabold text-white">Pausa Rápida / Emergência na Cozinha</h2>
+                <span id="badge-pausa-emergencia" class="hidden px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-600 text-white animate-pulse">
+                  PAUSA ATIVA
+                </span>
+              </div>
+              <p id="desc-pausa-emergencia" class="text-xs text-slate-400 mt-1">
+                Precisa fechar temporariamente (acabou gás, falta de energia ou chapa lotada)? Pause o atendimento com 1 clique sem alterar sua grade semanal.
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-2 shrink-0">
+              <button onclick="ativarPausaEmergencia(30)" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-rose-500/15 text-rose-300 border border-rose-500/40 hover:bg-rose-500/25">
+                ⏸ Pausar 30 min
+              </button>
+              <button onclick="ativarPausaEmergencia(60)" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-rose-500/15 text-rose-300 border border-rose-500/40 hover:bg-rose-500/25">
+                ⏸ Pausar 1 hora
+              </button>
+              <button onclick="ativarPausaEmergencia(720)" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-rose-600/30 text-rose-200 border border-rose-500/50 hover:bg-rose-600/40">
+                🛑 Fechar Hoje
+              </button>
+              <button id="btn-cancelar-pausa" onclick="cancelarPausaEmergencia()" class="hidden px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950">
+                ▶ Reabrir Agora
+              </button>
+            </div>
+          </div>
+
+          <div class="mom-card rounded-2xl p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Ritmo da Cozinha / Modo Chuva (Ajuste Rápido)</h2>
+                <p class="text-xs text-slate-400">Aumenta automaticamente a previsão de entrega informada aos clientes com 1 clique.</p>
+              </div>
+              <span id="badge-demanda-atual" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                Ritmo Normal
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button onclick="definirModoDemanda('normal')" id="btn-demanda-normal" class="p-4 rounded-xl border text-left transition">
+                <div class="font-extrabold text-sm text-white">🟢 Ritmo Normal</div>
+                <div class="text-xs text-slate-400 mt-0.5">Usa os prazos padrão configurados abaixo</div>
+              </button>
+              <button onclick="definirModoDemanda('intenso')" id="btn-demanda-intenso" class="p-4 rounded-xl border text-left transition">
+                <div class="font-extrabold text-sm text-amber-300">🟡 Movimento Intenso (+15 min)</div>
+                <div class="text-xs text-slate-400 mt-0.5">Adiciona 15 min na previsão de preparo/envio</div>
+              </button>
+              <button onclick="definirModoDemanda('chuva')" id="btn-demanda-chuva" class="p-4 rounded-xl border text-left transition">
+                <div class="font-extrabold text-sm text-rose-300">⛈️ Chuva / Sobrecarga (+30 min)</div>
+                <div class="text-xs text-slate-400 mt-0.5">Adiciona 30 min e avisa sobre alta demanda</div>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Prazo Base Balcão / Retirada</label>
+                <input type="text" id="tempoPreparo" placeholder="Ex: 20 a 30 minutos" class="mom-input w-full p-3 rounded-xl text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Prazo Base Delivery / Motoboy</label>
+                <input type="text" id="tempoEnvio" placeholder="Ex: 35 a 50 minutos" class="mom-input w-full p-3 rounded-xl text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Pausa Humana Manual (min)</label>
+                <input type="number" id="pausaHumanaMin" value="20" class="mom-input w-full p-3 rounded-xl text-sm font-bold" />
+              </div>
+              <div class="flex flex-col justify-center gap-2 bg-[#0D131D] p-3 rounded-xl border border-[#25334D]">
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="chk-followup" checked class="w-4 h-4 accent-[#1CC6FF]" />
+                  <span class="text-xs font-bold text-slate-200">Recuperar carrinho (15m)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="chk-agendamento" checked class="w-4 h-4 accent-[#9D4EDD]" />
+                  <span class="text-xs font-bold text-slate-200">Aceitar pedido agendado</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="mom-card rounded-2xl p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-lg font-extrabold text-white">Abrir apenas com o Painel aberto no navegador?</h2>
+              <p class="text-slate-400 text-sm mt-1">
+                Quando <strong>SIM</strong>, a loja abre automaticamente enquanto esta página estiver aberta e fecha ao fechar a aba ou atingir o horário limite.
+              </p>
+            </div>
+            <label class="inline-flex items-center cursor-pointer shrink-0">
+              <input type="checkbox" id="modoPresenca" class="sr-only peer" onchange="salvarConfigLoja()" />
+              <div class="relative w-16 h-9 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-1 after:left-1 after:bg-white after:rounded-full after:h-7 after:w-7 after:transition-all peer-checked:bg-[#1CC6FF]"></div>
+              <span id="labelModoPresenca" class="ml-3 text-base font-extrabold text-[#1CC6FF]">SIM</span>
+            </label>
+          </div>
+
+          <div class="mom-card rounded-2xl p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Grade de Horários da Semana</h2>
+                <p class="text-xs text-slate-400">Define abertura, fechamento e a mensagem de reabertura automática.</p>
+              </div>
+              <button onclick="salvarConfigLoja(true)" class="mom-gradient-btn px-5 py-2.5 rounded-xl text-sm shadow">
+                Salvar Configurações
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-[#25334D] text-xs uppercase text-slate-400">
+                    <th class="p-3">Dia</th>
+                    <th class="p-3">Abre?</th>
+                    <th class="p-3">Início</th>
+                    <th class="p-3">Limite</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-horarios" class="divide-y divide-[#25334D]/60 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA: CARDÁPIO & IDENTIDADE -->
+        <section id="sec-cardapio" class="aba-sec hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+            <div class="flex items-center justify-between gap-4 bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
+              <div class="flex items-center gap-3.5">
+                <div class="w-16 h-16 rounded-full bg-[#151D2B] border-2 border-[#9D4EDD] flex items-center justify-center overflow-hidden shrink-0">
+                  <img id="preview-logo-loja" src="" alt="Logo Loja" class="hidden w-full h-full object-cover" />
+                  <span id="preview-logo-placeholder" class="text-[11px] font-bold text-slate-500 text-center px-1">Sem Logo</span>
+                </div>
+                <div>
+                  <h3 class="text-sm font-extrabold text-white">Logo do Seu Estabelecimento</h3>
+                  <p class="text-xs text-slate-400">Exibida no topo do painel e nas comandas.</p>
+                </div>
+              </div>
+              <div class="flex flex-col gap-1.5 shrink-0">
+                <label class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40 cursor-pointer text-center hover:brightness-110">
+                  📷 Subir Logo
+                  <input type="file" id="input-logo-loja" accept="image/*" onchange="processarUploadLogoLoja(event)" class="hidden" />
+                </label>
+                <button id="btn-remover-logo" onclick="removerLogoLoja()" class="hidden px-3 py-1 rounded-lg text-[11px] font-bold bg-rose-500/15 text-rose-300">
+                  Remover
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2">
+              <label class="block text-sm font-extrabold text-white">Nome da Atendente Virtual (Personalizável)</label>
+              <p class="text-xs text-slate-400">Por padrão usa <strong>Méllani</strong>, mas você pode escolher qualquer nome para atender seus clientes.</p>
+              <div class="flex gap-2">
+                <input type="text" id="input-nome-atendente" value="Méllani" placeholder="Ex: Méllani, Júlia, Sofia..." class="mom-input w-full p-2.5 rounded-xl text-sm font-bold" />
+                <button type="button" onclick="salvarNomeAtendente()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-[#1CC6FF] text-slate-950 shrink-0">
+                  Aplicar Nome
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mom-card rounded-2xl p-6 space-y-3 border border-amber-500/30">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-extrabold text-amber-300">🚫 Itens Esgotados Hoje (Falta Temporária)</h2>
+                <p class="text-xs text-slate-400">Digite o que acabou agora à noite (separado por vírgula). A atendente avisa o cliente na hora e sugere outro sabor sem você precisar apagar o cardápio.</p>
+              </div>
+              <button onclick="salvarConfigLoja(true)" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-950">
+                Atualizar Falta
+              </button>
+            </div>
+            <input type="text" id="itensEsgotadosHoje" placeholder="Ex: Pastel de Camarão, Coca-Cola 2L, Catupiry Original" class="mom-input w-full p-3 rounded-xl text-sm font-bold text-amber-200" />
+          </div>
+
+          <div class="mom-card rounded-2xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Fontes de Cardápio Ativas (Checklist)</h2>
+                <p class="text-xs text-slate-400">Marque todas as fontes que sua loja utiliza. Aceita link online + Foto, PDF, Excel ou Word.</p>
+              </div>
+              <button onclick="salvarConfigLoja(true)" class="mom-gradient-btn px-5 py-2.5 rounded-xl text-sm shadow">
+                Salvar Cardápio & Dados
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-3">
+                <label class="flex items-center justify-between cursor-pointer">
+                  <span class="font-extrabold text-sm text-[#1CC6FF]">1. Link de Cardápio Online (Deeliv, MenuFire, etc.)</span>
+                  <input type="checkbox" id="chk-fonte-link" onchange="salvarConfigLoja()" class="w-5 h-5 accent-[#1CC6FF]" />
+                </label>
+                <input type="url" id="urlCardapioOnline" placeholder="https://..." class="mom-input w-full p-2.5 rounded-lg text-xs" />
+                <div class="flex items-center justify-between">
+                  <button type="button" onclick="solicitarSync()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">
+                    Sincronizar Link Agora
+                  </button>
+                  <label class="flex items-center gap-1.5 text-xs text-slate-300">
+                    <input type="checkbox" id="chk-fechar-no-chat" onchange="salvarConfigLoja()" class="accent-[#9D4EDD]" />
+                    Fechar pedido no WhatsApp (sem link)
+                  </label>
+                </div>
+              </div>
+
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-3">
+                <label class="flex items-center justify-between cursor-pointer">
+                  <span class="font-extrabold text-sm text-[#9D4EDD]">2. Arquivo do Cardápio (Foto, PDF, Excel ou Word)</span>
+                  <input type="checkbox" id="chk-fonte-foto" onchange="salvarConfigLoja()" class="w-5 h-5 accent-[#9D4EDD]" />
+                </label>
+                <div class="flex items-center gap-2">
+                  <input type="file" id="input-foto-cardapio" accept="image/*,.pdf,.xlsx,.xls,.csv,.docx" class="text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#9D4EDD] file:text-white cursor-pointer" />
+                  <button type="button" onclick="processarArquivoCardapioUniversal()" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#1CC6FF] text-slate-950 shrink-0">
+                    Importar Arquivo
+                  </button>
+                </div>
+                <p id="status-extracao-foto" class="text-[11px] text-slate-400">Aceita Foto (.jpg/.png), PDF, Excel (.xlsx/.xls/.csv) ou Word (.docx).</p>
+              </div>
+
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2">
+                <label class="flex items-center justify-between cursor-pointer">
+                  <span class="font-extrabold text-sm text-emerald-400">3. Catálogo Nativo do WhatsApp Business</span>
+                  <input type="checkbox" id="chk-fonte-wpp" onchange="salvarConfigLoja()" class="w-5 h-5 accent-emerald-400" />
+                </label>
+                <p class="text-xs text-slate-400">Lê automaticamente os produtos cadastrados no perfil do WhatsApp (ideal para preços de balcão).</p>
+              </div>
+
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2">
+                <label class="flex items-center justify-between cursor-pointer">
+                  <span class="font-extrabold text-sm text-amber-300">4. Preços Diferentes (Entrega vs. Balcão) / Lista Manual</span>
+                  <input type="checkbox" id="chk-precos-duplos" onchange="salvarConfigLoja()" class="w-5 h-5 accent-amber-400" />
+                </label>
+                <p class="text-xs text-slate-400">Mantém os preços online separados dos preços locais sem misturar valores.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1CC6FF] mb-2">Cardápio Online Sincronizado</h3>
+                <textarea id="view-deeliv" rows="7" class="mom-input w-full p-3 rounded-lg text-xs font-mono" placeholder="Aguardando sincronização..."></textarea>
+              </div>
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#9D4EDD] mb-2">Cardápio Local / Importado (Editável)</h3>
+                <textarea id="view-whatsapp" rows="7" class="mom-input w-full p-3 rounded-lg text-xs font-mono" placeholder="Itens importados de Foto, PDF, Excel, Word ou digitados manualmente..."></textarea>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Endereço & Telefone Fixo da Loja (para a IA informar)</label>
+                <textarea id="infoEnderecoLoja" rows="2" placeholder="Ex: Rua Exemplo, 123 - Bairro Rossi • Fixo: (19) 3491-0000" class="mom-input w-full p-3 rounded-xl text-sm"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Avisos Extras / Promoções do Dia</label>
+                <textarea id="avisoExtra" rows="2" placeholder="Ex: Hoje temos pastel de Romeu e Julieta! Combo família com refri grátis..." class="mom-input w-full p-3 rounded-xl text-sm"></textarea>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA: ENTREGA & TAXAS -->
+        <section id="sec-entrega" class="aba-sec hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Módulo de Entrega, Pedido Mínimo & Cálculo de Frete</h2>
+                <p class="text-xs text-slate-400">Defina o pedido mínimo para delivery e escolha entre taxa fixa por Bairro ou cálculo por KM via CEP.</p>
+              </div>
+              <button onclick="salvarConfigLoja(true)" class="mom-gradient-btn px-5 py-2.5 rounded-xl text-sm shadow">
+                Salvar Regras de Entrega
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">CEP de Origem da Loja</label>
+                <div class="flex gap-2">
+                  <input type="text" id="entrega-cep-origem" placeholder="13360-000" class="mom-input w-full p-2.5 rounded-xl text-sm font-bold" />
+                  <button type="button" onclick="validarCepOrigemLoja()" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30 shrink-0">
+                    Buscar
+                  </button>
+                </div>
+                <p id="entrega-endereco-origem" class="text-[11px] text-emerald-400 mt-1"></p>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Pedido Mínimo Delivery (R$)</label>
+                <input type="number" id="entrega-pedido-minimo" value="0" placeholder="Ex: 20" class="mom-input w-full p-2.5 rounded-xl text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Frete Grátis Acima de (R$)</label>
+                <input type="number" id="entrega-frete-gratis" value="0" placeholder="Ex: 70" class="mom-input w-full p-2.5 rounded-xl text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Raio Máximo Atendido (KM)</label>
+                <input type="number" id="entrega-raio-max" value="10" placeholder="Ex: 10" class="mom-input w-full p-2.5 rounded-xl text-sm font-bold" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button type="button" onclick="selecionarModoEntrega('bairro')" id="btn-entrega-bairro" class="p-4 rounded-xl border text-left transition">
+                <div class="font-extrabold text-sm text-[#1CC6FF]">🏘️ Cobrança por Bairro (Tabela Fixa)</div>
+                <div class="text-xs text-slate-400 mt-0.5">Você define o valor fixo de entrega para cada bairro atendido.</div>
+              </button>
+              <button type="button" onclick="selecionarModoEntrega('km')" id="btn-entrega-km" class="p-4 rounded-xl border text-left transition">
+                <div class="font-extrabold text-sm text-[#9D4EDD]">📍 Cobrança por KM via CEP (Automático)</div>
+                <div class="text-xs text-slate-400 mt-0.5">A atendente calcula a distância pelo CEP do cliente e aplica a faixa de KM.</div>
+              </button>
+            </div>
+
+            <div id="painel-entrega-bairro" class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2">
+              <label class="block text-xs font-extrabold uppercase tracking-wider text-[#1CC6FF]">Tabela de Bairros e Taxas (1 por linha)</label>
+              <p class="text-xs text-slate-400">Exemplo: <code>Centro: 5.00</code> | <code>Rossi: 6.00</code> | <code>Engenho Velho: 7.50</code></p>
+              <textarea id="entrega-tabela-bairros" rows="6" placeholder="Centro: 5.00&#10;Vila Nova: 6.00&#10;Rossi: 7.00&#10;Outros bairros: consultar" class="mom-input w-full p-3 rounded-xl text-xs font-mono"></textarea>
+            </div>
+
+            <div id="painel-entrega-km" class="hidden bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-3">
+              <label class="block text-xs font-extrabold uppercase tracking-wider text-[#9D4EDD]">Faixas de Distância por KM (1 faixa por linha)</label>
+              <p class="text-xs text-slate-400">Formato: <code>até X km: VALOR</code>. Exemplo: <code>2: 5.00</code> (até 2 km = R$ 5,00).</p>
+              <textarea id="entrega-faixas-km" rows="5" placeholder="2: 5.00&#10;4: 7.00&#10;6: 10.00&#10;10: 14.00" class="mom-input w-full p-3 rounded-xl text-xs font-mono"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA: PAGAMENTOS & CUPONS -->
+        <section id="sec-pagamentos" class="aba-sec hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Pagamentos, Pix Automático, Maquininha & Cupons</h2>
+                <p class="text-xs text-slate-400">Configure o Pix automático, regras de cartão/aproximação, troco e cupons promocionais.</p>
+              </div>
+              <button onclick="salvarConfigLoja(true)" class="mom-gradient-btn px-5 py-2.5 rounded-xl text-sm shadow">
+                Salvar Pagamentos & Cupons
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
+              <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="pag-aceita-pix" checked onchange="salvarConfigLoja()" class="w-5 h-5 accent-[#1CC6FF]" />
+                <div>
+                  <div class="text-sm font-extrabold text-white">Pix (Automático / Chave)</div>
+                  <div class="text-[11px] text-slate-400">Libera para cozinha após pago</div>
+                </div>
+              </label>
+              <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="pag-aceita-cartao" checked onchange="salvarConfigLoja()" class="w-5 h-5 accent-[#1CC6FF]" />
+                <div>
+                  <div class="text-sm font-extrabold text-white">Cartão / Aproximação</div>
+                  <div class="text-[11px] text-slate-400">Carimba "ENVIAR MAQUININHA"</div>
+                </div>
+              </label>
+              <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="pag-aceita-dinheiro" checked onchange="salvarConfigLoja()" class="w-5 h-5 accent-[#1CC6FF]" />
+                <div>
+                  <div class="text-sm font-extrabold text-white">Dinheiro (com Troco)</div>
+                  <div class="text-[11px] text-slate-400">Pergunta troco e imprime na ficha</div>
+                </div>
+              </label>
+            </div>
+
+            <div class="space-y-4 bg-[#0D131D] p-5 rounded-xl border border-[#25334D]">
+              <div>
+                <label class="block text-xs font-extrabold uppercase tracking-wider text-[#1CC6FF] mb-2">Provedor Pix Prático (Ativação Rápida)</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <button type="button" onclick="selecionarProvedorPix('mercadopago')" id="btn-pix-mercadopago" class="p-3.5 rounded-xl border text-left">
+                    <div class="font-extrabold text-sm text-white">⚡ Mercado Pago</div>
+                    <div class="text-[11px] text-emerald-400">Pix Copia e Cola + Baixa Auto</div>
+                  </button>
+                  <button type="button" onclick="selecionarProvedorPix('asaas')" id="btn-pix-asaas" class="p-3.5 rounded-xl border text-left">
+                    <div class="font-extrabold text-sm text-white">⚡ Asaas</div>
+                    <div class="text-[11px] text-emerald-400">Pix Copia e Cola + Baixa Auto</div>
+                  </button>
+                  <button type="button" onclick="selecionarProvedorPix('pagbank')" id="btn-pix-pagbank" class="p-3.5 rounded-xl border text-left">
+                    <div class="font-extrabold text-sm text-white">⚡ PagBank</div>
+                    <div class="text-[11px] text-emerald-400">Pix Copia e Cola + Baixa Auto</div>
+                  </button>
+                  <button type="button" onclick="selecionarProvedorPix('chave_direta')" id="btn-pix-chave_direta" class="p-3.5 rounded-xl border text-left">
+                    <div class="font-extrabold text-sm text-amber-300">🔑 Chave Pix Direta</div>
+                    <div class="text-[11px] text-slate-400">Qualquer banco (confirma no caixa)</div>
+                  </button>
+                </div>
+              </div>
+
+              <div id="box-credenciais-api-pix" class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                <div class="md:col-span-2">
+                  <label id="label-token-pix" class="block text-xs font-bold text-slate-300 mb-1">Access Token de Produção (Mercado Pago)</label>
+                  <input type="password" id="pix-api-token" placeholder="APP_USR-..." class="mom-input w-full p-3 rounded-xl text-sm font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Expiração do Pix (minutos)</label>
+                  <input type="number" id="pix-expiracao-min" value="15" class="mom-input w-full p-3 rounded-xl text-sm font-bold" />
+                </div>
+              </div>
+
+              <div id="box-chave-direta-pix" class="hidden grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Chave Pix (CNPJ, Celular, E-mail ou Aleatória)</label>
+                  <input type="text" id="pix-chave-manual" placeholder="Ex: 12.345.678/0001-99" class="mom-input w-full p-3 rounded-xl text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Nome do Favorecido & Banco</label>
+                  <input type="text" id="pix-favorecido-manual" placeholder="Ex: Pastel D' Itu Ltda - Bradesco" class="mom-input w-full p-3 rounded-xl text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Mensagem automática da atendente assim que o Pix for pago</label>
+                <input type="text" id="pix-msg-confirmado" value="Pagamento confirmado com sucesso! ✅ Muito obrigada! Seu pedido já foi enviado para a cozinha e está sendo preparado. 😋" class="mom-input w-full p-3 rounded-xl text-sm" />
+              </div>
+            </div>
+
+            <div class="space-y-2 bg-[#0D131D] p-5 rounded-xl border border-[#25334D]">
+              <label class="block text-xs font-extrabold uppercase tracking-wider text-[#9D4EDD]">🎟️ Cupons de Desconto Ativos (Pedido Inteiro ou por Item)</label>
+              <p class="text-xs text-slate-400">
+                Cadastre 1 cupom por linha. Exemplos:<br>
+- No pedido inteiro: <code>PRIMEIRACOMPRA: 10% | minimo: 30 | escopo: total</code> ou <code>LIVE10: R$ 10 | minimo: 50 | escopo: total</code><br>
+- Em item específico: <code>REFRIGRATIS: R$ 8 | minimo: 45 | escopo: item(Refrigerante)</code>
+              </p>
+              <textarea id="cuponsAtivos" rows="4" placeholder="PRIMEIRACOMPRA: 10% | minimo: 30 | escopo: total&#10;LIVE10: R$ 10 | minimo: 50 | escopo: total" class="mom-input w-full p-3 rounded-xl text-xs font-mono"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA: REGISTROS -->
+        <section id="sec-registros" class="aba-sec hidden space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div class="mom-card p-5 rounded-2xl">
+              <div class="text-xs font-bold text-slate-400 uppercase">Atendimentos Hoje</div>
+              <div id="met-atendimentos" class="text-3xl font-black text-[#1CC6FF] mt-1">0</div>
+            </div>
+            <div class="mom-card p-5 rounded-2xl">
+              <div class="text-xs font-bold text-slate-400 uppercase">Links / Pedidos Gerados</div>
+              <div id="met-links" class="text-3xl font-black text-emerald-400 mt-1">0</div>
+            </div>
+            <div class="mom-card p-5 rounded-2xl">
+              <div class="text-xs font-bold text-slate-400 uppercase">Carrinhos Recuperados</div>
+              <div id="met-recuperados" class="text-3xl font-black text-purple-400 mt-1">0</div>
+            </div>
+            <div class="mom-card p-5 rounded-2xl border border-rose-500/40">
+              <div class="text-xs font-bold text-rose-400 uppercase">Ocorrências / Alertas</div>
+              <div id="met-ocorrencias" class="text-3xl font-black text-rose-400 mt-1">0</div>
+            </div>
+          </div>
+
+          <div class="mom-card rounded-2xl p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg font-extrabold text-white">Histórico de Conversas e Alertas</h2>
+              <button onclick="pararSirene()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                Silenciar Alerta Sonoro
+              </button>
+            </div>
+            <div id="lista-logs" class="space-y-3 max-h-[500px] overflow-y-auto">
+              <p class="text-slate-500 text-sm">Nenhum registro ainda.</p>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- BOTÃO FLUTUANTE DE SUPORTE MOM -->
+    <div id="widget-suporte-mom" class="fixed bottom-5 right-5 z-40">
+      <div id="janela-chat-suporte" class="hidden mb-3 w-80 sm:w-96 mom-card rounded-2xl shadow-2xl border border-[#1CC6FF]/40 overflow-hidden">
+        <div class="p-4 bg-[#0D131D] border-b border-[#25334D] flex items-center justify-between">
+          <div>
+            <div class="text-sm font-extrabold text-white">Assistente Técnico <span class="mom-gradient-text">MOM</span></div>
+            <div class="text-[11px] text-slate-400">Sua mensagem vai direto para o nosso WhatsApp</div>
+          </div>
+          <button onclick="fecharChatSuporte()" class="text-slate-400 hover:text-white font-bold text-lg">×</button>
+        </div>
+        <div class="p-4 space-y-3">
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Precisa de ajuda com cardápio, Pix, entrega, QR Code ou assinatura? Escreva abaixo que entraremos em contato:
+          </p>
+          <textarea id="texto-chamado-suporte" rows="3" placeholder="Digite sua dúvida ou solicitação aqui..." class="mom-input w-full p-3 rounded-xl text-sm"></textarea>
+          <button onclick="enviarChamadoSuporte()" id="btn-enviar-suporte" class="w-full mom-gradient-btn py-2.5 rounded-xl text-sm shadow">
+            Enviar para o Assistente
+          </button>
+        </div>
+      </div>
+
+      <button onclick="alternarChatSuporte()" class="mom-gradient-btn px-4 py-3 rounded-full shadow-xl flex items-center gap-2 text-sm ml-auto">
+        <span>💬 Suporte MOM</span>
+      </button>
+    </div>
+
+  </div>
+
   <script>
-    // Substitua pelas credenciais do seu projeto Firebase caso ainda não estejam inicializadas
     const firebaseConfig = {
-      apiKey: "SUA_API_KEY",
+      apiKey: "AIzaSyDhlknBoF5pooF_KZsDWvAnJ5UuIjkTeck",
       authDomain: "plataforma-mom.firebaseapp.com",
       databaseURL: "https://plataforma-mom-default-rtdb.firebaseio.com",
       projectId: "plataforma-mom",
-      storageBucket: "plataforma-mom.appspot.com",
-      messagingSenderId: "SEU_SENDER_ID",
-      appId: "SEU_APP_ID"
+      storageBucket: "plataforma-mom.firebasestorage.app",
+      messagingSenderId: "16531509589",
+      appId: "1:16531509589:web:b0abdc3f71eab52c51dfdc"
     };
 
-    if (!firebase.apps.length) {
-      firebase.initializeApp(firebaseConfig);
-    }
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
     const db = firebase.database();
 
-    let refAtendAtual = null;
-    let listenerAtendAtual = null;
+    const MASTER_EMAILS = ["atendimentoappmom@gmail.com"];
+    let usuarioAtual = null;
+    let isMaster = false;
+    let lojaAtualId = null;
+    let infoLojaAtual = {};
+    let todasLojasCache = {};
+    let heartbeatTimer = null;
 
-    function inicializarAbaAtendimentoHumano(database, lojaId) {
-      const limpoLojaId = (lojaId || "pastel_itu").trim();
-      const refAtend = database.ref(`mom_clientes/${limpoLojaId}/config/atendimento`);
-      const refPausaGeral = database.ref(`mom_clientes/${limpoLojaId}/config/pausaHumanaMin`);
+    const diasSemana = [
+      { id: "0", nome: "Domingo" },
+      { id: "1", nome: "Segunda-feira" },
+      { id: "2", nome: "Terça-feira" },
+      { id: "3", nome: "Quarta-feira" },
+      { id: "4", nome: "Quinta-feira" },
+      { id: "5", nome: "Sexta-feira" },
+      { id: "6", nome: "Sábado" }
+    ];
 
-      if (refAtendAtual && listenerAtendAtual) {
-        refAtendAtual.off("value", listenerAtendAtual);
+    let configAtual = {
+      modoPresenca: true,
+      modoDemanda: "normal",
+      pausaEmergenciaAte: 0,
+      tempoPreparo: "20 a 30 minutos",
+      tempoEnvio: "35 a 50 minutos",
+      pausaHumanaMin: 20,
+      followUpAtivo: true,
+      aceitarAgendamento: true,
+      itensEsgotados: "",
+      avisoExtra: "",
+      infoEndereco: "",
+      urlCardapioOnline: "",
+      fontes: {
+        linkOnline: true,
+        fotoImpresso: false,
+        catalogoWpp: true,
+        precosDuplos: true,
+        fecharPedidoNoChat: false
+      },
+      entrega: {
+        modo: "bairro",
+        cepOrigem: "",
+        enderecoOrigem: "",
+        latOrigem: null,
+        lngOrigem: null,
+        pedidoMinimo: 0,
+        freteGratisAcima: 0,
+        raioMaxKm: 10,
+        tabelaBairros: "Centro: 5.00\nVila Nova: 6.00",
+        faixasKm: "2: 5.00\n5: 8.00\n8: 12.00"
+      },
+      pagamentos: {
+        aceitaPix: true,
+        aceitaCartao: true,
+        aceitaDinheiro: true,
+        provedorPix: "mercadopago",
+        apiToken: "",
+        expiracaoMin: 15,
+        chaveManual: "",
+        favorecidoManual: "",
+        msgConfirmado: "Pagamento confirmado com sucesso! ✅ Muito obrigada! Seu pedido já foi enviado para a cozinha e está sendo preparado. 😋",
+        cupons: ""
+      },
+      horarios: {
+        "0": { ativo: true, inicio: "18:00", fim: "22:30" },
+        "1": { ativo: false, inicio: "18:00", fim: "22:30" },
+        "2": { ativo: true, inicio: "18:00", fim: "22:30" },
+        "3": { ativo: true, inicio: "18:00", fim: "22:30" },
+        "4": { ativo: true, inicio: "18:00", fim: "22:30" },
+        "5": { ativo: true, inicio: "18:00", fim: "23:00" },
+        "6": { ativo: true, inicio: "18:00", fim: "23:00" }
       }
-      refAtendAtual = refAtend;
+    };
 
-      const chkTemAtendente = document.getElementById("chk-tem-atendente-whatsapp");
-      const blocoWhatsapp = document.getElementById("bloco-config-humano-whatsapp");
-      const inputPausa = document.getElementById("input-pausa-humana-min");
-      const chkChamarHumano = document.getElementById("chk-chamar-humano-nao-resolver");
-      const selModoHorario = document.getElementById("sel-modo-horario-humano");
-      const blocoHorarioEsp = document.getElementById("bloco-horario-especifico-humano");
-      const inputHorarioHumano = document.getElementById("input-horario-humano");
-      const chkAlertaSonoro = document.getElementById("chk-alerta-sonoro-humano");
-      const inputTelefone = document.getElementById("input-telefone-contato");
-      const inputEndereco = document.getElementById("input-endereco-contato");
-      const btnSalvar = document.getElementById("btn-salvar-atendimento");
-      const statusMsg = document.getElementById("status-salvar-atendimento");
-
-      function atualizarEstadoUI() {
-        const ativo = chkTemAtendente.checked;
-        blocoWhatsapp.style.opacity = ativo ? "1" : "0.55";
-        inputPausa.disabled = !ativo;
-        chkChamarHumano.disabled = !ativo;
-        selModoHorario.disabled = !ativo;
-        inputHorarioHumano.disabled = !ativo;
-        chkAlertaSonoro.disabled = !ativo;
-        blocoHorarioEsp.style.display =
-          ativo && selModoHorario.value === "horario_especifico" ? "block" : "none";
+    auth.onAuthStateChanged((user) => {
+      if (!user) {
+        usuarioAtual = null;
+        isMaster = false;
+        lojaAtualId = null;
+        document.getElementById("app-principal").classList.add("hidden");
+        document.getElementById("tela-bloqueio").classList.add("hidden");
+        document.getElementById("tela-login").classList.remove("hidden");
+        if (heartbeatTimer) clearInterval(heartbeatTimer);
+        return;
       }
 
-      chkTemAtendente.onchange = atualizarEstadoUI;
-      selModoHorario.onchange = atualizarEstadoUI;
+      usuarioAtual = user;
+      const emailLogado = (user.email || "").toLowerCase().trim();
+      isMaster = MASTER_EMAILS.includes(emailLogado);
 
-      listenerAtendAtual = refAtend.on("value", (snap) => {
-        const dados = snap.val() || {};
-        chkTemAtendente.checked = dados.temAtendenteWhatsapp === true;
-        inputPausa.value = dados.pausaHumanaMin ?? 20;
-        chkChamarHumano.checked = dados.chamarHumanoAoFalhar !== false;
-        selModoHorario.value = dados.modoHorarioHumano || "mesmo_horario_loja";
-        inputHorarioHumano.value = dados.horarioHumano || "";
-        chkAlertaSonoro.checked = dados.alertaSonoroHumano !== false;
-        inputTelefone.value = dados.telefoneContato || "";
-        inputEndereco.value = dados.enderecoContato || "";
-        atualizarEstadoUI();
-      });
+      document.getElementById("tela-login").classList.add("hidden");
+      document.getElementById("app-principal").classList.remove("hidden");
 
-      btnSalvar.onclick = async () => {
-        const temHumano = chkTemAtendente.checked;
-        const modoHorario = selModoHorario.value || "mesmo_horario_loja";
-        const pausaMin = Math.max(1, Number(inputPausa.value) || 20);
+      if (isMaster) {
+        iniciarModoMaster();
+      } else {
+        localizarLojaDoUsuario(emailLogado);
+      }
+    });
 
-        const payload = {
-          temAtendenteWhatsapp: temHumano,
-          pausaHumanaMin: pausaMin,
-          chamarHumanoAoFalhar: temHumano ? chkChamarHumano.checked : false,
-          modoHorarioHumano: modoHorario,
-          horarioHumano:
-            modoHorario === "horario_especifico"
-              ? inputHorarioHumano.value.trim()
-              : "mesmo horário de funcionamento da loja",
-          alertaSonoroHumano: temHumano ? chkAlertaSonoro.checked : false,
-          telefoneContato: inputTelefone.value.trim(),
-          enderecoContato: inputEndereco.value.trim()
-        };
+    function fazerLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById("login-email").value.trim();
+      const senha = document.getElementById("login-senha").value;
+      const erroEl = document.getElementById("login-erro");
+      const btn = document.getElementById("btn-entrar");
 
-        try {
-          await refAtend.set(payload);
-          await refPausaGeral.set(pausaMin);
-          statusMsg.textContent = "Configurações salvas com sucesso!";
-          setTimeout(() => {
-            statusMsg.textContent = "";
-          }, 3000);
-        } catch (err) {
-          statusMsg.style.color = "#dc2626";
-          statusMsg.textContent = "Erro ao salvar: " + err.message;
-          setTimeout(() => {
-            statusMsg.style.color = "#15803d";
-            statusMsg.textContent = "";
-          }, 4000);
-        }
-      };
+      erroEl.classList.add("hidden");
+      btn.innerText = "Autenticando...";
+      btn.disabled = true;
+
+      auth.signInWithEmailAndPassword(email, senha)
+        .catch(() => {
+          erroEl.innerText = "E-mail ou senha incorretos.";
+          erroEl.classList.remove("hidden");
+        })
+        .finally(() => {
+          btn.innerText = "Entrar na Plataforma";
+          btn.disabled = false;
+        });
     }
 
-    const inputLoja = document.getElementById("input-loja-id");
-    inicializarAbaAtendimentoHumano(db, inputLoja.value);
-    inputLoja.addEventListener("change", () => {
-      inicializarAbaAtendimentoHumano(db, inputLoja.value);
+    function sairDoPainel() {
+      if (lojaAtualId && !isMaster) {
+        db.ref(`mom_clientes/${lojaAtualId}/status/dashboardHeartbeat`).set(0);
+      }
+      auth.signOut();
+    }
+
+    // =========================================================================
+    // MÓDULO MASTER ADMIN
+    // =========================================================================
+    function iniciarModoMaster() {
+      abrirVisaoMaster();
+
+      db.ref("mom_global/suporteWhatsapp").on("value", (snap) => {
+        if (snap.exists()) document.getElementById("master-wpp-suporte").value = snap.val();
+      });
+
+      db.ref("mom_clientes").on("value", (snap) => {
+        todasLojasCache = snap.val() || {};
+        renderizarTorreControleMaster();
+      });
+
+      db.ref("mom_suporte/chamados").limitToLast(20).on("value", (snap) => {
+        const val = snap.val() || {};
+        const lista = document.getElementById("lista-chamados-master");
+        const pendentes = Object.entries(val).filter(([, c]) => !c.resolvido).reverse();
+        document.getElementById("badge-chamados-master").innerText = pendentes.length;
+
+        if (pendentes.length === 0) {
+          lista.innerHTML = `<p class="text-slate-500">Nenhum chamado pendente.</p>`;
+          return;
+        }
+
+        lista.innerHTML = "";
+        pendentes.forEach(([id, c]) => {
+          lista.innerHTML += `
+            <div class="p-2.5 rounded-xl bg-[#0D131D] border border-[#25334D] space-y-1">
+              <div class="flex justify-between font-bold text-[#1CC6FF]">
+                <span>${c.lojaNome || c.lojaId || "Visitante"}</span>
+                <button onclick="resolverChamado('${id}')" class="text-[11px] text-emerald-400 hover:underline">✓ Concluir</button>
+              </div>
+              <div class="text-[11px] text-slate-400">${c.email || ""} • ${c.dataHora || ""}</div>
+              <div class="text-slate-200">${c.mensagem}</div>
+            </div>
+          `;
+        });
+      });
+    }
+
+    function abrirVisaoMaster() {
+      lojaAtualId = null;
+      document.getElementById("visao-loja").classList.add("hidden");
+      document.getElementById("box-status-loja").classList.add("hidden");
+      document.getElementById("btn-voltar-master").classList.add("hidden");
+      document.getElementById("header-logo-loja").classList.add("hidden");
+      document.getElementById("banner-vencimento-proximo").classList.add("hidden");
+      document.getElementById("visao-master").classList.remove("hidden");
+      document.getElementById("header-badge-unidade").innerText = "Torre Master Admin";
+      document.getElementById("header-subtitulo").innerText = "Controle Global de Licenças, Métricas & Suporte";
+    }
+
+    function definirDiasVencimento(dias) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() + dias);
+      document.getElementById("form-loja-vencimento").value = dt.toISOString().split("T")[0];
+    }
+
+    function limparFormLoja() {
+      document.getElementById("form-loja-id").value = "";
+      document.getElementById("form-loja-nome").value = "";
+      document.getElementById("form-loja-ia").value = "Méllani";
+      document.getElementById("form-loja-emails").value = "";
+      document.getElementById("form-loja-ticket").value = "45";
+      definirDiasVencimento(30);
+    }
+
+    function editarLojaNoForm(id) {
+      const l = todasLojasCache[id];
+      if (!l || !l.info) return;
+      document.getElementById("form-loja-id").value = id;
+      document.getElementById("form-loja-nome").value = l.info.nome || "";
+      document.getElementById("form-loja-ia").value = l.info.nomeIA || "Méllani";
+      document.getElementById("form-loja-emails").value = (l.info.emailsAutorizados || []).join(", ");
+      document.getElementById("form-loja-ticket").value = l.info.ticketMedio || 45;
+      document.getElementById("form-loja-vencimento").value = l.info.dataVencimento || "";
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function salvarLojaMaster() {
+      const id = document.getElementById("form-loja-id").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+      const nome = document.getElementById("form-loja-nome").value.trim();
+      const nomeIA = document.getElementById("form-loja-ia").value.trim() || "Méllani";
+      const emailsRaw = document.getElementById("form-loja-emails").value;
+      const ticketMedio = Number(document.getElementById("form-loja-ticket").value) || 45;
+      const dataVencimento = document.getElementById("form-loja-vencimento").value;
+
+      if (!id || !nome || !dataVencimento) {
+        alert("Preencha o ID da loja, o Nome e a Data de Vencimento.");
+        return;
+      }
+
+      const emailsAutorizados = emailsRaw.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+
+      db.ref(`mom_clientes/${id}/info`).update({
+        nome,
+        nomeIA,
+        emailsAutorizados,
+        ticketMedio,
+        dataVencimento,
+        bloqueadoManual: false
+      }).then(() => alert(`Loja "${nome}" salva! Licença válida até ${dataVencimento}.`));
+    }
+
+    function renovarMais30Dias(id) {
+      const l = todasLojasCache[id];
+      const base = (l && l.info && l.info.dataVencimento && new Date(l.info.dataVencimento) > new Date())
+        ? new Date(l.info.dataVencimento)
+        : new Date();
+      base.setDate(base.getDate() + 30);
+      const novaData = base.toISOString().split("T")[0];
+      db.ref(`mom_clientes/${id}/info`).update({ dataVencimento: novaData, bloqueadoManual: false });
+    }
+
+    function alternarBloqueioLoja(id, bloquear) {
+      db.ref(`mom_clientes/${id}/info/bloqueadoManual`).set(bloquear);
+    }
+
+    function forcarAtualizacaoBot(id) {
+      db.ref(`mom_clientes/${id}/comandos/atualizarBot`).set(Date.now())
+        .then(() => alert("Comando de auto-atualização enviado! O robô desta loja vai baixar a versão mais nova do GitHub e reiniciar."));
+    }
+
+    function salvarConfigGlobalMaster() {
+      const wpp = document.getElementById("master-wpp-suporte").value.replace(/\D/g, "");
+      db.ref("mom_global/suporteWhatsapp").set(wpp).then(() => alert("Número de suporte atualizado!"));
+    }
+
+    function resolverChamado(id) {
+      db.ref(`mom_suporte/chamados/${id}/resolvido`).set(true);
+    }
+
+    function renderizarTorreControleMaster() {
+      const grid = document.getElementById("grid-lojas-master");
+      const ids = Object.keys(todasLojasCache);
+      if (ids.length === 0) return;
+
+      grid.innerHTML = "";
+      let totalAtivas = 0;
+      let vencendoEmBreve = 0;
+      let totalAtendimentos = 0;
+      let totalRecuperados = 0;
+      let totalLinks = 0;
+      let totalFaturamento = 0;
+      let totalGemini = 0;
+
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+
+      ids.forEach((id) => {
+        const loja = todasLojasCache[id] || {};
+        const info = loja.info || {};
+        const met = loja.metricas || {};
+        const wpp = loja.whatsapp || {};
+        const status = loja.status || {};
+
+        const venc = info.dataVencimento ? new Date(info.dataVencimento + "T23:59:59") : null;
+        const diasRestantes = venc ? Math.ceil((venc - hoje) / (1000 * 60 * 60 * 24)) : -1;
+        const expirada = info.bloqueadoManual || diasRestantes < 0;
+
+        if (!expirada) {
+          totalAtivas++;
+          if (diasRestantes <= 5) vencendoEmBreve++;
+        }
+
+        const atend = Number(met.atendimentos || 0);
+        const recup = Number(met.carrinhosRecuperados || 0);
+        const links = Number(met.linksEnviados || 0);
+        const ticket = Number(info.ticketMedio || 45);
+        const fatLoja = links * ticket * 0.65;
+
+        totalAtendimentos += atend;
+        totalRecuperados += recup;
+        totalLinks += links;
+        totalFaturamento += fatLoja;
+        totalGemini += Number(met.chamadasGemini || 0);
+
+        const hbBot = Number(status.botHeartbeat || loja.botHeartbeat || 0);
+        const pcOnline = hbBot && (Date.now() - hbBot < 90000);
+        const wppOnline = !!(wpp.conectado || status.status === "conectado");
+
+        let badgeLicenca = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400">Ativa (${diasRestantes}d)</span>`;
+        if (expirada) {
+          badgeLicenca = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-400">Expirada / Bloqueada</span>`;
+        } else if (diasRestantes <= 5) {
+          badgeLicenca = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300">Vence em ${diasRestantes}d</span>`;
+        }
+
+        const logoAvatar = info.logoBase64
+          ? `<img src="${info.logoBase64}" class="w-10 h-10 rounded-full object-cover border border-[#9D4EDD] shrink-0" />`
+          : "";
+
+        grid.innerHTML += `
+          <div class="bg-[#0D131D] rounded-2xl p-5 border border-[#25334D] space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                ${logoAvatar}
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-base font-extrabold text-white">${info.nome || id}</h3>
+                    ${badgeLicenca}
+                  </div>
+                  <p class="text-xs text-slate-400 mt-0.5">ID: <code class="text-[#1CC6FF]">${id}</code> • IA: ${info.nomeIA || "Méllani"} • Vence: ${info.dataVencimento || "—"}</p>
+                  <p class="text-[11px] text-slate-500 truncate">E-mails: ${(info.emailsAutorizados || []).join(", ") || "Nenhum"}</p>
+                </div>
+              </div>
+              <button onclick="abrirPainelDaLoja('${id}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#1CC6FF] text-slate-950 hover:brightness-110 shrink-0">
+                Abrir Painel
+              </button>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2 text-center bg-[#151D2B] p-2.5 rounded-xl border border-[#25334D]/60 text-xs">
+              <div>
+                <div class="text-slate-400 text-[10px]">Atendim.</div>
+                <div class="font-extrabold text-white">${atend}</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[10px]">Recuperados</div>
+                <div class="font-extrabold text-purple-300">${recup}</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[10px]">Pedidos</div>
+                <div class="font-extrabold text-[#1CC6FF]">${links}</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[10px]">Est. Vendas</div>
+                <div class="font-extrabold text-emerald-400">R$ ${fatLoja.toFixed(0)}</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div class="flex items-center gap-2">
+                <span class="${wppOnline ? 'text-emerald-400' : 'text-rose-400'} font-bold">● WPP ${wppOnline ? 'Online' : 'Offline'}</span>
+                <span class="${pcOnline ? 'text-emerald-400' : 'text-slate-500'} font-bold">● PC ${pcOnline ? 'Ativo' : 'Parado'}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="renovarMais30Dias('${id}')" class="px-2 py-1 rounded-lg font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">+30d</button>
+                <button onclick="editarLojaNoForm('${id}')" class="px-2 py-1 rounded-lg font-bold bg-slate-800 text-slate-200">Editar</button>
+                <button onclick="baixarInstaladorBat('${id}')" class="px-2 py-1 rounded-lg font-bold bg-purple-600/20 text-purple-300 border border-purple-500/30">⬇ .BAT</button>
+                <button onclick="forcarAtualizacaoBot('${id}')" class="px-2 py-1 rounded-lg font-bold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/30">↻ Atualizar</button>
+                <button onclick="alternarBloqueioLoja('${id}', ${!info.bloqueadoManual})" class="px-2 py-1 rounded-lg font-bold bg-rose-500/15 text-rose-300">
+                  ${info.bloqueadoManual ? 'Liberar' : 'Bloquear'}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      document.getElementById("master-kpi-lojas").innerText = `${totalAtivas} / ${ids.length}`;
+      document.getElementById("master-kpi-vencendo").innerText = `${vencendoEmBreve} vencendo nos próximos 5 dias`;
+      document.getElementById("master-kpi-atendimentos").innerText = totalAtendimentos;
+      document.getElementById("master-kpi-horas").innerText = `${totalRecuperados} recuperados • ~${Math.round((totalAtendimentos * 4) / 60)}h economizadas`;
+      document.getElementById("master-kpi-faturamento").innerText = `R$ ${totalFaturamento.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+      document.getElementById("master-kpi-links").innerText = `${totalLinks} conversões encaminhadas`;
+      document.getElementById("master-kpi-gemini").innerText = totalGemini;
+    }
+
+    function baixarInstaladorBat(lojaId) {
+      const loja = todasLojasCache[lojaId] || {};
+      const nomeLoja = (loja.info && loja.info.nome) || lojaId;
+      const repoRaw = "https://raw.githubusercontent.com/Miguel-Oliveira-de-Maria/plataforma-mom/main";
+
+      const conteudoBat = `@echo off
+title Instalador Automatico MOM - ${nomeLoja}
+color 0B
+echo ========================================================
+echo   PLATAFORMA MOM - INSTALACAO AUTOMATICA (1 CLIQUE)
+echo   Unidade: ${nomeLoja} (${lojaId})
+echo ========================================================
+echo.
+
+where node >nul 2>nul
+if %errorlevel% neq 0 (
+  echo [1/5] Instalando Node.js automaticamente...
+  winget install OpenJS.NodeJS.LTS --silent --accept-package-agreements --accept-source-agreements
+) else (
+  echo [1/5] Node.js ja instalado!
+)
+
+echo [2/5] Criando pasta C:\\MOM_Bot...
+if not exist "C:\\MOM_Bot" mkdir "C:\\MOM_Bot"
+cd /d "C:\\MOM_Bot"
+
+echo [3/5] Baixando motor atualizado da MOM...
+powershell -Command "Invoke-WebRequest -Uri '${repoRaw}/bot.js' -OutFile 'bot.js'"
+powershell -Command "Invoke-WebRequest -Uri '${repoRaw}/package.json' -OutFile 'package.json'"
+
+echo {"lojaId":"${lojaId}"} > loja.json
+
+echo [4/5] Instalando dependencias do robo (aguarde ~1 minuto)...
+call npm install --omit=dev
+
+echo [5/5] Configurando inicializacao automatica com o Windows...
+set STARTUP=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup
+echo Set WshShell = CreateObject("WScript.Shell") > "%STARTUP%\\iniciar_mom.vbs"
+echo WshShell.Run "cmd /c cd /d C:\\MOM_Bot && node bot.js", 0, False >> "%STARTUP%\\iniciar_mom.vbs"
+
+echo.
+echo Iniciando atendimento MOM em segundo plano e abrindo painel...
+wscript.exe "%STARTUP%\\iniciar_mom.vbs"
+start "" "https://plataforma-mom.web.app"
+
+echo.
+echo INSTALACAO CONCLUIDA COM SUCESSO! Pode fechar esta janela.
+pause
+`;
+
+      const blob = new Blob([conteudoBat], { type: "application/bat" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Instalar_MOM_${lojaId}.bat`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================================
+    // ACESSO DO LOJISTA
+    // =========================================================================
+    function localizarLojaDoUsuario(email) {
+      db.ref("mom_clientes").once("value", (snap) => {
+        const lojas = snap.val() || {};
+        let encontradaId = null;
+
+        for (const [id, dados] of Object.entries(lojas)) {
+          const lista = (dados.info && dados.info.emailsAutorizados) || [];
+          if (lista.map((e) => e.toLowerCase().trim()).includes(email)) {
+            encontradaId = id;
+            break;
+          }
+        }
+
+        if (!encontradaId) {
+          exibirTelaBloqueio("E-mail sem Unidade Vinculada", "Seu e-mail ainda não foi associado a nenhuma loja na plataforma MOM. Envie uma mensagem pelo suporte abaixo.");
+          return;
+        }
+
+        const info = lojas[encontradaId].info || {};
+        const hoje = new Date();
+        hoje.setHours(0, 0, 0, 0);
+        const venc = info.dataVencimento ? new Date(info.dataVencimento + "T23:59:59") : null;
+
+        if (info.bloqueadoManual || !venc || venc < hoje) {
+          exibirTelaBloqueio(
+            "Assinatura Expirada",
+            `O acesso da unidade ${info.nome || encontradaId} expirou em ${info.dataVencimento || "data não definida"}. Fale com o assistente MOM para renovar.`
+          );
+          return;
+        }
+
+        abrirPainelDaLoja(encontradaId);
+      });
+    }
+
+    function exibirTelaBloqueio(titulo, msg) {
+      document.getElementById("bloqueio-titulo").innerText = titulo;
+      document.getElementById("bloqueio-mensagem").innerText = msg;
+      document.getElementById("tela-bloqueio").classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // PAINEL OPERACIONAL DA LOJA + ABA WHATSAPP (QR CODE & TROCAR NÚMERO)
+    // =========================================================================
+    let estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
+    let ultimoQrDesenhado = "";
+
+    function renderizarEstadoWhatsappNoPainel() {
+      const canvasQr = document.getElementById("qrcode-canvas");
+      const badgeWpp = document.getElementById("badge-wpp");
+      const badgeWppAba = document.getElementById("badge-wpp-aba");
+      const badgeQrTopo = document.getElementById("badge-qr-topo");
+      const tituloQr = document.getElementById("titulo-qr");
+      const descQr = document.getElementById("desc-qr");
+
+      const qrAtivo = (estadoWppLoja.qrCode || "").trim();
+      const st = (estadoWppLoja.status || "").toLowerCase();
+      const estaConectado = !!(estadoWppLoja.conectado || st === "conectado" || st === "autenticado");
+      const estaReiniciando = st === "reiniciando_qr" || st === "trocando";
+
+      if (estaReiniciando && !qrAtivo) {
+        ultimoQrDesenhado = "";
+        canvasQr.innerHTML = "<div class='p-4 text-xs font-bold text-slate-900 text-center'>Gerando novo QR Code...<br>Aguarde alguns segundos.</div>";
+        badgeQrTopo.className = "inline-block bg-amber-500 text-slate-950 text-xs font-extrabold px-3 py-1 rounded-full uppercase";
+        badgeQrTopo.innerText = "Gerando Novo QR Code";
+        tituloQr.innerText = "Aguarde: gerando novo QR Code para troca de número...";
+        descQr.innerText = "O robô está preparando um novo QR Code. Assim que ele surgir ao lado, escaneie com o WhatsApp Business.";
+        badgeWpp.className = "px-3.5 py-2 rounded-xl font-bold text-xs bg-amber-500/20 text-amber-300 animate-pulse";
+        badgeWpp.innerText = "WhatsApp: Gerando QR Code...";
+        if (badgeWppAba) badgeWppAba.className = "ml-1 text-[11px] font-extrabold text-amber-300";
+      } else if (estaConectado && !qrAtivo) {
+        ultimoQrDesenhado = "";
+        canvasQr.innerHTML = "<div class='p-4 text-xs font-bold text-emerald-700 text-center'>✅ WhatsApp Conectado!<br>Clique em Trocar Número se quiser gerar outro QR Code.</div>";
+        badgeQrTopo.className = "inline-block bg-emerald-600 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase";
+        badgeQrTopo.innerText = "WhatsApp Conectado";
+        const numTxt = estadoWppLoja.numero ? ` (+${estadoWppLoja.numero})` : "";
+        tituloQr.innerText = `Atendimento conectado${numTxt}`;
+        descQr.innerText = "Seu WhatsApp Business está conectado e respondendo automaticamente. Caso precise trocar de aparelho ou número, clique em 'Trocar Número / Gerar Novo QR Code'.";
+        badgeWpp.className = "px-3.5 py-2 rounded-xl font-bold text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        badgeWpp.innerText = `WhatsApp: Online ✅${numTxt}`;
+        if (badgeWppAba) badgeWppAba.className = "ml-1 text-[11px] font-extrabold text-emerald-400";
+      } else if (qrAtivo) {
+        badgeQrTopo.className = "inline-block bg-rose-600 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase";
+        badgeQrTopo.innerText = "QR Code Pronto para Leitura";
+        tituloQr.innerText = "Escaneie o QR Code para ativar o atendimento";
+        descQr.innerHTML = "Abra o <strong>WhatsApp Business</strong> no celular da loja, toque em <strong>Dispositivos conectados &gt; Conectar um dispositivo</strong> e aponte a câmera para o QR Code ao lado.";
+        badgeWpp.className = "px-3.5 py-2 rounded-xl font-bold text-xs bg-rose-600 text-white animate-pulse";
+        badgeWpp.innerText = "WhatsApp: Ler QR Code";
+        if (badgeWppAba) badgeWppAba.className = "ml-1 text-[11px] font-extrabold text-rose-400";
+
+        if (qrAtivo !== ultimoQrDesenhado) {
+          ultimoQrDesenhado = qrAtivo;
+          canvasQr.innerHTML = "";
+          new QRCode(canvasQr, { text: qrAtivo, width: 200, height: 200 });
+        }
+      } else {
+        ultimoQrDesenhado = "";
+        canvasQr.innerHTML = "<span class='text-xs font-bold text-slate-700 text-center px-2'>Robô offline no PC.<br>Inicie o bot ou clique em Trocar Número / Gerar Novo QR Code.</span>";
+        badgeQrTopo.className = "inline-block bg-slate-700 text-slate-200 text-xs font-extrabold px-3 py-1 rounded-full uppercase";
+        badgeQrTopo.innerText = "Aguardando Robô";
+        tituloQr.innerText = "Conecte o WhatsApp pela aba WhatsApp";
+        descQr.innerText = "Verifique se o bot está rodando no computador da loja ou clique em 'Trocar Número / Gerar Novo QR Code' para solicitar um novo código.";
+        badgeWpp.className = "px-3.5 py-2 rounded-xl font-bold text-xs bg-[#0D131D] text-slate-400 border border-[#25334D]";
+        badgeWpp.innerText = "WhatsApp: Robô Offline no PC";
+        if (badgeWppAba) badgeWppAba.className = "ml-1 text-[11px] font-extrabold text-rose-400";
+      }
+    }
+
+    function abrirPainelDaLoja(id) {
+      lojaAtualId = id;
+      estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
+      ultimoQrDesenhado = "";
+
+      document.getElementById("visao-master").classList.add("hidden");
+      document.getElementById("tela-bloqueio").classList.add("hidden");
+      document.getElementById("visao-loja").classList.remove("hidden");
+      document.getElementById("box-status-loja").classList.remove("hidden");
+      mudarAba("pedidos");
+
+      if (isMaster) {
+        document.getElementById("btn-voltar-master").classList.remove("hidden");
+      } else {
+        enviarHeartbeat();
+        if (heartbeatTimer) clearInterval(heartbeatTimer);
+        heartbeatTimer = setInterval(enviarHeartbeat, 10000);
+      }
+
+      db.ref(`mom_clientes/${id}/info`).on("value", (snap) => {
+        const info = snap.val() || {};
+        infoLojaAtual = info;
+        document.getElementById("header-badge-unidade").innerText = info.nome || id;
+        document.getElementById("header-subtitulo").innerText = `Atendente IA: ${info.nomeIA || "Méllani"} • Válido até ${info.dataVencimento || "—"}`;
+        document.getElementById("input-nome-atendente").value = info.nomeIA || "Méllani";
+
+        const headerLogo = document.getElementById("header-logo-loja");
+        const prevLogo = document.getElementById("preview-logo-loja");
+        const prevPlaceholder = document.getElementById("preview-logo-placeholder");
+        const btnRemoverLogo = document.getElementById("btn-remover-logo");
+
+        if (info.logoBase64) {
+          headerLogo.src = info.logoBase64;
+          headerLogo.classList.remove("hidden");
+          prevLogo.src = info.logoBase64;
+          prevLogo.classList.remove("hidden");
+          prevPlaceholder.classList.add("hidden");
+          btnRemoverLogo.classList.remove("hidden");
+        } else {
+          headerLogo.classList.add("hidden");
+          prevLogo.classList.add("hidden");
+          prevPlaceholder.classList.remove("hidden");
+          btnRemoverLogo.classList.add("hidden");
+        }
+
+        const hoje = new Date();
+        hoje.setHours(0, 0, 0, 0);
+        const venc = info.dataVencimento ? new Date(info.dataVencimento + "T23:59:59") : null;
+        const diasRestantes = venc ? Math.ceil((venc - hoje) / (1000 * 60 * 60 * 24)) : -1;
+
+        if (!isMaster) {
+          if (info.bloqueadoManual || diasRestantes < 0) {
+            exibirTelaBloqueio("Licença Encerrada", "O acesso desta unidade foi suspenso. Entre em contato com o suporte MOM.");
+            return;
+          }
+          const bannerVenc = document.getElementById("banner-vencimento-proximo");
+          if (diasRestantes <= 3) {
+            bannerVenc.classList.remove("hidden");
+            document.getElementById("texto-aviso-vencimento").innerText =
+              `⚠️ Atenção: Sua assinatura MOM vence em ${diasRestantes === 0 ? "HOJE" : diasRestantes + " dia(s)"} (${info.dataVencimento}). Renove para evitar bloqueio.`;
+          } else {
+            bannerVenc.classList.add("hidden");
+          }
+        }
+      });
+
+      db.ref(`mom_clientes/${id}/qrCode`).on("value", (snap) => {
+        estadoWppLoja.qrCode = snap.val() || "";
+        renderizarEstadoWhatsappNoPainel();
+      });
+
+      db.ref(`mom_clientes/${id}/status`).on("value", (snap) => {
+        const stVal = snap.val();
+        if (typeof stVal === "string") {
+          estadoWppLoja.status = stVal;
+        } else if (stVal && typeof stVal === "object") {
+          estadoWppLoja.status = stVal.status || estadoWppLoja.status;
+        }
+        renderizarEstadoWhatsappNoPainel();
+      });
+
+      db.ref(`mom_clientes/${id}/whatsapp`).on("value", (snap) => {
+        const wpp = snap.val() || {};
+        if (wpp.qr) estadoWppLoja.qrCode = wpp.qr;
+        if (wpp.trocando) estadoWppLoja.status = "reiniciando_qr";
+        estadoWppLoja.conectado = !!wpp.conectado;
+        estadoWppLoja.numero = wpp.numero || "";
+        renderizarEstadoWhatsappNoPainel();
+      });
+
+      db.ref(`mom_clientes/${id}/config`).on("value", (snap) => {
+        if (snap.exists()) {
+          const v = snap.val();
+          configAtual = {
+            ...configAtual,
+            ...v,
+            fontes: { ...configAtual.fontes, ...(v.fontes || {}) },
+            entrega: { ...configAtual.entrega, ...(v.entrega || {}) },
+            pagamentos: { ...configAtual.pagamentos, ...(v.pagamentos || {}) }
+          };
+        } else {
+          db.ref(`mom_clientes/${id}/config`).set(configAtual);
+        }
+
+        document.getElementById("modoPresenca").checked = !!configAtual.modoPresenca;
+        document.getElementById("labelModoPresenca").innerText = configAtual.modoPresenca ? "SIM" : "NÃO";
+        document.getElementById("tempoPreparo").value = configAtual.tempoPreparo || "";
+        document.getElementById("tempoEnvio").value = configAtual.tempoEnvio || "";
+        document.getElementById("pausaHumanaMin").value = configAtual.pausaHumanaMin || 20;
+        document.getElementById("chk-followup").checked = configAtual.followUpAtivo !== false;
+        document.getElementById("chk-agendamento").checked = configAtual.aceitarAgendamento !== false;
+        document.getElementById("itensEsgotadosHoje").value = configAtual.itensEsgotados || "";
+        document.getElementById("avisoExtra").value = configAtual.avisoExtra || "";
+        document.getElementById("infoEnderecoLoja").value = configAtual.infoEndereco || "";
+        document.getElementById("urlCardapioOnline").value = configAtual.urlCardapioOnline || "";
+
+        document.getElementById("chk-fonte-link").checked = !!configAtual.fontes.linkOnline;
+        document.getElementById("chk-fonte-foto").checked = !!configAtual.fontes.fotoImpresso;
+        document.getElementById("chk-fonte-wpp").checked = !!configAtual.fontes.catalogoWpp;
+        document.getElementById("chk-precos-duplos").checked = !!configAtual.fontes.precosDuplos;
+        document.getElementById("chk-fechar-no-chat").checked = !!configAtual.fontes.fecharPedidoNoChat;
+
+        document.getElementById("entrega-cep-origem").value = configAtual.entrega.cepOrigem || "";
+        document.getElementById("entrega-endereco-origem").innerText = configAtual.entrega.enderecoOrigem || "";
+        document.getElementById("entrega-pedido-minimo").value = configAtual.entrega.pedidoMinimo || 0;
+        document.getElementById("entrega-frete-gratis").value = configAtual.entrega.freteGratisAcima || 0;
+        document.getElementById("entrega-raio-max").value = configAtual.entrega.raioMaxKm || 10;
+        document.getElementById("entrega-tabela-bairros").value = configAtual.entrega.tabelaBairros || "";
+        document.getElementById("entrega-faixas-km").value = configAtual.entrega.faixasKm || "";
+        selecionarModoEntregaVisual(configAtual.entrega.modo || "bairro");
+
+        document.getElementById("pag-aceita-pix").checked = configAtual.pagamentos.aceitaPix !== false;
+        document.getElementById("pag-aceita-cartao").checked = configAtual.pagamentos.aceitaCartao !== false;
+        document.getElementById("pag-aceita-dinheiro").checked = configAtual.pagamentos.aceitaDinheiro !== false;
+        document.getElementById("pix-api-token").value = configAtual.pagamentos.apiToken || "";
+        document.getElementById("pix-expiracao-min").value = configAtual.pagamentos.expiracaoMin || 15;
+        document.getElementById("pix-chave-manual").value = configAtual.pagamentos.chaveManual || "";
+        document.getElementById("pix-favorecido-manual").value = configAtual.pagamentos.favorecidoManual || "";
+        document.getElementById("pix-msg-confirmado").value = configAtual.pagamentos.msgConfirmado || "";
+        document.getElementById("cuponsAtivos").value = configAtual.pagamentos.cupons || "";
+        selecionarProvedorPixVisual(configAtual.pagamentos.provedorPix || "mercadopago");
+
+        atualizarBotoesDemandaVisual(configAtual.modoDemanda || "normal");
+        atualizarVisualPausaEmergencia();
+        renderizarTabelaHorarios();
+        atualizarStatusVisual();
+      });
+
+      db.ref(`mom_clientes/${id}/cardapio_online`).on("value", (snap) => {
+        document.getElementById("view-deeliv").value = snap.val() || "";
+      });
+
+      db.ref(`mom_clientes/${id}/cardapio_local`).on("value", (snap) => {
+        document.getElementById("view-whatsapp").value = snap.val() || "";
+      });
+
+      db.ref(`mom_clientes/${id}/metricas`).on("value", (snap) => {
+        const m = snap.val() || {};
+        document.getElementById("met-atendimentos").innerText = m.atendimentos || 0;
+        document.getElementById("met-links").innerText = m.linksEnviados || 0;
+        document.getElementById("met-recuperados").innerText = m.carrinhosRecuperados || 0;
+        document.getElementById("met-ocorrencias").innerText = m.ocorrencias || 0;
+      });
+
+      db.ref(`mom_clientes/${id}/pedidos`).limitToLast(25).on("value", (snap) => {
+        const container = document.getElementById("lista-pedidos-loja");
+        const val = snap.val();
+        if (!val) {
+          container.innerHTML = `<p class="text-slate-500 text-sm">Nenhum pedido estruturado recebido ainda.</p>`;
+          return;
+        }
+        const itens = Object.entries(val).reverse();
+        document.getElementById("badge-pedidos").innerText = itens.length;
+        document.getElementById("badge-pedidos").classList.remove("hidden");
+        container.innerHTML = "";
+
+        itens.forEach(([pid, p]) => {
+          const statusPix = p.statusPagamento || "NAO_PIX";
+          let badgeStatus = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#1CC6FF]/20 text-[#1CC6FF]">Pagar na Entrega/Balcão</span>`;
+          let btnConfirmarManual = "";
+
+          if (statusPix === "AGUARDANDO_PIX") {
+            badgeStatus = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 animate-pulse">⏳ Aguardando Pix</span>`;
+            btnConfirmarManual = `<button onclick="confirmarPixManualmente('${pid}')" class="px-3 py-2 rounded-lg text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Confirmar Pix</button>`;
+          } else if (statusPix === "PAGO") {
+            badgeStatus = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-400">💰 PIX PAGO (LIBERADO)</span>`;
+          } else if (statusPix === "EXPIRADO") {
+            badgeStatus = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-400">Pix Expirado</span>`;
+          }
+
+          const btnSaiu = p.saiuEntregaNotificado
+            ? `<span class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 text-emerald-400">🛵 Cliente Avisado</span>`
+            : `<button onclick="notificarSaiuEntrega('${pid}')" class="px-3 py-2 rounded-lg text-xs font-extrabold bg-purple-600/25 text-purple-200 border border-purple-500/40 hover:bg-purple-600/35">🛵 Saiu p/ Entrega</button>`;
+
+          container.innerHTML += `
+            <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2.5">
+              <div class="flex flex-wrap justify-between items-center gap-2">
+                <span class="font-extrabold text-sm text-white">${p.cliente || "Cliente"} • ${p.telefone || ""}</span>
+                ${badgeStatus}
+              </div>
+              <div class="text-[11px] text-slate-400">${p.hora || ""} ${p.valorTotal ? `• Total: <strong>R$ ${Number(p.valorTotal).toFixed(2)}</strong>` : ""}</div>
+              <pre class="text-xs text-slate-200 whitespace-pre-wrap font-sans bg-[#151D2B] p-3 rounded-lg">${p.resumo || ""}</pre>
+              <div class="flex flex-wrap gap-2">
+                <button onclick='imprimirComanda(${JSON.stringify(p)})' class="mom-gradient-btn px-3.5 py-2 rounded-lg text-xs">
+                  🖨️ Imprimir (80mm)
+                </button>
+                ${btnSaiu}
+                ${btnConfirmarManual}
+              </div>
+            </div>
+          `;
+        });
+      });
+
+      db.ref(`mom_clientes/${id}/logs`).limitToLast(40).on("value", (snap) => {
+        const container = document.getElementById("lista-logs");
+        const val = snap.val();
+        if (!val) return;
+        const itens = Object.values(val).reverse();
+        let qtdOcorrencias = 0;
+        container.innerHTML = "";
+
+        itens.forEach((item) => {
+          if (item.ocorrencia) qtdOcorrencias++;
+          container.innerHTML += `
+            <div class="p-4 rounded-xl border ${item.ocorrencia ? 'border-rose-500/60 bg-rose-950/30' : 'border-[#25334D] bg-[#0D131D]'}">
+              <div class="flex justify-between text-xs font-bold text-slate-400 mb-1">
+                <span>${item.cliente || "Cliente"} (${item.telefone || ""})</span>
+                <span>${item.hora || ""}</span>
+              </div>
+              <p class="text-sm text-slate-200"><strong>Cliente:</strong> ${item.pergunta}</p>
+              <p class="text-sm text-[#1CC6FF] mt-1"><strong>IA:</strong> ${item.resposta}</p>
+            </div>
+          `;
+        });
+
+        const badge = document.getElementById("badge-ocorrencias");
+        if (qtdOcorrencias > 0) {
+          badge.innerText = qtdOcorrencias;
+          badge.classList.remove("hidden");
+        }
+      });
+    }
+
+    function ativarPausaEmergencia(minutos) {
+      if (!lojaAtualId) return;
+      const ate = Date.now() + minutos * 60000;
+      configAtual.pausaEmergenciaAte = ate;
+      db.ref(`mom_clientes/${lojaAtualId}/config/pausaEmergenciaAte`).set(ate);
+      atualizarVisualPausaEmergencia();
+      atualizarStatusVisual();
+    }
+
+    function cancelarPausaEmergencia() {
+      if (!lojaAtualId) return;
+      configAtual.pausaEmergenciaAte = 0;
+      db.ref(`mom_clientes/${lojaAtualId}/config/pausaEmergenciaAte`).set(0);
+      atualizarVisualPausaEmergencia();
+      atualizarStatusVisual();
+    }
+
+    function atualizarVisualPausaEmergencia() {
+      const emPausa = configAtual.pausaEmergenciaAte && Date.now() < configAtual.pausaEmergenciaAte;
+      const badge = document.getElementById("badge-pausa-emergencia");
+      const btnReabrir = document.getElementById("btn-cancelar-pausa");
+      const desc = document.getElementById("desc-pausa-emergencia");
+
+      if (emPausa) {
+        const horaVolta = new Date(configAtual.pausaEmergenciaAte).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        badge.classList.remove("hidden");
+        btnReabrir.classList.remove("hidden");
+        desc.innerHTML = `<strong class="text-rose-300">Atendimento pausado temporariamente até ${horaVolta}.</strong> Clique em "Reabrir Agora" assim que normalizar.`;
+      } else {
+        badge.classList.add("hidden");
+        btnReabrir.classList.add("hidden");
+        desc.innerText = "Precisa fechar temporariamente (acabou gás, falta de energia ou chapa lotada)? Pause o atendimento com 1 clique sem alterar sua grade semanal.";
+      }
+    }
+
+    function notificarSaiuEntrega(pid) {
+      if (!lojaAtualId) return;
+      db.ref(`mom_clientes/${lojaAtualId}/pedidos/${pid}`).update({
+        dispararSaiuEntrega: true
+      });
+    }
+
+    function confirmarPixManualmente(pid) {
+      if (!lojaAtualId) return;
+      db.ref(`mom_clientes/${lojaAtualId}/pedidos/${pid}`).update({
+        statusPagamento: "PAGO",
+        notificarClientePago: true
+      });
+    }
+
+    function salvarNomeAtendente() {
+      if (!lojaAtualId) return;
+      const nome = document.getElementById("input-nome-atendente").value.trim() || "Méllani";
+      db.ref(`mom_clientes/${lojaAtualId}/info/nomeIA`).set(nome)
+        .then(() => alert(`Atendente renomeada para "${nome}"! Ela já assumiu o atendimento com esse nome.`));
+    }
+
+    function processarUploadLogoLoja(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !lojaAtualId) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const size = 160;
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = (img.height - minSide) / 2;
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+          const compressedBase64 = canvas.toDataURL("image/webp", 0.82);
+          db.ref(`mom_clientes/${lojaAtualId}/info/logoBase64`).set(compressedBase64)
+            .then(() => alert("Logo da loja atualizada com sucesso!"));
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removerLogoLoja() {
+      if (!lojaAtualId) return;
+      db.ref(`mom_clientes/${lojaAtualId}/info/logoBase64`).remove();
+    }
+
+    function processarArquivoCardapioUniversal() {
+      const fileInput = document.getElementById("input-foto-cardapio");
+      const statusEl = document.getElementById("status-extracao-foto");
+      if (!fileInput.files || !fileInput.files[0] || !lojaAtualId) {
+        alert("Selecione um arquivo (Foto, PDF, Excel ou Word) primeiro.");
+        return;
+      }
+
+      const file = fileInput.files[0];
+      const nomeLower = file.name.toLowerCase();
+
+      if (nomeLower.endsWith(".xlsx") || nomeLower.endsWith(".xls") || nomeLower.endsWith(".csv")) {
+        statusEl.innerText = "Lendo planilha Excel...";
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          let textoFinal = "";
+          wb.SheetNames.forEach((sheetName) => {
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1 });
+            if (rows.length > 0) {
+              textoFinal += `=== ${sheetName.toUpperCase()} ===\n`;
+              rows.forEach((r) => {
+                const linhaLimpa = r.filter((c) => c !== null && c !== undefined && String(c).trim() !== "").join(" — ");
+                if (linhaLimpa) textoFinal += `${linhaLimpa}\n`;
+              });
+              textoFinal += "\n";
+            }
+          });
+          document.getElementById("view-whatsapp").value = textoFinal.trim();
+          db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(textoFinal.trim());
+          statusEl.innerText = "✅ Planilha Excel importada com sucesso! Confira os itens no quadro abaixo.";
+        };
+        reader.readAsArrayBuffer(file);
+        return;
+      }
+
+      if (nomeLower.endsWith(".docx")) {
+        statusEl.innerText = "Extraindo texto do documento Word...";
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          mammoth.extractRawText({ arrayBuffer: e.target.result })
+            .then((result) => {
+              const texto = (result.value || "").trim();
+              document.getElementById("view-whatsapp").value = texto;
+              db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(texto);
+              statusEl.innerText = "✅ Documento Word importado com sucesso! Confira os itens no quadro abaixo.";
+            })
+            .catch(() => {
+              statusEl.innerText = "Erro ao ler arquivo Word. Tente salvar como PDF ou Foto.";
+            });
+        };
+        reader.readAsArrayBuffer(file);
+        return;
+      }
+
+      statusEl.innerText = "Enviando imagem/PDF para leitura por IA... Aguarde alguns segundos.";
+      const reader = new FileReader();
+      reader.onload = () => {
+        const base64 = reader.result.split(",")[1];
+        db.ref(`mom_clientes/${lojaAtualId}/comandos/extrairCardapioArquivo`).set({
+          mimeType: file.type || "application/pdf",
+          base64,
+          timestamp: Date.now()
+        }).then(() => {
+          statusEl.innerText = "Arquivo enviado! O robô está extraindo os preços e preencherá o quadro abaixo em instantes.";
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function selecionarModoEntrega(modo) {
+      configAtual.entrega.modo = modo;
+      selecionarModoEntregaVisual(modo);
+    }
+
+    function selecionarModoEntregaVisual(modo) {
+      const btnBairro = document.getElementById("btn-entrega-bairro");
+      const btnKm = document.getElementById("btn-entrega-km");
+      const pBairro = document.getElementById("painel-entrega-bairro");
+      const pKm = document.getElementById("painel-entrega-km");
+
+      if (modo === "km") {
+        btnKm.className = "p-4 rounded-xl border-2 border-[#9D4EDD] bg-[#9D4EDD]/10 text-left transition";
+        btnBairro.className = "p-4 rounded-xl border border-[#25334D] bg-[#0D131D] text-left opacity-70";
+        pKm.classList.remove("hidden");
+        pBairro.classList.add("hidden");
+      } else {
+        btnBairro.className = "p-4 rounded-xl border-2 border-[#1CC6FF] bg-[#1CC6FF]/10 text-left transition";
+        btnKm.className = "p-4 rounded-xl border border-[#25334D] bg-[#0D131D] text-left opacity-70";
+        pBairro.classList.remove("hidden");
+        pKm.classList.add("hidden");
+      }
+    }
+
+    async function validarCepOrigemLoja() {
+      const cep = document.getElementById("entrega-cep-origem").value.replace(/\D/g, "");
+      const out = document.getElementById("entrega-endereco-origem");
+      if (cep.length !== 8) {
+        alert("Digite um CEP válido com 8 dígitos.");
+        return;
+      }
+      out.innerText = "Buscando coordenadas do CEP...";
+      try {
+        const res = await fetch(`https://brasilapi.com.br/api/cep/v2/${cep}`);
+        const data = await res.json();
+        const enderecoTxt = `${data.street || ""}, ${data.neighborhood || ""} - ${data.city || ""}/${data.state || ""}`;
+        out.innerText = `✅ ${enderecoTxt}`;
+        configAtual.entrega.cepOrigem = cep;
+        configAtual.entrega.enderecoOrigem = enderecoTxt;
+        if (data.location && data.location.coordinates) {
+          configAtual.entrega.latOrigem = Number(data.location.coordinates.latitude);
+          configAtual.entrega.lngOrigem = Number(data.location.coordinates.longitude);
+        }
+      } catch {
+        out.innerText = "CEP encontrado, coordenadas serão calculadas automaticamente pelo robô.";
+      }
+    }
+
+    function selecionarProvedorPix(prov) {
+      configAtual.pagamentos.provedorPix = prov;
+      selecionarProvedorPixVisual(prov);
+    }
+
+    function selecionarProvedorPixVisual(prov) {
+      ["mercadopago", "asaas", "pagbank", "chave_direta"].forEach((p) => {
+        const btn = document.getElementById(`btn-pix-${p}`);
+        if (!btn) return;
+        btn.className = p === prov
+          ? "p-3.5 rounded-xl border-2 border-[#1CC6FF] bg-[#1CC6FF]/10 text-left"
+          : "p-3.5 rounded-xl border border-[#25334D] bg-[#151D2B] text-left opacity-70";
+      });
+
+      const boxApi = document.getElementById("box-credenciais-api-pix");
+      const boxManual = document.getElementById("box-chave-direta-pix");
+      const lblToken = document.getElementById("label-token-pix");
+
+      if (prov === "chave_direta") {
+        boxApi.classList.add("hidden");
+        boxManual.classList.remove("hidden");
+        boxManual.classList.add("grid");
+      } else {
+        boxApi.classList.remove("hidden");
+        boxManual.classList.add("hidden");
+        boxManual.classList.remove("grid");
+        const nomes = { mercadopago: "Access Token de Produção (Mercado Pago)", asaas: "API Key de Produção (Asaas)", pagbank: "Token de Acesso (PagBank)" };
+        lblToken.innerText = nomes[prov] || "Token de API";
+      }
+    }
+
+    function imprimirComanda(pedido) {
+      const area = document.getElementById("area-impressao-comanda");
+      area.classList.remove("hidden");
+      const logoImg = infoLojaAtual.logoBase64
+        ? `<img src="${infoLojaAtual.logoBase64}" style="width:48px; height:48px; border-radius:50%; margin:0 auto 4px auto; display:block;" />`
+        : "";
+      area.innerHTML = `
+        <div style="text-align:center; font-weight:bold; border-bottom:1px dashed #000; padding-bottom:4px;">
+          ${logoImg}
+          ${infoLojaAtual.nome || "PEDIDO WHATSAPP"}<br>${pedido.hora || ""}
+        </div>
+        <div style="margin:6px 0;">
+          <strong>Cliente:</strong> ${pedido.cliente || ""}<br>
+          <strong>Tel:</strong> ${pedido.telefone || ""}<br>
+          <strong>Status:</strong> ${pedido.statusPagamento === "PAGO" ? "PIX PAGO" : "PAGAR NA ENTREGA/BALCAO"}
+        </div>
+        <div style="border-top:1px dashed #000; border-bottom:1px dashed #000; padding:6px 0; white-space:pre-wrap;">
+${pedido.resumo || ""}
+        </div>
+        <div style="text-align:center; margin-top:6px; font-size:10px;">
+          Atendimento Autonomo MOM
+        </div>
+      `;
+      window.print();
+      area.classList.add("hidden");
+    }
+
+    function enviarHeartbeat() {
+      if (!auth.currentUser || !lojaAtualId || isMaster) return;
+      db.ref(`mom_clientes/${lojaAtualId}/status/dashboardHeartbeat`).set(Date.now());
+    }
+
+    window.addEventListener("beforeunload", () => {
+      if (auth.currentUser && lojaAtualId && !isMaster) {
+        db.ref(`mom_clientes/${lojaAtualId}/status/dashboardHeartbeat`).set(0);
+      }
     });
+
+    function trocarNumeroWhatsApp() {
+      if (!lojaAtualId) return;
+      if (!confirm("Deseja desconectar o WhatsApp atual para gerar um novo QR Code e conectar outro número?")) return;
+      estadoWppLoja.qrCode = "";
+      estadoWppLoja.conectado = false;
+      estadoWppLoja.status = "reiniciando_qr";
+      renderizarEstadoWhatsappNoPainel();
+      db.ref(`mom_clientes/${lojaAtualId}/comandos/reiniciarQr`).set(true);
+    }
+
+    function definirModoDemanda(modo) {
+      configAtual.modoDemanda = modo;
+      atualizarBotoesDemandaVisual(modo);
+      if (lojaAtualId) db.ref(`mom_clientes/${lojaAtualId}/config/modoDemanda`).set(modo);
+    }
+
+    function atualizarBotoesDemandaVisual(modo) {
+      ["normal", "intenso", "chuva"].forEach((m) => {
+        const btn = document.getElementById(`btn-demanda-${m}`);
+        if (!btn) return;
+        btn.className = m === modo
+          ? "p-4 rounded-xl border-2 border-[#1CC6FF] bg-[#1CC6FF]/10 text-left transition"
+          : "p-4 rounded-xl border border-[#25334D] bg-[#0D131D] text-left opacity-70 hover:opacity-100 transition";
+      });
+      const badge = document.getElementById("badge-demanda-atual");
+      if (modo === "intenso") {
+        badge.innerText = "Movimento Intenso (+15 min)";
+        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+      } else if (modo === "chuva") {
+        badge.innerText = "Chuva / Sobrecarga (+30 min)";
+        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40";
+      } else {
+        badge.innerText = "Ritmo Normal";
+        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+      }
+    }
+
+    function renderizarTabelaHorarios() {
+      const tbody = document.getElementById("tabela-horarios");
+      tbody.innerHTML = "";
+      diasSemana.forEach((d) => {
+        const h = (configAtual.horarios && configAtual.horarios[d.id]) || { ativo: true, inicio: "18:00", fim: "22:30" };
+        tbody.innerHTML += `
+          <tr>
+            <td class="p-3 font-bold text-slate-200">${d.nome}</td>
+            <td class="p-3"><input type="checkbox" id="ativo-${d.id}" ${h.ativo ? "checked" : ""} class="w-4 h-4 accent-[#1CC6FF]" /></td>
+            <td class="p-3"><input type="time" id="inicio-${d.id}" value="${h.inicio}" class="mom-input rounded-lg p-2 text-xs font-bold" /></td>
+            <td class="p-3"><input type="time" id="fim-${d.id}" value="${h.fim}" class="mom-input rounded-lg p-2 text-xs font-bold" /></td>
+          </tr>
+        `;
+      });
+    }
+
+    function atualizarStatusVisual() {
+      if (!lojaAtualId) return;
+      const dot = document.getElementById("status-dot");
+      const txt = document.getElementById("status-text");
+      const sub = document.getElementById("status-sub");
+
+      if (configAtual.pausaEmergenciaAte && Date.now() < configAtual.pausaEmergenciaAte) {
+        dot.className = "w-3 h-3 rounded-full bg-rose-500 animate-pulse";
+        txt.innerText = "PAUSA DE EMERGÊNCIA";
+        sub.innerText = "Atendimento temporariamente suspenso";
+        return;
+      }
+
+      const agora = new Date();
+      const dia = String(agora.getDay());
+      const h = configAtual.horarios[dia];
+
+      if (!h || !h.ativo) {
+        dot.className = "w-3 h-3 rounded-full bg-rose-500";
+        txt.innerText = "FECHADA (FOLGA)";
+        sub.innerText = "Dia marcado como fechado";
+        return;
+      }
+
+      const minAtual = agora.getHours() * 60 + agora.getMinutes();
+      const [hi, mi] = h.inicio.split(":").map(Number);
+      const [hf, mf] = h.fim.split(":").map(Number);
+      const minIni = hi * 60 + mi;
+      const minFim = hf * 60 + mf;
+
+      if (configAtual.modoPresenca) {
+        if (minAtual <= minFim) {
+          dot.className = "w-3 h-3 rounded-full bg-emerald-400 animate-ping";
+          txt.innerText = "ABERTA (PAINEL ATIVO)";
+          sub.innerText = `Até fechar aba ou ${h.fim}`;
+        } else {
+          dot.className = "w-3 h-3 rounded-full bg-rose-500";
+          txt.innerText = "FECHADA (LIMITE)";
+          sub.innerText = `Encerrado às ${h.fim}`;
+        }
+      } else {
+        if (minAtual >= minIni && minAtual <= minFim) {
+          dot.className = "w-3 h-3 rounded-full bg-emerald-400";
+          txt.innerText = "ABERTA (GRADE FIXA)";
+          sub.innerText = `${h.inicio} às ${h.fim}`;
+        } else {
+          dot.className = "w-3 h-3 rounded-full bg-rose-500";
+          txt.innerText = "FECHADA";
+          sub.innerText = `Horário: ${h.inicio} às ${h.fim}`;
+        }
+      }
+    }
+
+    function salvarConfigLoja(notificar = false) {
+      if (!lojaAtualId) return;
+      configAtual.modoPresenca = document.getElementById("modoPresenca").checked;
+      document.getElementById("labelModoPresenca").innerText = configAtual.modoPresenca ? "SIM" : "NÃO";
+      configAtual.tempoPreparo = document.getElementById("tempoPreparo").value || "20 a 30 minutos";
+      configAtual.tempoEnvio = document.getElementById("tempoEnvio").value || "35 a 50 minutos";
+      configAtual.pausaHumanaMin = Number(document.getElementById("pausaHumanaMin").value) || 20;
+      configAtual.followUpAtivo = document.getElementById("chk-followup").checked;
+      configAtual.aceitarAgendamento = document.getElementById("chk-agendamento").checked;
+      configAtual.itensEsgotados = document.getElementById("itensEsgotadosHoje").value || "";
+      configAtual.avisoExtra = document.getElementById("avisoExtra").value || "";
+      configAtual.infoEndereco = document.getElementById("infoEnderecoLoja").value || "";
+      configAtual.urlCardapioOnline = document.getElementById("urlCardapioOnline").value || "";
+
+      configAtual.fontes = {
+        linkOnline: document.getElementById("chk-fonte-link").checked,
+        fotoImpresso: document.getElementById("chk-fonte-foto").checked,
+        catalogoWpp: document.getElementById("chk-fonte-wpp").checked,
+        precosDuplos: document.getElementById("chk-precos-duplos").checked,
+        fecharPedidoNoChat: document.getElementById("chk-fechar-no-chat").checked
+      };
+
+      configAtual.entrega = {
+        ...configAtual.entrega,
+        cepOrigem: document.getElementById("entrega-cep-origem").value.replace(/\D/g, ""),
+        pedidoMinimo: Number(document.getElementById("entrega-pedido-minimo").value) || 0,
+        freteGratisAcima: Number(document.getElementById("entrega-frete-gratis").value) || 0,
+        raioMaxKm: Number(document.getElementById("entrega-raio-max").value) || 10,
+        tabelaBairros: document.getElementById("entrega-tabela-bairros").value || "",
+        faixasKm: document.getElementById("entrega-faixas-km").value || ""
+      };
+
+      configAtual.pagamentos = {
+        ...configAtual.pagamentos,
+        aceitaPix: document.getElementById("pag-aceita-pix").checked,
+        aceitaCartao: document.getElementById("pag-aceita-cartao").checked,
+        aceitaDinheiro: document.getElementById("pag-aceita-dinheiro").checked,
+        apiToken: document.getElementById("pix-api-token").value.trim(),
+        expiracaoMin: Number(document.getElementById("pix-expiracao-min").value) || 15,
+        chaveManual: document.getElementById("pix-chave-manual").value.trim(),
+        favorecidoManual: document.getElementById("pix-favorecido-manual").value.trim(),
+        msgConfirmado: document.getElementById("pix-msg-confirmado").value.trim(),
+        cupons: document.getElementById("cuponsAtivos").value || ""
+      };
+
+      diasSemana.forEach((d) => {
+        configAtual.horarios[d.id] = {
+          ativo: document.getElementById(`ativo-${d.id}`).checked,
+          inicio: document.getElementById(`inicio-${d.id}`).value,
+          fim: document.getElementById(`fim-${d.id}`).value
+        };
+      });
+
+      const cardapioOnlineTxt = document.getElementById("view-deeliv").value;
+      const cardapioLocalTxt = document.getElementById("view-whatsapp").value;
+
+      Promise.all([
+        db.ref(`mom_clientes/${lojaAtualId}/config`).set(configAtual),
+        db.ref(`mom_clientes/${lojaAtualId}/cardapio_online`).set(cardapioOnlineTxt),
+        db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(cardapioLocalTxt)
+      ]).then(() => {
+        atualizarStatusVisual();
+        if (notificar) alert("Configurações salvas na nuvem MOM!");
+      });
+    }
+
+    function solicitarSync() {
+      if (!lojaAtualId) return;
+      db.ref(`mom_clientes/${lojaAtualId}/comandos/forcarSyncOnline`).set(Date.now());
+      alert("Solicitação enviada! O robô vai sincronizar o cardápio online em instantes.");
+    }
+
+    function solicitarRenovacaoRapida() {
+      const nomeLoja = infoLojaAtual.nome || lojaAtualId || "Unidade MOM";
+      db.ref("mom_suporte/chamados").push({
+        lojaId: lojaAtualId || "unidade",
+        lojaNome: nomeLoja,
+        email: usuarioAtual ? usuarioAtual.email : "",
+        mensagem: `Solicitação de renovação da assinatura MOM (${nomeLoja}).`,
+        dataHora: new Date().toLocaleString("pt-BR"),
+        notificadoWhatsapp: false,
+        resolvido: false
+      }).then(() => alert("Pedido de renovação enviado para o nosso WhatsApp! Entraremos em contato em instantes."));
+    }
+
+    function alternarChatSuporte() { document.getElementById("janela-chat-suporte").classList.toggle("hidden"); }
+    function abrirChatSuporte() { document.getElementById("janela-chat-suporte").classList.remove("hidden"); }
+    function fecharChatSuporte() { document.getElementById("janela-chat-suporte").classList.add("hidden"); }
+
+    function enviarChamadoSuporte() {
+      const msg = document.getElementById("texto-chamado-suporte").value.trim();
+      if (!msg) return;
+      const btn = document.getElementById("btn-enviar-suporte");
+      btn.disabled = true;
+      btn.innerText = "Enviando...";
+
+      const nomeLoja = infoLojaAtual.nome
+        || (lojaAtualId && todasLojasCache[lojaAtualId] && todasLojasCache[lojaAtualId].info && todasLojasCache[lojaAtualId].info.nome)
+        || document.getElementById("header-badge-unidade").innerText
+        || "Unidade MOM";
+
+      db.ref("mom_suporte/chamados").push({
+        lojaId: lojaAtualId || "sem_vinculo",
+        lojaNome: nomeLoja,
+        email: usuarioAtual ? usuarioAtual.email : "desconhecido",
+        mensagem: msg,
+        dataHora: new Date().toLocaleString("pt-BR"),
+        notificadoWhatsapp: false,
+        resolvido: false
+      }).then(() => {
+        document.getElementById("texto-chamado-suporte").value = "";
+        fecharChatSuporte();
+        alert("Mensagem enviada ao Assistente MOM! Entraremos em contato pelo seu WhatsApp em breve.");
+      }).finally(() => {
+        btn.disabled = false;
+        btn.innerText = "Enviar para o Assistente";
+      });
+    }
+
+    let sireneInterval = null;
+    function pararSirene() { clearInterval(sireneInterval); sireneInterval = null; }
+
+    function mudarAba(nome) {
+      document.querySelectorAll(".aba-sec").forEach((el) => el.classList.add("hidden"));
+      document.getElementById(`sec-${nome}`).classList.remove("hidden");
+      document.querySelectorAll(".aba-btn").forEach((btn) => {
+        btn.className = "aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white";
+      });
+      document.getElementById(`tab-${nome}`).className = "aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn";
+      if (nome === "whatsapp") {
+        renderizarEstadoWhatsappNoPainel();
+      }
+    }
+
+    setInterval(() => {
+      atualizarVisualPausaEmergencia();
+      atualizarStatusVisual();
+    }, 15000);
   </script>
 </body>
 </html>
