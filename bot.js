@@ -6,6 +6,14 @@ const cheerio = require("cheerio");
 const fs = require("fs");
 const path = require("path");
 
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled Rejection:", reason && reason.message ? reason.message : reason);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught Exception:", err && err.message ? err.message : err);
+});
+
 // ============================================================================
 // 1. INICIALIZAÇÃO MULTI-LOJA (LÊ loja.json + serviceAccountKey.json)
 // ============================================================================
@@ -28,23 +36,38 @@ const db = admin.database();
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || fs.readFileSync(path.join(__dirname, "gemini.key"), "utf8").trim();
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
+function esperar(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function gerarRespostaGemini(conteudoPrompt) {
-  const modelos = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.0-flash"];
+  const tentativasMaximas = 3;
   let ultimoErro = null;
 
-  for (const nomeModelo of modelos) {
+  for (let tentativa = 1; tentativa <= tentativasMaximas; tentativa++) {
     try {
-      const modelo = genAI.getGenerativeModel({ model: nomeModelo });
+      const modelo = genAI.getGenerativeModel({ model: "gemini-3.8-flash" });
       const result = await modelo.generateContent(conteudoPrompt);
       const texto = result && result.response ? result.response.text().trim() : "";
       if (texto) return texto;
     } catch (err) {
       ultimoErro = err;
-      console.error(`[IA - ${nomeModelo}] Falhou:`, err.message);
+      console.error(`[IA - gemini-3.8-flash - tentativa ${tentativa}/${tentativasMaximas}] Falhou:`, err.message);
+      if (tentativa < tentativasMaximas) {
+        await esperar(1500 * tentativa);
+      }
     }
   }
 
-  throw ultimoErro || new Error("Nenhum modelo Gemini respondeu.");
+  throw ultimoErro || new Error("O modelo gemini-3.8-flash não respondeu após novas tentativas.");
+}
+
+async function limparEstadoDigitando(chatObj) {
+  try {
+    if (chatObj && typeof chatObj.clearState === "function") {
+      await chatObj.clearState();
+    }
+  } catch {}
 }
 
 let infoLoja = { nome: lojaId, nomeIA: "Méllani", dataVencimento: "2030-12-31", bloqueadoManual: false };
@@ -617,7 +640,9 @@ ${hist.slice(-8).join("\n")}
   let chatObj = null;
   try {
     chatObj = await msgOriginal.getChat();
-    await chatObj.sendStateTyping();
+    if (chatObj && typeof chatObj.sendStateTyping === "function") {
+      await chatObj.sendStateTyping().catch(() => {});
+    }
 
     let resposta = await gerarRespostaGemini(promptSistema);
     incrementarMetrica("chamadasGemini");
@@ -679,7 +704,7 @@ ${hist.slice(-8).join("\n")}
     hist.push(`${nomeAtendente}: ${resposta}`);
     historicoChats.set(chatId, hist);
 
-    await chatObj.clearState();
+    await limparEstadoDigitando(chatObj);
     await client.sendMessage(chatId, resposta);
     await db.ref(`${BASE_PATH}/logs`).push({
       cliente: nomeCliente,
@@ -690,7 +715,7 @@ ${hist.slice(-8).join("\n")}
       hora: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
     });
   } catch (err) {
-    if (chatObj) await chatObj.clearState().catch(() => {});
+    await limparEstadoDigitando(chatObj);
     console.error("Erro no processamento IA:", err.message);
   }
 }
