@@ -40,7 +40,7 @@ function esperar(ms) {
 }
 
 function montarCadeiaGemini() {
-  const rotas = [
+  return [
     { rotulo: "Rota 1 (gemini-3.8-flash padrão)", modelo: "gemini-3.8-flash", apiVersion: undefined, esperaMs: 1200 },
     { rotulo: "Rota 2 (gemini-3.8-flash v1beta)", modelo: "gemini-3.8-flash", apiVersion: "v1beta", esperaMs: 2000 },
     { rotulo: "Rota 3 (gemini-3.8-flash v1)", modelo: "gemini-3.8-flash", apiVersion: "v1", esperaMs: 2800 },
@@ -48,7 +48,6 @@ function montarCadeiaGemini() {
     { rotulo: "Rota 5 (gemini-3.8-flash v1beta backoff)", modelo: "gemini-3.8-flash", apiVersion: "v1beta", esperaMs: 4800 },
     { rotulo: "Rota 6 (gemini-3.8-flash v1 final)", modelo: "gemini-3.8-flash", apiVersion: "v1", esperaMs: 0 }
   ];
-  return rotas;
 }
 
 async function gerarRespostaGemini(conteudoPrompt) {
@@ -104,6 +103,38 @@ const timersAgrupamento = new Map();
 const historicoChats = new Map();
 const followUpTimers = new Map();
 const followUpJaEnviado = new Set();
+
+function obterConfigAtendimento() {
+  const at = configLoja.atendimento || {};
+  const temAtendenteWhatsapp = at.temAtendenteWhatsapp === true;
+  const pausaMin = Math.max(1, Number(at.pausaHumanaMin ?? configLoja.pausaHumanaMin ?? 20) || 20);
+  const chamarHumanoAoFalhar = temAtendenteWhatsapp ? (at.chamarHumanoAoFalhar !== false) : false;
+  const telefoneContato = (at.telefoneContato || configLoja.telefoneContato || "").trim();
+  const enderecoContato = (at.enderecoContato || configLoja.infoEndereco || "").trim();
+  const modoHorarioHumano = at.modoHorarioHumano || "mesmo_horario_loja";
+  const horarioHumano = (
+    modoHorarioHumano === "horario_especifico" && at.horarioHumano
+      ? at.horarioHumano
+      : "mesmo horário de funcionamento da loja"
+  ).trim();
+  const alertaSonoroHumano = temAtendenteWhatsapp ? (at.alertaSonoroHumano !== false) : false;
+
+  return {
+    temAtendenteWhatsapp,
+    pausaMin,
+    chamarHumanoAoFalhar,
+    telefoneContato,
+    enderecoContato,
+    modoHorarioHumano,
+    horarioHumano,
+    alertaSonoroHumano
+  };
+}
+
+function pausarChatPorMinutos(chatId, minutos) {
+  const duracaoMs = Math.max(1, Number(minutos) || 20) * 60000;
+  pausaHumanaAte.set(chatId, Date.now() + duracaoMs);
+}
 
 // ============================================================================
 // 2. ESCUTAS EM TEMPO REAL NO FIREBASE
@@ -541,8 +572,8 @@ db.ref(`${BASE_PATH}/comandos`).on("value", async (snap) => {
 
 client.on("message_create", (msg) => {
   if (msg.fromMe && !msg.isStatus && msg.to && !msg.to.endsWith("@g.us")) {
-    const minPausa = Number(configLoja.pausaHumanaMin || 20);
-    pausaHumanaAte.set(msg.to, Date.now() + minPausa * 60000);
+    const { pausaMin } = obterConfigAtendimento();
+    pausarChatPorMinutos(msg.to, pausaMin);
   }
 });
 
@@ -600,6 +631,7 @@ async function processarConversaAgrupada(chatId, msgOriginal) {
   const statusLoja = verificarStatusLoja();
   const nomeAtendente = infoLoja.nomeIA || "Méllani";
   const prazos = obterPrazosComDemanda();
+  const atendCfg = obterConfigAtendimento();
 
   let infoFreteCep = "";
   const matchCep = textoCliente.match(/\b\d{5}-?\d{3}\b/);
@@ -614,6 +646,16 @@ async function processarConversaAgrupada(chatId, msgOriginal) {
 
   const hist = historicoChats.get(chatId) || [];
   hist.push(`Cliente: ${textoCliente}`);
+
+  const regraAtendimentoHumano = atendCfg.temAtendenteWhatsapp
+    ? `
+- A loja POSSUI atendente humano no WhatsApp (disponibilidade: ${atendCfg.horarioHumano}).
+- Quando o cliente pedir para falar com um atendente/humano, relatar um problema/reclamação ou quando você não conseguir resolver com segurança (${atendCfg.chamarHumanoAoFalhar ? "ATIVO" : "DESATIVADO"}): avise com simpatia que vai chamar/encaminhar para o atendente humano no WhatsApp e inclua no final da resposta a tag exata: [CHAMAR_HUMANO].
+`
+    : `
+- A loja NÃO possui atendente humano dedicado no WhatsApp para resolver problemas ou ocorrências.
+- Quando houver algum problema, reclamação ou caso que exija resolução direta/humana que você não consiga resolver, NÃO prometa atendente humano no WhatsApp: oriente o cliente com educação a entrar em contato pelo telefone da loja (${atendCfg.telefoneContato || "informado pela loja"}) ou ir pessoalmente até a loja (${atendCfg.enderecoContato || "endereço da loja"}).
+`;
 
   const promptSistema = `
 Você é ${nomeAtendente}, atendente virtual simpática, natural e objetiva do estabelecimento "${infoLoja.nome}".
@@ -648,6 +690,9 @@ REGRAS DE PAGAMENTO, MAQUININHA & TROCO:
 - REGRA OBRIGATÓRIA DE MAQUININHA: Sempre que o cliente escolher CARTÃO (crédito ou débito) OU disser que não consegue pagar o Pix / só paga por aproximação, confirme que o entregador levará a maquininha, use FORMA_PAGAMENTO:CARTAO_MAQUININHA e inclua obrigatoriamente no RESUMO do pedido: "OBSERVACAO: ENVIAR MAQUININHA".
 - REGRA OBRIGATÓRIA DE TROCO: Se o cliente escolher pagar em DINHEIRO, pergunte obrigatoriamente "Vai precisar de troco para quanto?" antes de finalizar o pedido, e deixe o valor do troco explícito no resumo do pedido!
 
+REGRAS DE ATENDIMENTO HUMANO E CONTATO:
+${regraAtendimentoHumano}
+
 REGRAS DE ATENDIMENTO:
 1. SEMPRE RESPONDA, mesmo com a loja FECHADA. Quando a loja estiver FECHADA: avise com simpatia que a loja está fechada no momento, informe o horário de funcionamento/reabertura e PERGUNTE SEMPRE ao cliente se ele quer deixar o pedido agendado para quando a loja abrir. Se ele quiser agendar, anote o pedido normalmente e coloque "AGENDADO PARA [HORÁRIO]" no RESUMO.
 2. Quando a loja estiver ABERTA e houver link online ativo e o cliente quiser pedir delivery (sem fechar no chat), envie o link ${configLoja.urlCardapioOnline} com simpatia.
@@ -668,6 +713,15 @@ ${hist.slice(-8).join("\n")}
     let resposta = await gerarRespostaGemini(promptSistema);
     incrementarMetrica("chamadasGemini");
     incrementarMetrica("atendimentos");
+
+    let acionarHumano = false;
+    if (/\[CHAMAR_HUMANO\]/i.test(resposta)) {
+      resposta = resposta.replace(/\[CHAMAR_HUMANO\]/gi, "").trim();
+      if (atendCfg.temAtendenteWhatsapp) {
+        acionarHumano = true;
+        pausarChatPorMinutos(chatId, atendCfg.pausaMin);
+      }
+    }
 
     const matchPedido = resposta.match(/\[PEDIDO_FECHADO\|VALOR_TOTAL:([\d.,]+)\|FORMA_PAGAMENTO:([^|]+)\|RESUMO:([\s\S]+?)\]/);
     if (matchPedido) {
@@ -732,7 +786,10 @@ ${hist.slice(-8).join("\n")}
       telefone,
       pergunta: textoCliente,
       resposta,
-      ocorrencia: false,
+      ocorrencia: acionarHumano,
+      solicitouHumano: acionarHumano,
+      alertaSonoroHumano: acionarHumano ? atendCfg.alertaSonoroHumano : false,
+      pausaHumanaMin: acionarHumano ? atendCfg.pausaMin : 0,
       hora: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
     });
   } catch (err) {
