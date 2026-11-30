@@ -16,6 +16,8 @@ if (!fs.existsSync(lojaConfigPath)) {
 const { lojaId } = JSON.parse(fs.readFileSync(lojaConfigPath, "utf8"));
 const BASE_PATH = `mom_clientes/${lojaId}`;
 
+console.log(`[${lojaId}] Iniciando MOM_Bot...`);
+
 const serviceAccount = require("./serviceAccountKey.json");
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
@@ -25,7 +27,25 @@ const db = admin.database();
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || fs.readFileSync(path.join(__dirname, "gemini.key"), "utf8").trim();
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-const modeloIA = genAI.getGenerativeModel({ model: "gemini-3.8-flash" });
+
+async function gerarRespostaGemini(conteudoPrompt) {
+  const modelos = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.0-flash"];
+  let ultimoErro = null;
+
+  for (const nomeModelo of modelos) {
+    try {
+      const modelo = genAI.getGenerativeModel({ model: nomeModelo });
+      const result = await modelo.generateContent(conteudoPrompt);
+      const texto = result && result.response ? result.response.text().trim() : "";
+      if (texto) return texto;
+    } catch (err) {
+      ultimoErro = err;
+      console.error(`[IA - ${nomeModelo}] Falhou:`, err.message);
+    }
+  }
+
+  throw ultimoErro || new Error("Nenhum modelo Gemini respondeu.");
+}
 
 let infoLoja = { nome: lojaId, nomeIA: "Méllani", dataVencimento: "2030-12-31", bloqueadoManual: false };
 let configLoja = {};
@@ -307,6 +327,7 @@ function resolverExecutavelChrome() {
 }
 
 const caminhoChrome = resolverExecutavelChrome();
+console.log(`[${lojaId}] Navegador detectado:`, caminhoChrome || "padrão do Puppeteer");
 
 const client = new Client({
   authStrategy: new LocalAuth({ clientId: `mom_${lojaId}` }),
@@ -434,11 +455,10 @@ db.ref(`${BASE_PATH}/comandos`).on("value", async (snap) => {
     const arq = cmd.extrairCardapioArquivo;
     await db.ref(`${BASE_PATH}/comandos/extrairCardapioArquivo`).remove();
     try {
-      const res = await modeloIA.generateContent([
+      const extraido = await gerarRespostaGemini([
         "Extraia todos os itens, sabores, tamanhos e preços deste cardápio em lista limpa organizada por categoria. Não invente preços.",
         { inlineData: { mimeType: arq.mimeType, data: arq.base64 } }
       ]);
-      const extraido = res.response.text();
       await db.ref(`${BASE_PATH}/cardapio_local`).set(extraido);
       incrementarMetrica("chamadasGemini");
     } catch (e) {
@@ -452,10 +472,10 @@ db.ref(`${BASE_PATH}/comandos`).on("value", async (snap) => {
       const { data } = await axios.get(configLoja.urlCardapioOnline, { timeout: 10000 });
       const $ = cheerio.load(data);
       const textoSite = $("body").text().replace(/\s+/g, " ").trim().slice(0, 12000);
-      const res = await modeloIA.generateContent(
+      const resTexto = await gerarRespostaGemini(
         `Organize os produtos e preços extraídos deste site de delivery em uma lista limpa por categoria:\n\n${textoSite}`
       );
-      await db.ref(`${BASE_PATH}/cardapio_online`).set(res.response.text());
+      await db.ref(`${BASE_PATH}/cardapio_online`).set(resTexto);
       incrementarMetrica("chamadasGemini");
     } catch (e) {
       console.error("Erro sync online:", e.message);
@@ -495,11 +515,10 @@ client.on("message", async (msg) => {
     try {
       const media = await msg.downloadMedia();
       if (media && media.mimetype && media.mimetype.startsWith("audio/")) {
-        const trans = await modeloIA.generateContent([
+        conteudo = await gerarRespostaGemini([
           "Transcreva exatamente o que o cliente pediu neste áudio em português:",
           { inlineData: { mimeType: media.mimetype, data: media.data } }
         ]);
-        conteudo = trans.response.text();
         incrementarMetrica("chamadasGemini");
       }
     } catch (e) {
@@ -595,12 +614,12 @@ Histórico recente:
 ${hist.slice(-8).join("\n")}
 `;
 
+  let chatObj = null;
   try {
-    const chatObj = await msgOriginal.getChat();
+    chatObj = await msgOriginal.getChat();
     await chatObj.sendStateTyping();
 
-    const result = await modeloIA.generateContent(promptSistema);
-    let resposta = result.response.text().trim();
+    let resposta = await gerarRespostaGemini(promptSistema);
     incrementarMetrica("chamadasGemini");
     incrementarMetrica("atendimentos");
 
@@ -671,6 +690,7 @@ ${hist.slice(-8).join("\n")}
       hora: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
     });
   } catch (err) {
+    if (chatObj) await chatObj.clearState().catch(() => {});
     console.error("Erro no processamento IA:", err.message);
   }
 }
