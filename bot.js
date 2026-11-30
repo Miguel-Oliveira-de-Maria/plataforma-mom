@@ -444,7 +444,8 @@ client.on("message_create", (msg) => {
 });
 
 client.on("message", async (msg) => {
-  if (msg.fromMe || msg.isStatus || msg.from.endsWith("@g.us")) return;
+  if (msg.fromMe || msg.isStatus) return;
+  if (msg.from.endsWith("@g.us") || msg.from.endsWith("@broadcast")) return;
   if (!assinaturaValida()) return;
 
   const chatId = msg.from;
@@ -452,18 +453,22 @@ client.on("message", async (msg) => {
 
   let conteudo = msg.body || "";
   if (msg.hasMedia) {
-    const media = await msg.downloadMedia();
-    if (media && media.mimetype.startsWith("audio/")) {
-      const trans = await modeloIA.generateContent([
-        "Transcreva exatamente o que o cliente pediu neste áudio em português:",
-        { inlineData: { mimeType: media.mimetype, data: media.data } }
-      ]);
-      conteudo = trans.response.text();
-      incrementarMetrica("chamadasGemini");
+    try {
+      const media = await msg.downloadMedia();
+      if (media && media.mimetype && media.mimetype.startsWith("audio/")) {
+        const trans = await modeloIA.generateContent([
+          "Transcreva exatamente o que o cliente pediu neste áudio em português:",
+          { inlineData: { mimeType: media.mimetype, data: media.data } }
+        ]);
+        conteudo = trans.response.text();
+        incrementarMetrica("chamadasGemini");
+      }
+    } catch (e) {
+      console.error("Erro ao transcrever áudio:", e.message);
     }
   }
 
-  if (!conteudo.trim()) return;
+  if (!conteudo || !conteudo.trim()) return;
 
   const atual = bufferMensagens.get(chatId) || [];
   atual.push(conteudo.trim());
@@ -472,7 +477,7 @@ client.on("message", async (msg) => {
   if (timersAgrupamento.has(chatId)) clearTimeout(timersAgrupamento.get(chatId));
   timersAgrupamento.set(
     chatId,
-    setTimeout(() => processarConversaAgrupada(chatId, msg), 5000)
+    setTimeout(() => processarConversaAgrupada(chatId, msg), 3000)
   );
 });
 
@@ -483,9 +488,12 @@ async function processarConversaAgrupada(chatId, msgOriginal) {
   if (mensagens.length === 0) return;
 
   const textoCliente = mensagens.join("\n");
-  const contato = await msgOriginal.getContact();
-  const nomeCliente = contato.pushname || contato.name || "Cliente";
-  const telefone = chatId.replace("@c.us", "");
+  let nomeCliente = "Cliente";
+  try {
+    const contato = await msgOriginal.getContact();
+    nomeCliente = contato.pushname || contato.name || "Cliente";
+  } catch {}
+  const telefone = chatId.replace(/@(c\.us|lid)/, "");
 
   const statusLoja = verificarStatusLoja();
   const nomeAtendente = infoLoja.nomeIA || "Méllani";
@@ -507,8 +515,9 @@ async function processarConversaAgrupada(chatId, msgOriginal) {
 
   const promptSistema = `
 Você é ${nomeAtendente}, atendente virtual simpática, natural e objetiva do estabelecimento "${infoLoja.nome}".
+Você SEMPRE responde a todas as mensagens do cliente, independentemente de a loja estar ABERTA ou FECHADA.
+
 Status atual da loja: ${statusLoja.aberta ? "ABERTA" : `FECHADA (${statusLoja.motivo})`}.
-Aceita agendamento antecipado quando fechada: ${configLoja.aceitarAgendamento !== false ? "SIM" : "NÃO"}.
 Endereço/Telefone fixo da loja: ${configLoja.infoEndereco || "Não informado"}.
 Avisos extras do dia: ${configLoja.avisoExtra || "Nenhum"}.
 🚫 ITENS ESGOTADOS HOJE (NÃO VENDER, AVISAR QUE ACABOU E SUGERIR OUTRO): ${configLoja.itensEsgotados || "Nenhum"}.
@@ -538,16 +547,19 @@ REGRAS DE PAGAMENTO, MAQUININHA & TROCO:
 - REGRA OBRIGATÓRIA DE TROCO: Se o cliente escolher pagar em DINHEIRO, pergunte obrigatoriamente "Vai precisar de troco para quanto?" antes de finalizar o pedido, e deixe o valor do troco explícito no resumo do pedido!
 
 REGRAS DE ATENDIMENTO:
-1. Se a loja estiver FECHADA: informe educadamente o horário de funcionamento. Se "Aceita agendamento antecipado" for SIM, ofereça anotar o pedido agendado para o horário de abertura (e destaque "AGENDADO PARA [HORARIO]" no resumo se o cliente aceitar). Se for NÃO, não envie link de pedido precipitadamente.
-2. Se houver link online ativo e o cliente quiser pedir delivery (sem fechar no chat), envie o link ${configLoja.urlCardapioOnline} com simpatia.
-3. Quando o cliente confirmar o fechamento completo do pedido no chat, inclua no final da sua resposta a tag oculta exata:
-[PEDIDO_FECHADO|VALOR_TOTAL:00.00|FORMA_PAGAMENTO:PIX_OU_CARTAO_MAQUININHA_OU_DINHEIRO|RESUMO:itens, cupom se houver, endereco, pagamento, maquininha e troco aqui]
+1. SEMPRE RESPONDA, mesmo com a loja FECHADA. Quando a loja estiver FECHADA: avise com simpatia que a loja está fechada no momento, informe o horário de funcionamento/reabertura e PERGUNTE SEMPRE ao cliente se ele quer deixar o pedido agendado para quando a loja abrir. Se ele quiser agendar, anote o pedido normalmente e coloque "AGENDADO PARA [HORÁRIO]" no RESUMO.
+2. Quando a loja estiver ABERTA e houver link online ativo e o cliente quiser pedir delivery (sem fechar no chat), envie o link ${configLoja.urlCardapioOnline} com simpatia.
+3. Quando o cliente confirmar o fechamento completo do pedido (normal ou agendado) no chat, inclua no final da sua resposta a tag oculta exata:
+[PEDIDO_FECHADO|VALOR_TOTAL:00.00|FORMA_PAGAMENTO:PIX_OU_CARTAO_MAQUININHA_OU_DINHEIRO|RESUMO:itens, cupom se houver, endereco, pagamento, maquininha, troco e agendamento se houver aqui]
 
 Histórico recente:
 ${hist.slice(-8).join("\n")}
 `;
 
   try {
+    const chatObj = await msgOriginal.getChat();
+    await chatObj.sendStateTyping();
+
     const result = await modeloIA.generateContent(promptSistema);
     let resposta = result.response.text().trim();
     incrementarMetrica("chamadasGemini");
@@ -609,6 +621,7 @@ ${hist.slice(-8).join("\n")}
     hist.push(`${nomeAtendente}: ${resposta}`);
     historicoChats.set(chatId, hist);
 
+    await chatObj.clearState();
     await client.sendMessage(chatId, resposta);
     await db.ref(`${BASE_PATH}/logs`).push({
       cliente: nomeCliente,
