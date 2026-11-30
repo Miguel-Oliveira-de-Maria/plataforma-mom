@@ -221,11 +221,11 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">ID Único da Loja (sem espaços)</label>
-              <input type="text" id="form-loja-id" placeholder="ex: pasteldeiturossi" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              <input type="text" id="form-loja-id" placeholder="ex: rei_da_brasa" class="mom-input w-full p-2.5 rounded-xl text-sm" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">Nome do Estabelecimento</label>
-              <input type="text" id="form-loja-nome" placeholder="ex: Pastel D' Itu" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              <input type="text" id="form-loja-nome" placeholder="ex: Rei da Brasa" class="mom-input w-full p-2.5 rounded-xl text-sm" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">Nome Padrão da Atendente IA</label>
@@ -236,7 +236,7 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div class="md:col-span-2">
               <label class="block text-xs font-bold text-slate-300 mb-1">E-mails Autorizados da Loja (separados por vírgula)</label>
-              <input type="text" id="form-loja-emails" placeholder="pasteldeitucapivari@gmail.com, caixa@loja.com" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              <input type="text" id="form-loja-emails" placeholder="reidabrasa@gmail.com, caixa@loja.com" class="mom-input w-full p-2.5 rounded-xl text-sm" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">Ticket Médio Estimado (R$)</label>
@@ -550,7 +550,7 @@
 
               <div id="bloco-horario-especifico-humano" class="hidden">
                 <label class="block text-xs font-bold text-slate-300 mb-1">Qual o horário do atendente humano no WhatsApp?</label>
-                <input type="text" id="atend-horario-especifico" placeholder="Ex: Seg a Sex das 18h às 23h" class="mom-input w-full p-3 rounded-xl text-sm" />
+                <input type="text" id="atend-horario-especifico" placeholder="Ex: 18:00 às 23:00" value="18:00 às 23:00" class="mom-input w-full p-3 rounded-xl text-sm" />
               </div>
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
@@ -569,11 +569,11 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#0D131D] p-5 rounded-xl border border-[#25334D]">
               <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1">Telefone da loja (quando não há atendente no WhatsApp)</label>
-                <input type="text" id="atend-telefone-contato" placeholder="Ex: (19) 99017-7772" class="mom-input w-full p-3 rounded-xl text-sm" />
+                <input type="text" id="atend-telefone-contato" placeholder="Ex: (19) 99017-7772" value="(19) 99017-7772" class="mom-input w-full p-3 rounded-xl text-sm" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1">Endereço da loja (para ida presencial)</label>
-                <input type="text" id="atend-endereco-contato" placeholder="Ex: Rua / Bairro / Número" class="mom-input w-full p-3 rounded-xl text-sm" />
+                <input type="text" id="atend-endereco-contato" placeholder="Ex: Regina Zen Bulla, Caminho do Engenho Velho, 249" value="Regina Zen Bulla, Caminho do Engenho Velho, 249" class="mom-input w-full p-3 rounded-xl text-sm" />
               </div>
             </div>
           </div>
@@ -626,7 +626,7 @@
                 Atualizar Falta
               </button>
             </div>
-            <input type="text" id="itensEsgotadosHoje" placeholder="Ex: Pastel de Camarão, Coca-Cola 2L, Catupiry Original" class="mom-input w-full p-3 rounded-xl text-sm font-bold text-amber-200" />
+            <input type="text" id="itensEsgotadosHoje" placeholder="Ex: Smash Duplo, Batata Grande, Coca-Cola 2L" class="mom-input w-full p-3 rounded-xl text-sm font-bold text-amber-200" />
           </div>
 
           <div class="mom-card rounded-2xl p-6 space-y-5">
@@ -643,10 +643,10 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-3">
                 <label class="flex items-center justify-between cursor-pointer">
-                  <span class="font-extrabold text-sm text-[#1CC6FF]">1. Link de Cardápio Online (Deeliv, MenuFire, etc.)</span>
+                  <span class="font-extrabold text-sm text-[#1CC6FF]">1. Link de Cardápio Online (MenuFire, Deeliv, etc.)</span>
                   <input type="checkbox" id="chk-fonte-link" onchange="salvarConfigLoja()" class="w-5 h-5 accent-[#1CC6FF]" />
                 </label>
-                <input type="url" id="urlCardapioOnline" placeholder="https://..." class="mom-input w-full p-2.5 rounded-lg text-xs" />
+                <input type="url" id="urlCardapioOnline" placeholder="https://menufire.com.br/r/rei-da-brasa" value="https://menufire.com.br/r/rei-da-brasa" class="mom-input w-full p-2.5 rounded-lg text-xs" />
                 <div class="flex items-center justify-between">
                   <button type="button" onclick="solicitarSync()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">
                     Sincronizar Link Agora
@@ -702,12 +702,12 @@
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               <div>
-                <label class="block text-xs font-bold text-slate-300 mb-1">Endereço & Telefone Fixo da Loja (para a IA informar)</label>
-                <textarea id="infoEnderecoLoja" rows="2" placeholder="Ex: Rua Exemplo, 123 - Bairro Rossi • Fixo: (19) 3491-0000" class="mom-input w-full p-3 rounded-xl text-sm"></textarea>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Endereço & Telefone da Loja (para a IA informar)</label>
+                <textarea id="infoEnderecoLoja" rows="2" placeholder="Ex: Regina Zen Bulla, Caminho do Engenho Velho, 249 • Tel: (19) 99017-7772" class="mom-input w-full p-3 rounded-xl text-sm">Regina Zen Bulla, Caminho do Engenho Velho, 249 • Tel: (19) 99017-7772</textarea>
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-300 mb-1">Avisos Extras / Promoções do Dia</label>
-                <textarea id="avisoExtra" rows="2" placeholder="Ex: Hoje temos pastel de Romeu e Julieta! Combo família com refri grátis..." class="mom-input w-full p-3 rounded-xl text-sm"></textarea>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Avisos Extras / Upsell & Promoções do Dia</label>
+                <textarea id="avisoExtra" rows="2" placeholder="Ex: Sugira batata frita ou refrigerante gelado de forma leve..." class="mom-input w-full p-3 rounded-xl text-sm"></textarea>
               </div>
             </div>
           </div>
@@ -764,8 +764,8 @@
 
             <div id="painel-entrega-bairro" class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2">
               <label class="block text-xs font-extrabold uppercase tracking-wider text-[#1CC6FF]">Tabela de Bairros e Taxas (1 por linha)</label>
-              <p class="text-xs text-slate-400">Exemplo: <code>Centro: 5.00</code> | <code>Rossi: 6.00</code> | <code>Engenho Velho: 7.50</code></p>
-              <textarea id="entrega-tabela-bairros" rows="6" placeholder="Centro: 5.00&#10;Vila Nova: 6.00&#10;Rossi: 7.00&#10;Outros bairros: consultar" class="mom-input w-full p-3 rounded-xl text-xs font-mono"></textarea>
+              <p class="text-xs text-slate-400">Exemplo: <code>Engenho Velho: 5.00</code> | <code>Centro: 6.00</code></p>
+              <textarea id="entrega-tabela-bairros" rows="6" placeholder="Engenho Velho: 5.00&#10;Centro: 6.00&#10;Outros bairros: consultar" class="mom-input w-full p-3 rounded-xl text-xs font-mono"></textarea>
             </div>
 
             <div id="painel-entrega-km" class="hidden bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-3">
@@ -850,11 +850,11 @@
               <div id="box-chave-direta-pix" class="hidden grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                 <div>
                   <label class="block text-xs font-bold text-slate-300 mb-1">Chave Pix (CNPJ, Celular, E-mail ou Aleatória)</label>
-                  <input type="text" id="pix-chave-manual" placeholder="Ex: 12.345.678/0001-99" class="mom-input w-full p-3 rounded-xl text-sm" />
+                  <input type="text" id="pix-chave-manual" placeholder="Ex: 19990177772" class="mom-input w-full p-3 rounded-xl text-sm" />
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-300 mb-1">Nome do Favorecido & Banco</label>
-                  <input type="text" id="pix-favorecido-manual" placeholder="Ex: Pastel D' Itu Ltda - Bradesco" class="mom-input w-full p-3 rounded-xl text-sm" />
+                  <input type="text" id="pix-favorecido-manual" placeholder="Ex: Rei da Brasa" class="mom-input w-full p-3 rounded-xl text-sm" />
                 </div>
               </div>
 
@@ -985,17 +985,17 @@
       aceitarAgendamento: true,
       itensEsgotados: "",
       avisoExtra: "",
-      infoEndereco: "",
-      urlCardapioOnline: "",
+      infoEndereco: "Regina Zen Bulla, Caminho do Engenho Velho, 249 • Tel: (19) 99017-7772",
+      urlCardapioOnline: "https://menufire.com.br/r/rei-da-brasa",
       atendimento: {
         temAtendenteWhatsapp: false,
         pausaHumanaMin: 20,
         chamarHumanoAoFalhar: true,
         modoHorarioHumano: "mesmo_horario_loja",
-        horarioHumano: "mesmo horário de funcionamento da loja",
+        horarioHumano: "18:00 às 23:00",
         alertaSonoroHumano: true,
-        telefoneContato: "",
-        enderecoContato: ""
+        telefoneContato: "(19) 99017-7772",
+        enderecoContato: "Regina Zen Bulla, Caminho do Engenho Velho, 249"
       },
       fontes: {
         linkOnline: true,
@@ -1013,7 +1013,7 @@
         pedidoMinimo: 0,
         freteGratisAcima: 0,
         raioMaxKm: 10,
-        tabelaBairros: "Centro: 5.00\nVila Nova: 6.00",
+        tabelaBairros: "Engenho Velho: 5.00\nCentro: 6.00",
         faixasKm: "2: 5.00\n5: 8.00\n8: 12.00"
       },
       pagamentos: {
@@ -1029,11 +1029,11 @@
         cupons: ""
       },
       horarios: {
-        "0": { ativo: true, inicio: "18:00", fim: "22:30" },
-        "1": { ativo: false, inicio: "18:00", fim: "22:30" },
-        "2": { ativo: true, inicio: "18:00", fim: "22:30" },
-        "3": { ativo: true, inicio: "18:00", fim: "22:30" },
-        "4": { ativo: true, inicio: "18:00", fim: "22:30" },
+        "0": { ativo: true, inicio: "18:00", fim: "23:00" },
+        "1": { ativo: false, inicio: "18:00", fim: "23:00" },
+        "2": { ativo: true, inicio: "18:00", fim: "23:00" },
+        "3": { ativo: true, inicio: "18:00", fim: "23:00" },
+        "4": { ativo: true, inicio: "18:00", fim: "23:00" },
         "5": { ativo: true, inicio: "18:00", fim: "23:00" },
         "6": { ativo: true, inicio: "18:00", fim: "23:00" }
       }
@@ -1112,6 +1112,7 @@
     }
 
     function sairDoPainel() {
+      pararSirene();
       if (lojaAtualId && !isMaster) {
         db.ref(`mom_clientes/${lojaAtualId}/status/dashboardHeartbeat`).set(0);
       }
@@ -1486,6 +1487,34 @@ pause
     // =========================================================================
     let estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
     let ultimoQrDesenhado = "";
+    let sireneInterval = null;
+    let ultimoLogIdAlertado = "";
+
+    function tocarBipeAlerta() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.25, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.35);
+      } catch (_) {}
+    }
+
+    function iniciarSirene() {
+      if (sireneInterval) return;
+      tocarBipeAlerta();
+      sireneInterval = setInterval(tocarBipeAlerta, 2500);
+    }
+
+    function pararSirene() {
+      clearInterval(sireneInterval);
+      sireneInterval = null;
+    }
 
     function renderizarEstadoWhatsappNoPainel() {
       const canvasQr = document.getElementById("qrcode-canvas");
@@ -1552,6 +1581,7 @@ pause
       lojaAtualId = id;
       estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
       ultimoQrDesenhado = "";
+      ultimoLogIdAlertado = "";
 
       document.getElementById("visao-master").classList.add("hidden");
       document.getElementById("tela-bloqueio").classList.add("hidden");
@@ -1777,7 +1807,8 @@ pause
         const container = document.getElementById("lista-logs");
         const val = snap.val();
         if (!val) return;
-        const itens = Object.values(val).reverse();
+        const entriesLogs = Object.entries(val);
+        const itens = entriesLogs.map(([, v]) => v).reverse();
         let qtdOcorrencias = 0;
         container.innerHTML = "";
 
@@ -1799,6 +1830,14 @@ pause
         if (qtdOcorrencias > 0) {
           badge.innerText = qtdOcorrencias;
           badge.classList.remove("hidden");
+        }
+
+        const [ultimoKey, ultimoLog] = entriesLogs[entriesLogs.length - 1] || [];
+        if (ultimoKey && ultimoKey !== ultimoLogIdAlertado) {
+          ultimoLogIdAlertado = ultimoKey;
+          if (ultimoLog && ultimoLog.ocorrencia && ultimoLog.alertaSonoro && (configAtual.atendimento?.alertaSonoroHumano !== false)) {
+            iniciarSirene();
+          }
         }
       });
     }
@@ -2120,7 +2159,7 @@ ${pedido.resumo || ""}
       const tbody = document.getElementById("tabela-horarios");
       tbody.innerHTML = "";
       diasSemana.forEach((d) => {
-        const h = (configAtual.horarios && configAtual.horarios[d.id]) || { ativo: true, inicio: "18:00", fim: "22:30" };
+        const h = (configAtual.horarios && configAtual.horarios[d.id]) || { ativo: true, inicio: "18:00", fim: "23:00" };
         tbody.innerHTML += `
           <tr>
             <td class="p-3 font-bold text-slate-200">${d.nome}</td>
@@ -2205,7 +2244,7 @@ ${pedido.resumo || ""}
         chamarHumanoAoFalhar: temHumano ? document.getElementById("atend-chamar-nao-resolver").checked : false,
         modoHorarioHumano: modoHorarioHum,
         horarioHumano: modoHorarioHum === "horario_especifico"
-          ? (document.getElementById("atend-horario-especifico").value.trim() || "mesmo horário de funcionamento da loja")
+          ? (document.getElementById("atend-horario-especifico").value.trim() || "18:00 às 23:00")
           : "mesmo horário de funcionamento da loja",
         alertaSonoroHumano: temHumano ? document.getElementById("atend-alerta-sonoro").checked : false,
         telefoneContato: document.getElementById("atend-telefone-contato").value.trim(),
@@ -2323,9 +2362,6 @@ ${pedido.resumo || ""}
         btn.innerText = "Enviar para o Assistente";
       });
     }
-
-    let sireneInterval = null;
-    function pararSirene() { clearInterval(sireneInterval); sireneInterval = null; }
 
     function mudarAba(nome) {
       document.querySelectorAll(".aba-sec").forEach((el) => el.classList.add("hidden"));
