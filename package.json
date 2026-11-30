@@ -1,0 +1,16 @@
+{
+  "name": "mom-plataforma-atendimento",
+  "version": "2.2.0",
+  "description": "Plataforma White-Label MOM de Atendimento Autonomo via WhatsApp e IA",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.21.0",
+    "axios": "^1.7.7",
+    "cheerio": "^1.0.0",
+    "firebase-admin": "^12.7.0",
+    "whatsapp-web.js": "^1.26.0"
+  }
+}
