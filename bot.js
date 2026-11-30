@@ -19,7 +19,7 @@ const BASE_PATH = `mom_clientes/${lojaId}`;
 const serviceAccount = require("./serviceAccountKey.json");
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
-  databaseURL: "[https://plataforma-mom-default-rtdb.firebaseio.com](https://plataforma-mom-default-rtdb.firebaseio.com)"
+  databaseURL: "https://plataforma-mom-default-rtdb.firebaseio.com"
 });
 const db = admin.database();
 
@@ -140,7 +140,7 @@ async function obterCoordenadasCep(cepRaw) {
   const cep = String(cepRaw).replace(/\D/g, "");
   if (cep.length !== 8) return null;
   try {
-    const { data } = await axios.get(`[https://brasilapi.com.br/api/cep/v2/$](https://brasilapi.com.br/api/cep/v2/$){cep}`, { timeout: 6000 });
+    const { data } = await axios.get(`https://brasilapi.com.br/api/cep/v2/${cep}`, { timeout: 6000 });
     if (data.location && data.location.coordinates && data.location.coordinates.latitude) {
       return {
         lat: Number(data.location.coordinates.latitude),
@@ -149,7 +149,7 @@ async function obterCoordenadasCep(cepRaw) {
       };
     }
     const query = encodeURIComponent(`${data.street || ""}, ${data.city || ""}, ${data.state || ""}, Brasil`);
-    const nom = await axios.get(`[https://nominatim.openstreetmap.org/search?format=json&q=$](https://nominatim.openstreetmap.org/search?format=json&q=$){query}&limit=1`, {
+    const nom = await axios.get(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=1`, {
       headers: { "User-Agent": "MOM-Atendimento/2.2" },
       timeout: 6000
     });
@@ -204,7 +204,7 @@ async function gerarCobrancaPix(valorTotal, descricao, pedidoId) {
     if (prov === "mercadopago") {
       const expira = new Date(Date.now() + (Number(pag.expiracaoMin || 15) * 60000)).toISOString();
       const { data } = await axios.post(
-        "[https://api.mercadopago.com/v1/payments](https://api.mercadopago.com/v1/payments)",
+        "https://api.mercadopago.com/v1/payments",
         {
           transaction_amount: Number(valorTotal.toFixed(2)),
           description: descricao,
@@ -222,12 +222,12 @@ async function gerarCobrancaPix(valorTotal, descricao, pedidoId) {
 
     if (prov === "asaas") {
       const cust = await axios.post(
-        "[https://api.asaas.com/v3/customers](https://api.asaas.com/v3/customers)",
+        "https://api.asaas.com/v3/customers",
         { name: `Cliente ${pedidoId}`, cpfCnpj: "00000000000" },
         { headers: { access_token: token } }
       );
       const cob = await axios.post(
-        "[https://api.asaas.com/v3/payments](https://api.asaas.com/v3/payments)",
+        "https://api.asaas.com/v3/payments",
         {
           customer: cust.data.id,
           billingType: "PIX",
@@ -237,7 +237,7 @@ async function gerarCobrancaPix(valorTotal, descricao, pedidoId) {
         },
         { headers: { access_token: token } }
       );
-      const qr = await axios.get(`[https://api.asaas.com/v3/payments/$](https://api.asaas.com/v3/payments/$){cob.data.id}/pixQrCode`, {
+      const qr = await axios.get(`https://api.asaas.com/v3/payments/${cob.data.id}/pixQrCode`, {
         headers: { access_token: token }
       });
       return { txId: cob.data.id, copiaECola: qr.data.payload };
@@ -256,13 +256,13 @@ async function consultarStatusPix(txId) {
 
   try {
     if (prov === "mercadopago") {
-      const { data } = await axios.get(`[https://api.mercadopago.com/v1/payments/$](https://api.mercadopago.com/v1/payments/$){txId}`, {
+      const { data } = await axios.get(`https://api.mercadopago.com/v1/payments/${txId}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (data.status === "approved") return "PAGO";
       if (data.status === "cancelled" || data.status === "rejected") return "EXPIRADO";
     } else if (prov === "asaas") {
-      const { data } = await axios.get(`[https://api.asaas.com/v3/payments/$](https://api.asaas.com/v3/payments/$){txId}`, {
+      const { data } = await axios.get(`https://api.asaas.com/v3/payments/${txId}`, {
         headers: { access_token: token }
       });
       if (data.status === "RECEIVED" || data.status === "CONFIRMED") return "PAGO";
@@ -284,16 +284,21 @@ const client = new Client({
 
 client.on("qr", (qr) => {
   db.ref(`${BASE_PATH}/whatsapp`).set({ conectado: false, trocando: false, qr });
+  db.ref(`${BASE_PATH}/qrCode`).set(qr);
+  db.ref(`${BASE_PATH}/status`).set("aguardando_qr");
 });
 
 client.on("ready", async () => {
   const numero = client.info && client.info.wid ? client.info.wid.user : "";
   await db.ref(`${BASE_PATH}/whatsapp`).set({ conectado: true, trocando: false, qr: "", numero });
+  await db.ref(`${BASE_PATH}/qrCode`).set("");
+  await db.ref(`${BASE_PATH}/status`).set("conectado");
   console.log(`[MOM - ${infoLoja.nome}] WhatsApp conectado (+${numero})`);
 });
 
 client.on("disconnected", () => {
   db.ref(`${BASE_PATH}/whatsapp`).update({ conectado: false, qr: "" });
+  db.ref(`${BASE_PATH}/status`).set("desconectado");
 });
 
 setInterval(() => {
@@ -331,7 +336,7 @@ setInterval(async () => {
       });
       await client.sendMessage(
         p.chatId,
-        `🛵 *Seu pedido acabou de sair para entrega!* Logo o entregador estará no seu endereço. Bom apetite! 😋`
+        "🛵 *Seu pedido acabou de sair para entrega!* Logo o entregador estará no seu endereço. Bom apetite! 😋"
       );
     }
   }
@@ -357,14 +362,32 @@ db.ref("mom_suporte/chamados").on("child_added", async (snap) => {
   }
 });
 
+function limparSessaoWhatsApp() {
+  const pastasPossiveis = [
+    path.join(__dirname, `.wwebjs_auth/session-mom_${lojaId}`),
+    path.join(__dirname, ".wwebjs_auth")
+  ];
+  for (const p of pastasPossiveis) {
+    if (fs.existsSync(p)) {
+      fs.rmSync(p, { recursive: true, force: true });
+    }
+  }
+}
+
 // Comandos remotos do painel
 db.ref(`${BASE_PATH}/comandos`).on("value", async (snap) => {
   const cmd = snap.val() || {};
 
-  if (cmd.trocarWhatsApp) {
+  if (cmd.reiniciarQr || cmd.trocarWhatsApp) {
+    await db.ref(`${BASE_PATH}/comandos/reiniciarQr`).remove();
     await db.ref(`${BASE_PATH}/comandos/trocarWhatsApp`).remove();
     await db.ref(`${BASE_PATH}/whatsapp`).set({ conectado: false, trocando: true, qr: "" });
-    await client.logout();
+    await db.ref(`${BASE_PATH}/qrCode`).set("");
+    await db.ref(`${BASE_PATH}/status`).set("reiniciando_qr");
+    try {
+      await client.destroy();
+    } catch {}
+    limparSessaoWhatsApp();
     process.exit(0);
   }
 
@@ -403,7 +426,7 @@ db.ref(`${BASE_PATH}/comandos`).on("value", async (snap) => {
   if (cmd.atualizarBot) {
     await db.ref(`${BASE_PATH}/comandos/atualizarBot`).remove();
     try {
-      const repoRaw = "[https://raw.githubusercontent.com/Miguel-Oliveira-de-Maria/plataforma-mom/main/bot.js](https://raw.githubusercontent.com/Miguel-Oliveira-de-Maria/plataforma-mom/main/bot.js)";
+      const repoRaw = "https://raw.githubusercontent.com/Miguel-Oliveira-de-Maria/plataforma-mom/main/bot.js";
       const { data } = await axios.get(repoRaw, { timeout: 10000 });
       fs.writeFileSync(path.join(__dirname, "bot.js"), data, "utf8");
       process.exit(0);
