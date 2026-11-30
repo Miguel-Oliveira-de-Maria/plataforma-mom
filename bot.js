@@ -1,825 +1,669 @@
-const { Client, LocalAuth } = require("whatsapp-web.js");
-const { GoogleGenerativeAI } = require("@google/generative-ai");
-const admin = require("firebase-admin");
-const axios = require("axios");
-const cheerio = require("cheerio");
-const fs = require("fs");
-const path = require("path");
+const {
+  default: makeWASocket,
+  useMultiFileAuthState,
+  DisconnectReason,
+  downloadMediaMessage,
+  fetchLatestBaileysVersion
+} = require('@whiskeysockets/baileys');
+const pino = require('pino');
+const puppeteer = require('puppeteer');
+const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
+const admin = require('firebase-admin');
 
-process.on("unhandledRejection", (reason) => {
-  console.error("Unhandled Rejection:", reason && reason.message ? reason.message : reason);
-});
+// =========================================================================
+// 1. INICIALIZAÇÃO MULTI-LOJA & FIREBASE ADMIN
+// =========================================================================
+const lojaConfigLocal = JSON.parse(fs.readFileSync(path.join(__dirname, 'loja.json'), 'utf8'));
+const LOJA_ID = lojaConfigLocal.lojaId;
 
-process.on("uncaughtException", (err) => {
-  console.error("Uncaught Exception:", err && err.message ? err.message : err);
-});
-
-// ============================================================================
-// 1. INICIALIZAÇÃO MULTI-LOJA (LÊ loja.json + serviceAccountKey.json)
-// ============================================================================
-const lojaConfigPath = path.join(__dirname, "loja.json");
-if (!fs.existsSync(lojaConfigPath)) {
-  fs.writeFileSync(lojaConfigPath, JSON.stringify({ lojaId: "pastel_itu" }, null, 2));
-}
-const { lojaId } = JSON.parse(fs.readFileSync(lojaConfigPath, "utf8"));
-const BASE_PATH = `mom_clientes/${lojaId}`;
-
-console.log(`[${lojaId}] Iniciando MOM_Bot...`);
-
-const serviceAccount = require("./serviceAccountKey.json");
+const serviceAccount = require(path.join(__dirname, 'serviceAccountKey.json'));
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
   databaseURL: "https://plataforma-mom-default-rtdb.firebaseio.com"
 });
+
 const db = admin.database();
+const refLoja = db.ref(`mom_clientes/${LOJA_ID}`);
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || fs.readFileSync(path.join(__dirname, "gemini.key"), "utf8").trim();
+// Carrega chave da API (prioriza loja.json, fallback para variável de ambiente ou config global)
+let GEMINI_API_KEY = lojaConfigLocal.geminiApiKey || process.env.GEMINI_API_KEY || "";
+let genAI = GEMINI_API_KEY ? new GoogleGenerativeAI(GEMINI_API_KEY) : null;
 
-function esperar(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+// Estados em memória
+let infoLoja = { nome: LOJA_ID, nomeIA: "Méllani" };
+let configLoja = {
+  modoPresenca: true,
+  modoDemanda: "normal",
+  pausaEmergenciaAte: 0,
+  tempoPreparo: "20 a 30 minutos",
+  tempoEnvio: "35 a 50 minutos",
+  pausaHumanaMin: 20,
+  followUpAtivo: true,
+  aceitarAgendamento: true,
+  itensEsgotados: "",
+  avisoExtra: "",
+  infoEndereco: "",
+  urlCardapioOnline: "",
+  atendimento: {
+    temAtendenteWhatsapp: false,
+    pausaHumanaMin: 20,
+    chamarHumanoAoFalhar: true,
+    modoHorarioHumano: "mesmo_horario_loja",
+    horarioHumano: "mesmo horário de funcionamento da loja",
+    alertaSonoroHumano: true,
+    telefoneContato: "",
+    enderecoContato: ""
+  },
+  fontes: { linkOnline: true, fotoImpresso: false, catalogoWpp: true, precosDuplos: true, fecharPedidoNoChat: false },
+  entrega: { modo: "bairro", pedidoMinimo: 0, freteGratisAcima: 0, raioMaxKm: 10, tabelaBairros: "", faixasKm: "" },
+  pagamentos: { aceitaPix: true, aceitaCartao: true, aceitaDinheiro: true, provedorPix: "mercadopago", cupons: "" },
+  horarios: {}
+};
 
-function montarCadeiaGemini() {
-  return [
-    { rotulo: "Rota 1 (gemini-3.8-flash padrão)", modelo: "gemini-3.8-flash", apiVersion: undefined, esperaMs: 1200 },
-    { rotulo: "Rota 2 (gemini-3.8-flash v1beta)", modelo: "gemini-3.8-flash", apiVersion: "v1beta", esperaMs: 2000 },
-    { rotulo: "Rota 3 (gemini-3.8-flash v1)", modelo: "gemini-3.8-flash", apiVersion: "v1", esperaMs: 2800 },
-    { rotulo: "Rota 4 (gemini-3.8-flash nova instância)", modelo: "gemini-3.8-flash", apiVersion: undefined, esperaMs: 3600 },
-    { rotulo: "Rota 5 (gemini-3.8-flash v1beta backoff)", modelo: "gemini-3.8-flash", apiVersion: "v1beta", esperaMs: 4800 },
-    { rotulo: "Rota 6 (gemini-3.8-flash v1 final)", modelo: "gemini-3.8-flash", apiVersion: "v1", esperaMs: 0 }
-  ];
-}
-
-async function gerarRespostaGemini(conteudoPrompt) {
-  const cadeia = montarCadeiaGemini();
-  let ultimoErro = null;
-
-  for (let i = 0; i < cadeia.length; i++) {
-    const etapa = cadeia[i];
-    try {
-      const clienteIA = new GoogleGenerativeAI(GEMINI_API_KEY);
-      const opcoesModelo = { model: etapa.modelo };
-      const opcoesChamada = etapa.apiVersion ? { apiVersion: etapa.apiVersion } : undefined;
-      const modelo = clienteIA.getGenerativeModel(opcoesModelo, opcoesChamada);
-      const result = await modelo.generateContent(conteudoPrompt);
-      const texto = result && result.response ? result.response.text().trim() : "";
-      if (texto) {
-        if (i > 0) {
-          console.log(`[IA] Resposta obtida na ${etapa.rotulo}`);
-        }
-        return texto;
-      }
-    } catch (err) {
-      ultimoErro = err;
-      const msgErro = err && err.message ? err.message : String(err);
-      console.error(`[IA - ${etapa.rotulo} - ${i + 1}/${cadeia.length}] Falhou:`, msgErro);
-      if (etapa.esperaMs > 0) {
-        await esperar(etapa.esperaMs);
-      }
-    }
-  }
-
-  throw ultimoErro || new Error("Todas as 6 etapas da cadeia Gemini falharam.");
-}
-
-async function limparEstadoDigitando(chatObj) {
-  try {
-    if (chatObj && typeof chatObj.clearState === "function") {
-      await chatObj.clearState();
-    }
-  } catch {}
-}
-
-let infoLoja = { nome: lojaId, nomeIA: "Méllani", dataVencimento: "2030-12-31", bloqueadoManual: false };
-let configLoja = {};
 let cardapioOnline = "";
 let cardapioLocal = "";
+let conversasPausadas = {};
+let sockGlobal = null;
 let dashboardHeartbeat = 0;
-let suporteWhatsappGlobal = "5519994489707";
 
-const pausaHumanaAte = new Map();
-const bufferMensagens = new Map();
-const timersAgrupamento = new Map();
-const historicoChats = new Map();
-const followUpTimers = new Map();
-const followUpJaEnviado = new Set();
+// Buffer de agrupamento de mensagens curtas (igual ao Rei da Brasa) + histórico curto
+const bufferMensagens = {};
+const historicoChat = {};
+const clientesApresentados = new Set();
 
-function obterConfigAtendimento() {
-  const at = configLoja.atendimento || {};
-  const temAtendenteWhatsapp = at.temAtendenteWhatsapp === true;
-  const pausaMin = Math.max(1, Number(at.pausaHumanaMin ?? configLoja.pausaHumanaMin ?? 20) || 20);
-  const chamarHumanoAoFalhar = temAtendenteWhatsapp ? (at.chamarHumanoAoFalhar !== false) : false;
-  const telefoneContato = (at.telefoneContato || configLoja.telefoneContato || "").trim();
-  const enderecoContato = (at.enderecoContato || configLoja.infoEndereco || "").trim();
-  const modoHorarioHumano = at.modoHorarioHumano || "mesmo_horario_loja";
-  const horarioHumano = (
-    modoHorarioHumano === "horario_especifico" && at.horarioHumano
-      ? at.horarioHumano
-      : "mesmo horário de funcionamento da loja"
-  ).trim();
-  const alertaSonoroHumano = temAtendenteWhatsapp ? (at.alertaSonoroHumano !== false) : false;
+// =========================================================================
+// 2. LISTENERS EM TEMPO REAL DO PAINEL MOM
+// =========================================================================
+function iniciarListeners() {
+  db.ref("mom_global/geminiApiKey").on("value", (snap) => {
+    if (snap.exists() && snap.val()) {
+      GEMINI_API_KEY = snap.val();
+      genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
+    }
+  });
 
-  return {
-    temAtendenteWhatsapp,
-    pausaMin,
-    chamarHumanoAoFalhar,
-    telefoneContato,
-    enderecoContato,
-    modoHorarioHumano,
-    horarioHumano,
-    alertaSonoroHumano
-  };
+  refLoja.child("info").on("value", (snap) => {
+    if (snap.exists()) infoLoja = { ...infoLoja, ...snap.val() };
+  });
+
+  refLoja.child("config").on("value", (snap) => {
+    if (snap.exists()) {
+      const v = snap.val();
+      configLoja = {
+        ...configLoja,
+        ...v,
+        atendimento: { ...configLoja.atendimento, ...(v.atendimento || {}) },
+        fontes: { ...configLoja.fontes, ...(v.fontes || {}) },
+        entrega: { ...configLoja.entrega, ...(v.entrega || {}) },
+        pagamentos: { ...configLoja.pagamentos, ...(v.pagamentos || {}) }
+      };
+    }
+  });
+
+  refLoja.child("cardapio_online").on("value", (snap) => { cardapioOnline = snap.val() || ""; });
+  refLoja.child("cardapio_local").on("value", (snap) => { cardapioLocal = snap.val() || ""; });
+
+  refLoja.child("status/dashboardHeartbeat").on("value", (snap) => {
+    dashboardHeartbeat = Number(snap.val() || 0);
+  });
+
+  refLoja.child("conversas_pausadas").on("value", (snap) => {
+    conversasPausadas = snap.val() || {};
+  });
+
+  // Comandos remotos vindos do painel (QR Code, Sync Cardápio, Extração por IA, Auto-Update)
+  refLoja.child("comandos").on("value", async (snap) => {
+    const cmd = snap.val() || {};
+
+    if (cmd.reiniciarQr) {
+      await refLoja.child("comandos/reiniciarQr").set(false);
+      await refLoja.child("whatsapp").update({ conectado: false, qr: "", trocando: true });
+      console.log("[CMD] Trocando número / Gerando novo QR Code...");
+      try { if (sockGlobal) await sockGlobal.logout(); } catch (_) {}
+      const sessaoDir = path.join(__dirname, `sessao_${LOJA_ID}`);
+      if (fs.existsSync(sessaoDir)) fs.rmSync(sessaoDir, { recursive: true, force: true });
+      setTimeout(conectarWhatsApp, 2000);
+    }
+
+    if (cmd.forcarSyncOnline) {
+      await refLoja.child("comandos/forcarSyncOnline").set(0);
+      sincronizarCardapioOnline();
+    }
+
+    if (cmd.extrairCardapioArquivo && cmd.extrairCardapioArquivo.base64) {
+      const arq = cmd.extrairCardapioArquivo;
+      await refLoja.child("comandos/extrairCardapioArquivo").remove();
+      extrairCardapioDeArquivoIA(arq.base64, arq.mimeType);
+    }
+
+    if (cmd.atualizarBot) {
+      await refLoja.child("comandos/atualizarBot").set(0);
+      console.log("[CMD] Baixando atualização remota do GitHub...");
+      try {
+        execSync('powershell -Command "Invoke-WebRequest -Uri \'https://raw.githubusercontent.com/Miguel-Oliveira-de-Maria/plataforma-mom/main/bot.js\' -OutFile \'bot.js\'"');
+        console.log("[CMD] Atualizado! Reiniciando processo...");
+        process.exit(0);
+      } catch (e) {
+        console.error("[CMD] Falha ao atualizar:", e.message);
+      }
+    }
+  });
+
+  // Notificação de "Saiu para Entrega" ou "Pix Pago"
+  refLoja.child("pedidos").on("child_changed", async (snap) => {
+    const pid = snap.key;
+    const p = snap.val() || {};
+    if (!sockGlobal || !p.jid) return;
+
+    if (p.dispararSaiuEntrega && !p.saiuEntregaNotificado) {
+      await refLoja.child(`pedidos/${pid}`).update({ dispararSaiuEntrega: false, saiuEntregaNotificado: true });
+      await sockGlobal.sendMessage(p.jid, {
+        text: `🛵 Boa notícia, ${p.cliente || "cliente"}! Seu pedido acabou de sair para entrega e logo chega aí! 😋`
+      });
+    }
+
+    if (p.notificarClientePago && p.statusPagamento === "PAGO") {
+      await refLoja.child(`pedidos/${pid}/notificarClientePago`).set(false);
+      const msgPago = configLoja.pagamentos?.msgConfirmado || "Pagamento confirmado com sucesso! ✅ Seu pedido já está sendo preparado.";
+      await sockGlobal.sendMessage(p.jid, { text: msgPago });
+    }
+  });
 }
 
-function pausarChatPorMinutos(chatId, minutos) {
-  const duracaoMs = Math.max(1, Number(minutos) || 20) * 60000;
-  pausaHumanaAte.set(chatId, Date.now() + duracaoMs);
+// Heartbeat do PC da loja para a Torre Master
+setInterval(() => {
+  refLoja.child("status/botHeartbeat").set(Date.now()).catch(() => {});
+}, 30000);
+
+// =========================================================================
+// 3. SINCRONIZAÇÃO DE CARDÁPIO ONLINE & EXTRAÇÃO DE IMAGEM/PDF
+// =========================================================================
+async function sincronizarCardapioOnline() {
+  const url = configLoja.urlCardapioOnline;
+  if (!url || !configLoja.fontes?.linkOnline) return;
+  console.log(`[SYNC] Lendo cardápio online: ${url}`);
+  let browser;
+  try {
+    browser = await puppeteer.launch({ headless: "new", channel: "chrome" });
+    const page = await browser.newPage();
+    await page.goto(url, { waitUntil: 'networkidle2', timeout: 60000 });
+    await new Promise((r) => setTimeout(r, 3000));
+    const texto = await page.evaluate(() => document.body.innerText);
+    await refLoja.child("cardapio_online").set(texto);
+    console.log("[SYNC] Cardápio online atualizado com sucesso!");
+  } catch (err) {
+    console.error("[SYNC] Erro ao sincronizar link:", err.message);
+  } finally {
+    if (browser) await browser.close();
+  }
 }
 
-// ============================================================================
-// 2. ESCUTAS EM TEMPO REAL NO FIREBASE
-// ============================================================================
-db.ref("mom_global/suporteWhatsapp").on("value", (s) => {
-  if (s.exists()) suporteWhatsappGlobal = String(s.val()).replace(/\D/g, "");
-});
+setInterval(sincronizarCardapioOnline, 2 * 60 * 60 * 1000);
 
-db.ref(`${BASE_PATH}/info`).on("value", (s) => {
-  if (s.exists()) infoLoja = { ...infoLoja, ...s.val() };
-});
-
-db.ref(`${BASE_PATH}/config`).on("value", (s) => {
-  if (s.exists()) configLoja = s.val();
-});
-
-db.ref(`${BASE_PATH}/cardapio_online`).on("value", (s) => {
-  cardapioOnline = s.val() || "";
-});
-
-db.ref(`${BASE_PATH}/cardapio_local`).on("value", (s) => {
-  cardapioLocal = s.val() || "";
-});
-
-db.ref(`${BASE_PATH}/status/dashboardHeartbeat`).on("value", (s) => {
-  dashboardHeartbeat = Number(s.val() || 0);
-});
-
-// ============================================================================
-// 3. ASSINATURA, PAUSA DE EMERGÊNCIA & HORÁRIOS
-// ============================================================================
-function assinaturaValida() {
-  if (infoLoja.bloqueadoManual) return false;
-  if (!infoLoja.dataVencimento) return true;
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-  const venc = new Date(infoLoja.dataVencimento + "T23:59:59");
-  return venc >= hoje;
+async function extrairCardapioDeArquivoIA(base64Data, mimeType) {
+  if (!genAI) return;
+  try {
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    const res = await model.generateContent([
+      { inlineData: { data: base64Data, mimeType: mimeType || "image/jpeg" } },
+      { text: "Transcreva todos os itens, categorias, descrições e preços exatos deste cardápio em lista limpa organizada." }
+    ]);
+    const extraido = res.response.text();
+    await refLoja.child("cardapio_local").set(extraido);
+    console.log("[IA] Cardápio extraído de arquivo com sucesso!");
+  } catch (e) {
+    console.error("[IA] Erro ao extrair cardápio do arquivo:", e.message);
+  }
 }
 
-function verificarStatusLoja() {
+// =========================================================================
+// 4. VERIFICAÇÃO DE HORÁRIO, PRESENÇA E ATENDENTE HUMANO
+// =========================================================================
+function verificarStatusOperacao() {
+  const agora = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
+  const diasNomes = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+  const idxHoje = agora.getDay();
+  const horaFormatada = `${String(agora.getHours()).padStart(2, "0")}:${String(agora.getMinutes()).padStart(2, "0")}`;
+
   if (configLoja.pausaEmergenciaAte && Date.now() < configLoja.pausaEmergenciaAte) {
-    const horaVolta = new Date(configLoja.pausaEmergenciaAte).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    return { aberta: false, motivo: `Estamos em uma pausa rápida na cozinha e retornamos às ${horaVolta}.` };
+    const volta = new Date(configLoja.pausaEmergenciaAte).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    return { aberto: false, motivo: `Pausa temporária até ${volta}`, horaFormatada, diaSemana: diasNomes[idxHoje] };
   }
 
-  const agora = new Date();
-  const dia = String(agora.getDay());
-  const horarios = configLoja.horarios || {};
-  const h = horarios[dia];
-
-  if (!h || !h.ativo) return { aberta: false, motivo: "Hoje estamos fechados (folga semanal)." };
+  const h = (configLoja.horarios && configLoja.horarios[String(idxHoje)]) || null;
+  if (!h || !h.ativo) {
+    return { aberto: false, motivo: "Hoje a loja está fechada (folga semanal).", horaFormatada, diaSemana: diasNomes[idxHoje] };
+  }
 
   const minAtual = agora.getHours() * 60 + agora.getMinutes();
-  const [hi, mi] = h.inicio.split(":").map(Number);
-  const [hf, mf] = h.fim.split(":").map(Number);
+  const [hi, mi] = (h.inicio || "18:00").split(":").map(Number);
+  const [hf, mf] = (h.fim || "23:00").split(":").map(Number);
   const minIni = hi * 60 + mi;
   const minFim = hf * 60 + mf;
 
   if (configLoja.modoPresenca) {
-    const painelAtivo = Date.now() - dashboardHeartbeat < 45000;
-    if (painelAtivo && minAtual <= minFim) return { aberta: true };
-    return { aberta: false, motivo: `No momento estamos fechados. Nosso horário hoje é das ${h.inicio} às ${h.fim}.` };
+    const painelAberto = dashboardHeartbeat > 0 && (Date.now() - dashboardHeartbeat < 45000);
+    if (!painelAberto) {
+      return { aberto: false, motivo: "Painel da loja fechado no momento.", horaFormatada, diaSemana: diasNomes[idxHoje], horarioHoje: `${h.inicio} às ${h.fim}` };
+    }
+    const dentroLimite = minAtual <= minFim;
+    return { aberto: dentroLimite, motivo: dentroLimite ? "Aberta" : `Encerramos às ${h.fim}`, horaFormatada, diaSemana: diasNomes[idxHoje], horarioHoje: `${h.inicio} às ${h.fim}` };
   }
 
-  if (minAtual >= minIni && minAtual <= minFim) return { aberta: true };
-  return { aberta: false, motivo: `No momento estamos fechados. Atendemos hoje das ${h.inicio} às ${h.fim}.` };
+  const dentroGrade = (minFim >= minIni)
+    ? (minAtual >= minIni && minAtual <= minFim)
+    : (minAtual >= minIni || minAtual <= minFim);
+
+  return {
+    aberto: dentroGrade,
+    motivo: dentroGrade ? "Aberta" : `Funcionamos hoje das ${h.inicio} às ${h.fim}`,
+    horaFormatada,
+    diaSemana: diasNomes[idxHoje],
+    horarioHoje: `${h.inicio} às ${h.fim}`
+  };
 }
 
-function obterPrazosComDemanda() {
-  let prep = configLoja.tempoPreparo || "20 a 30 minutos";
-  let env = configLoja.tempoEnvio || "35 a 50 minutos";
-  if (configLoja.modoDemanda === "intenso") {
-    prep += " (+15 min devido ao movimento intenso)";
-    env += " (+15 min devido ao movimento intenso)";
-  } else if (configLoja.modoDemanda === "chuva") {
-    prep += " (+30 min devido à chuva / alta demanda)";
-    env += " (+30 min devido à chuva / alta demanda)";
-  }
-  return { prep, env };
-}
+// =========================================================================
+// 5. MOTOR DE IA ANTI-429 (OTIMIZADO COM PONTOS POSITIVOS DO REI DA BRASA)
+// =========================================================================
+function montarPromptSistema(statusOp, isPrimeiraMsg) {
+  const nomeIA = infoLoja.nomeIA || "Méllani";
+  const apelidoIA = nomeIA.length > 4 ? nomeIA.slice(0, 4) : nomeIA;
+  const nomeLoja = infoLoja.nome || LOJA_ID;
+  const atend = configLoja.atendimento || {};
 
-// ============================================================================
-// 4. CÁLCULO DE FRETE POR KM VIA CEP (GRATUITO)
-// ============================================================================
-function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
-  const distLinhaReta = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return Number((distLinhaReta * 1.28).toFixed(1));
-}
+  // Cálculo de prazo considerando Ritmo da Cozinha
+  let extraMin = 0;
+  if (configLoja.modoDemanda === "intenso") extraMin = 15;
+  if (configLoja.modoDemanda === "chuva") extraMin = 30;
+  const avisoDemanda = extraMin > 0 ? ` (ATENÇÃO: movimento intenso/chuva hoje, acrescente +${extraMin} min nos prazos base!)` : "";
 
-async function obterCoordenadasCep(cepRaw) {
-  const cep = String(cepRaw).replace(/\D/g, "");
-  if (cep.length !== 8) return null;
-  try {
-    const { data } = await axios.get(`https://brasilapi.com.br/api/cep/v2/${cep}`, { timeout: 6000 });
-    if (data.location && data.location.coordinates && data.location.coordinates.latitude) {
-      return {
-        lat: Number(data.location.coordinates.latitude),
-        lng: Number(data.location.coordinates.longitude),
-        endereco: `${data.street || ""}, ${data.neighborhood || ""} - ${data.city || ""}`
-      };
-    }
-    const query = encodeURIComponent(`${data.street || ""}, ${data.city || ""}, ${data.state || ""}, Brasil`);
-    const nom = await axios.get(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=1`, {
-      headers: { "User-Agent": "MOM-Atendimento/2.2" },
-      timeout: 6000
-    });
-    if (nom.data && nom.data[0]) {
-      return {
-        lat: Number(nom.data[0].lat),
-        lng: Number(nom.data[0].lon),
-        endereco: `${data.street || ""}, ${data.neighborhood || ""} - ${data.city || ""}`
-      };
-    }
-  } catch {}
-  return null;
-}
-
-async function calcularTaxaPorCepCliente(cepCliente) {
-  const ent = configLoja.entrega || {};
-  if (ent.modo !== "km" || !ent.cepOrigem) return null;
-
-  const orig = ent.latOrigem && ent.lngOrigem
-    ? { lat: ent.latOrigem, lng: ent.lngOrigem }
-    : await obterCoordenadasCep(ent.cepOrigem);
-  const dest = await obterCoordenadasCep(cepCliente);
-
-  if (!orig || !dest) return null;
-  const km = calcularDistanciaKm(orig.lat, orig.lng, dest.lat, dest.lng);
-  if (ent.raioMaxKm && km > Number(ent.raioMaxKm)) {
-    return { foraDeArea: true, km, endereco: dest.endereco };
+  // Regras da aba Atendimento Humano
+  let blocoAtendimentoHumano = "";
+  if (atend.temAtendenteWhatsapp) {
+    blocoAtendimentoHumano = `
+ATENDIMENTO HUMANO NO WHATSAPP: ATIVO.
+- Horário do atendente humano: ${atend.modoHorarioHumano === "horario_especifico" ? atend.horarioHumano : "Mesmo horário de funcionamento da loja"}.
+- Se o cliente reclamar (atraso, item errado, reembolso) OU pedir para falar com humano OU fizer uma pergunta que você não consiga resolver com os dados abaixo:
+  ${atend.chamarHumanoAoFalhar ? 'Peça desculpas/avise com simpatia que já chamou um atendente da equipe para assumir aqui no WhatsApp e finalize sua resposta com a tag exata: [TRANSBORDO]' : 'Explique educadamente o que está ao seu alcance.'}`;
+  } else {
+    blocoAtendimentoHumano = `
+ATENDIMENTO HUMANO NO WHATSAPP: NÃO DISPONÍVEL.
+- Esta loja NÃO possui atendente humano respondendo neste WhatsApp (somente você, ${nomeIA}).
+- Se houver reclamação, problema com pedido em andamento ou solicitação fora do cardápio/regras, NÃO diga que chamou alguém no WhatsApp. Oriente o cliente com educação a entrar em contato pelo telefone ${atend.telefoneContato || configLoja.infoEndereco || "da loja"} ou comparecer presencialmente em ${atend.enderecoContato || configLoja.infoEndereco || "nosso endereço"}, e finalize sua resposta com a tag: [ALERTA_PAINEL]`;
   }
 
-  const faixas = (ent.faixasKm || "")
-    .split("\n")
-    .map((l) => l.split(":").map((x) => x.trim()))
-    .filter((p) => p.length === 2 && !isNaN(Number(p[0])))
-    .map(([maxKm, val]) => ({ maxKm: Number(maxKm), valor: Number(val.replace(",", ".")) }))
-    .sort((a, b) => a.maxKm - b.maxKm);
+  return `
+Você é ${nomeIA}, atendente virtual oficial de "${nomeLoja}" no WhatsApp.
+${isPrimeiraMsg
+    ? `APRESENTAÇÃO OBRIGATÓRIA NESTA PRIMEIRA MENSAGEM: Diga exatamente "Eu me chamo ${nomeIA}, mas pode me chamar de ${apelidoIA}" de forma simpática.`
+    : `NÃO repita seu nome nem se apresente novamente nesta conversa.`}
 
-  const faixaEncontrada = faixas.find((f) => km <= f.maxKm);
-  if (!faixaEncontrada) return { foraDeArea: true, km, endereco: dest.endereco };
-  return { foraDeArea: false, km, valor: faixaEncontrada.valor, endereco: dest.endereco };
+ESTILO DE RESPOSTA HUMANO (OBRIGATÓRIO):
+- Responda em frases curtas, diretas e simpáticas, como um atendente real.
+- Separe cada ideia ou pergunta em parágrafos curtos com UMA linha em branco entre eles (nunca envie blocos gigantes).
+- Proibido usar palavras robóticas ("turbinar", "experiência gastronômica", "imperdível", "prezado cliente"). Máximo 1 ou 2 emojis por resposta.
+- Quando o cliente estiver em dúvida, aja como consultora: faça no máximo 1 ou 2 perguntas rápidas sobre o gosto dele e sugira 2 opções reais do cardápio com preços exatos.
+- UPSELL NATURAL: Ao falar de lanche/prato principal, sugira de forma leve 1 acompanhamento ou bebida real do cardápio com preço.
+
+STATUS ATUAL DA LOJA (${statusOp.horaFormatada} - ${statusOp.diaSemana}):
+${statusOp.aberto ? "LOJA ABERTA E ACEITANDO PEDIDOS." : `LOJA FECHADA NO MOMENTO (${statusOp.motivo}).`}
+
+REGRA DE LOJA FECHADA (SE ESTIVER FECHADA):
+- Etapa 1 (primeira mensagem): Informe os horários de funcionamento da grade abaixo, NÃO envie link de pedido ainda e termine perguntando: "Quer que eu te mande um oi aqui no WhatsApp assim que a loja abrir?"
+- Etapa 2 (se o cliente aceitar ser avisado): Escreva [AVISAR_ABERTURA] no final da resposta, confirme que anotou o contato para chamar na abertura e envie o link do cardápio (${configLoja.urlCardapioOnline || "cardápio abaixo"}) se disponível.
+
+MODO DE FECHAMENTO DO PEDIDO:
+${configLoja.fontes?.fecharPedidoNoChat
+    ? `- Feche o pedido diretamente no WhatsApp! Colete: itens, entrega ou retirada, endereço/bairro, forma de pagamento (Pix, Cartão/Maquininha ou Dinheiro/Troco). Quando o cliente confirmar tudo, envie o resumo completo e finalize com a tag [PEDIDO_CONFIRMADO].`
+    : `- Informe os valores exatos do cardápio, faça a soma se houver mais de 1 item e encaminhe naturalmente para concluir pelo link oficial: ${configLoja.urlCardapioOnline || ""}`}
+
+PRAZOS DE ENTREGA E PREPARO${avisoDemanda}:
+- Balcão/Retirada: ${configLoja.tempoPreparo}
+- Delivery/Motoboy: ${configLoja.tempoEnvio}
+
+ENTREGA & TAXAS (${configLoja.entrega?.modo === "km" ? "Por KM via CEP" : "Por Bairro"}):
+- Pedido mínimo: R$ ${configLoja.entrega?.pedidoMinimo || 0} | Frete grátis acima de: R$ ${configLoja.entrega?.freteGratisAcima || 0}
+- Tabela Bairros: ${configLoja.entrega?.tabelaBairros || "Consultar"}
+- Faixas KM: ${configLoja.entrega?.faixasKm || "Consultar"}
+
+PAGAMENTOS & CUPONS:
+- Aceita: ${[configLoja.pagamentos?.aceitaPix && "Pix", configLoja.pagamentos?.aceitaCartao && "Cartão", configLoja.pagamentos?.aceitaDinheiro && "Dinheiro"].filter(Boolean).join(", ")}
+- Chave Pix (se chave direta): ${configLoja.pagamentos?.chaveManual || "Gerado no pedido"} (${configLoja.pagamentos?.favorecidoManual || ""})
+- Cupons ativos: ${configLoja.pagamentos?.cupons || "Nenhum"}
+
+ITENS ESGOTADOS HOJE (NÃO VENDER, SUGERIR SUBSTITUTO):
+${configLoja.itensEsgotados || "Nenhum item em falta hoje."}
+
+AVISOS EXTRAS E ENDEREÇO:
+- Endereço/Fixo: ${configLoja.infoEndereco || ""}
+- Promoções/Avisos: ${configLoja.avisoExtra || ""}
+
+${blocoAtendimentoHumano}
+
+CARDÁPIO ONLINE SINCRONIZADO:
+${configLoja.fontes?.linkOnline ? (cardapioOnline || "Não carregado") : "Desativado"}
+
+CARDÁPIO LOCAL / BALCÃO / IMPORTADO:
+${cardapioLocal || "Nenhum item local cadastrado"}
+
+GRADE HORÁRIA SEMANAL:
+${JSON.stringify(configLoja.horarios || {})}
+`;
 }
 
-// ============================================================================
-// 5. PIX AUTOMÁTICO (MERCADO PAGO / ASAAS)
-// ============================================================================
-async function gerarCobrancaPix(valorTotal, descricao, pedidoId) {
-  const pag = configLoja.pagamentos || {};
-  const prov = pag.provedorPix || "mercadopago";
-  const token = pag.apiToken;
-  if (!token || prov === "chave_direta") return null;
-
-  try {
-    if (prov === "mercadopago") {
-      const expira = new Date(Date.now() + (Number(pag.expiracaoMin || 15) * 60000)).toISOString();
-      const { data } = await axios.post(
-        "https://api.mercadopago.com/v1/payments",
-        {
-          transaction_amount: Number(valorTotal.toFixed(2)),
-          description: descricao,
-          payment_method_id: "pix",
-          date_of_expiration: expira,
-          payer: { email: `cliente_${pedidoId}@momdelivery.com.br` }
-        },
-        { headers: { Authorization: `Bearer ${token}`, "X-Idempotency-Key": pedidoId } }
-      );
-      return {
-        txId: String(data.id),
-        copiaECola: data.point_of_interaction.transaction_data.qr_code
-      };
-    }
-
-    if (prov === "asaas") {
-      const cust = await axios.post(
-        "https://api.asaas.com/v3/customers",
-        { name: `Cliente ${pedidoId}`, cpfCnpj: "00000000000" },
-        { headers: { access_token: token } }
-      );
-      const cob = await axios.post(
-        "https://api.asaas.com/v3/payments",
-        {
-          customer: cust.data.id,
-          billingType: "PIX",
-          value: Number(valorTotal.toFixed(2)),
-          dueDate: new Date().toISOString().split("T")[0],
-          description: descricao
-        },
-        { headers: { access_token: token } }
-      );
-      const qr = await axios.get(`https://api.asaas.com/v3/payments/${cob.data.id}/pixQrCode`, {
-        headers: { access_token: token }
-      });
-      return { txId: cob.data.id, copiaECola: qr.data.payload };
-    }
-  } catch (err) {
-    console.error("Erro ao gerar Pix:", err.response ? err.response.data : err.message);
+async function gerarRespostaIA(telefone, nomeCliente, conteudoTexto, audioBuffer = null, audioMime = null) {
+  if (!genAI) {
+    throw new Error("GEMINI_API_KEY não configurada no loja.json ou mom_global.");
   }
-  return null;
-}
 
-async function consultarStatusPix(txId) {
-  const pag = configLoja.pagamentos || {};
-  const prov = pag.provedorPix || "mercadopago";
-  const token = pag.apiToken;
-  if (!token || !txId) return "PENDENTE";
+  const statusOp = verificarStatusOperacao();
+  const isPrimeiraMsg = !clientesApresentados.has(telefone);
+  const instrucaoCompleta = montarPromptSistema(statusOp, isPrimeiraMsg);
 
-  try {
-    if (prov === "mercadopago") {
-      const { data } = await axios.get(`https://api.mercadopago.com/v1/payments/${txId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (data.status === "approved") return "PAGO";
-      if (data.status === "cancelled" || data.status === "rejected") return "EXPIRADO";
-    } else if (prov === "asaas") {
-      const { data } = await axios.get(`https://api.asaas.com/v3/payments/${txId}`, {
-        headers: { access_token: token }
-      });
-      if (data.status === "RECEIVED" || data.status === "CONFIRMED") return "PAGO";
-    }
-  } catch {}
-  return "PENDENTE";
-}
+  if (!historicoChat[telefone]) historicoChat[telefone] = [];
 
-// ============================================================================
-// 6. DETECÇÃO PADRÃO DE NAVEGADOR & CLIENTE WHATSAPP WEB
-// ============================================================================
-function resolverExecutavelChrome() {
-  const userProfile = process.env.USERPROFILE || "";
-  const localAppData = process.env.LOCALAPPDATA || "";
-
-  const candidatos = [
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-    localAppData ? path.join(localAppData, "Google\\Chrome\\Application\\chrome.exe") : "",
-    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
-    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"
+  // Cadeia otimizada: modelos de alta cota e baixo custo primeiro (evita estourar 20 req/dia)
+  const modelosCadeia = [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash"
   ];
 
-  const cachePuppeteer = userProfile ? path.join(userProfile, ".cache\\puppeteer\\chrome") : "";
-  if (cachePuppeteer && fs.existsSync(cachePuppeteer)) {
+  let result = null;
+  let ultimoErro = null;
+
+  for (let i = 0; i < modelosCadeia.length; i++) {
+    const nomeMod = modelosCadeia[i];
     try {
-      const pastas = fs.readdirSync(cachePuppeteer).sort().reverse();
-      for (const pasta of pastas) {
-        const exe = path.join(cachePuppeteer, pasta, "chrome-win64", "chrome.exe");
-        if (fs.existsSync(exe)) candidatos.unshift(exe);
-      }
-    } catch {}
-  }
-
-  for (const caminho of candidatos) {
-    if (caminho && fs.existsSync(caminho)) {
-      return caminho;
-    }
-  }
-
-  return undefined;
-}
-
-const caminhoChrome = resolverExecutavelChrome();
-console.log(`[${lojaId}] Navegador detectado:`, caminhoChrome || "padrão do Puppeteer");
-
-const client = new Client({
-  authStrategy: new LocalAuth({ clientId: `mom_${lojaId}` }),
-  puppeteer: {
-    headless: true,
-    ...(caminhoChrome ? { executablePath: caminhoChrome } : {}),
-    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"]
-  }
-});
-
-client.on("qr", (qr) => {
-  db.ref(`${BASE_PATH}/whatsapp`).set({ conectado: false, trocando: false, qr });
-  db.ref(`${BASE_PATH}/qrCode`).set(qr);
-  db.ref(`${BASE_PATH}/status`).set("aguardando_qr");
-});
-
-client.on("ready", async () => {
-  const numero = client.info && client.info.wid ? client.info.wid.user : "";
-  await db.ref(`${BASE_PATH}/whatsapp`).set({ conectado: true, trocando: false, qr: "", numero });
-  await db.ref(`${BASE_PATH}/qrCode`).set("");
-  await db.ref(`${BASE_PATH}/status`).set("conectado");
-  console.log(`[MOM - ${infoLoja.nome}] WhatsApp conectado (+${numero})`);
-});
-
-client.on("disconnected", () => {
-  db.ref(`${BASE_PATH}/whatsapp`).update({ conectado: false, qr: "" });
-  db.ref(`${BASE_PATH}/status`).set("desconectado");
-});
-
-setInterval(() => {
-  db.ref(`${BASE_PATH}/status/botHeartbeat`).set(Date.now());
-}, 30000);
-
-// Verificador contínuo de Pix pago & notificações de saída para entrega
-setInterval(async () => {
-  const snap = await db.ref(`${BASE_PATH}/pedidos`).limitToLast(20).once("value");
-  const pedidos = snap.val() || {};
-  for (const [pid, p] of Object.entries(pedidos)) {
-    if (p.statusPagamento === "AGUARDANDO_PIX" && p.txId) {
-      const statusReal = await consultarStatusPix(p.txId);
-      if (statusReal === "PAGO") {
-        await db.ref(`${BASE_PATH}/pedidos/${pid}`).update({ statusPagamento: "PAGO", pagoEm: new Date().toLocaleTimeString("pt-BR") });
-        const msgPago = (configLoja.pagamentos && configLoja.pagamentos.msgConfirmado)
-          || "Pagamento confirmado com sucesso! ✅ Muito obrigada! Seu pedido já foi enviado para a cozinha e está sendo preparado. 😋";
-        if (p.chatId) await client.sendMessage(p.chatId, msgPago);
-      } else if (p.criadoTimestamp && Date.now() - p.criadoTimestamp > (Number((configLoja.pagamentos || {}).expiracaoMin || 15) * 60000)) {
-        await db.ref(`${BASE_PATH}/pedidos/${pid}/statusPagamento`).set("EXPIRADO");
-      }
-    }
-
-    if (p.notificarClientePago && p.chatId) {
-      await db.ref(`${BASE_PATH}/pedidos/${pid}/notificarClientePago`).remove();
-      const msgPago = (configLoja.pagamentos && configLoja.pagamentos.msgConfirmado)
-        || "Pagamento confirmado com sucesso! ✅ Seu pedido já está na cozinha!";
-      await client.sendMessage(p.chatId, msgPago);
-    }
-
-    if (p.dispararSaiuEntrega && p.chatId) {
-      await db.ref(`${BASE_PATH}/pedidos/${pid}`).update({
-        dispararSaiuEntrega: false,
-        saiuEntregaNotificado: true
+      const modAtual = genAI.getGenerativeModel({
+        model: nomeMod,
+        systemInstruction: instrucaoCompleta
       });
-      await client.sendMessage(
-        p.chatId,
-        "🛵 *Seu pedido acabou de sair para entrega!* Logo o entregador estará no seu endereço. Bom apetite! 😋"
-      );
-    }
-  }
-}, 6000);
+      const chatAtual = modAtual.startChat({
+        history: historicoChat[telefone].slice(-10)
+      });
 
-// Chamados do botão "Suporte MOM" direto para o seu WhatsApp
-db.ref("mom_suporte/chamados").on("child_added", async (snap) => {
-  const c = snap.val();
-  if (!c || c.notificadoWhatsapp || c.lojaId !== lojaId) return;
-  try {
-    if (client.info && suporteWhatsappGlobal) {
-      const texto =
-        `🛠️ *CHAMADO DE SUPORTE — MOM*\n` +
-        `*Loja:* ${c.lojaNome}\n` +
-        `*Usuário:* ${c.email}\n` +
-        `*Data/Hora:* ${c.dataHora}\n` +
-        `*Mensagem:* ${c.mensagem}`;
-      await client.sendMessage(`${suporteWhatsappGlobal}@c.us`, texto);
-      await snap.ref.update({ notificadoWhatsapp: true });
-    }
-  } catch (e) {
-    console.error("Erro ao enviar chamado suporte:", e.message);
-  }
-});
+      const payloadIA = audioBuffer
+        ? [
+            { inlineData: { data: audioBuffer.toString("base64"), mimeType: audioMime || "audio/ogg" } },
+            { text: `O cliente ${nomeCliente} enviou este áudio. Ouça com atenção e responda naturalmente.` }
+          ]
+        : `Cliente (${nomeCliente}): ${conteudoTexto}`;
 
-function limparSessaoWhatsApp() {
-  const pastasPossiveis = [
-    path.join(__dirname, `.wwebjs_auth/session-mom_${lojaId}`),
-    path.join(__dirname, ".wwebjs_auth")
-  ];
-  for (const p of pastasPossiveis) {
-    try {
-      if (fs.existsSync(p)) {
-        fs.rmSync(p, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
-      }
+      result = await chatAtual.sendMessage(payloadIA);
+      ultimoErro = null;
+      break;
     } catch (err) {
-      console.error(`Aviso ao limpar sessão (${p}):`, err.message);
+      ultimoErro = err;
+      const msgErro = String(err.message || "");
+      console.log(`[IA - Rota ${i + 1}/${modelosCadeia.length} (${nomeMod})] Falhou: ${err.status || ""} ${msgErro.slice(0, 140)}`);
+
+      // Se a cota diária do projeto inteiro zerou (PerDay), para imediatamente sem queimar tentativas
+      if (msgErro.includes("GenerateRequestsPerDay") || msgErro.includes("PerDay")) {
+        console.log("[IA] Cota diária do projeto atingida. Interrompendo tentativas repetidas.");
+        break;
+      }
+      // Se for erro 503 (instabilidade momentânea), aguarda 1.2s antes de ir ao próximo modelo
+      if (err.status === 503) {
+        await new Promise((r) => setTimeout(r, 1200));
+      }
     }
   }
+
+  if (ultimoErro || !result) throw ultimoErro || new Error("Falha ao obter resposta da IA");
+
+  const resposta = result.response.text();
+  clientesApresentados.add(telefone);
+
+  // Mantém histórico enxuto (máximo 10 turnos)
+  historicoChat[telefone].push({ role: "user", parts: [{ text: conteudoTexto || "[Áudio enviado pelo cliente]" }] });
+  historicoChat[telefone].push({ role: "model", parts: [{ text: resposta }] });
+  if (historicoChat[telefone].length > 10) {
+    historicoChat[telefone] = historicoChat[telefone].slice(-10);
+  }
+
+  // Contabiliza chamada Gemini para métricas da Torre Master
+  refLoja.child("metricas/chamadasGemini").set(admin.database.ServerValue.increment(1)).catch(() => {});
+
+  return resposta;
 }
 
-// Comandos remotos do painel
-db.ref(`${BASE_PATH}/comandos`).on("value", async (snap) => {
-  const cmd = snap.val() || {};
+// =========================================================================
+// 6. CONEXÃO WHATSAPP (BAILEYS) E CONTROLE DE PAUSA HUMANA
+// =========================================================================
+async function pausarIA(telefone, nome) {
+  const minutos = Number(configLoja.atendimento?.pausaHumanaMin || configLoja.pausaHumanaMin || 20);
+  const expiraEm = Date.now() + minutos * 60 * 1000;
+  await refLoja.child(`conversas_pausadas/${telefone}`).set({
+    nome: nome || telefone,
+    expiraEm
+  });
+}
 
-  if (cmd.reiniciarQr || cmd.trocarWhatsApp) {
-    await db.ref(`${BASE_PATH}/comandos/reiniciarQr`).remove();
-    await db.ref(`${BASE_PATH}/comandos/trocarWhatsApp`).remove();
-    await db.ref(`${BASE_PATH}/whatsapp`).set({ conectado: false, trocando: true, qr: "" });
-    await db.ref(`${BASE_PATH}/qrCode`).set("");
-    await db.ref(`${BASE_PATH}/status`).set("reiniciando_qr");
-    try {
-      await client.destroy();
-    } catch {}
-    limparSessaoWhatsApp();
-    process.exit(0);
-  }
+async function conectarWhatsApp() {
+  const sessaoDir = path.join(__dirname, `sessao_${LOJA_ID}`);
+  const { state, saveCreds } = await useMultiFileAuthState(sessaoDir);
+  await fetchLatestBaileysVersion().catch(() => {});
 
-  if (cmd.extrairCardapioArquivo) {
-    const arq = cmd.extrairCardapioArquivo;
-    await db.ref(`${BASE_PATH}/comandos/extrairCardapioArquivo`).remove();
-    try {
-      const extraido = await gerarRespostaGemini([
-        "Extraia todos os itens, sabores, tamanhos e preços deste cardápio em lista limpa organizada por categoria. Não invente preços.",
-        { inlineData: { mimeType: arq.mimeType, data: arq.base64 } }
-      ]);
-      await db.ref(`${BASE_PATH}/cardapio_local`).set(extraido);
-      incrementarMetrica("chamadasGemini");
-    } catch (e) {
-      console.error("Erro ao extrair cardápio por IA:", e.message);
+  const sock = makeWASocket({
+    auth: state,
+    logger: pino({ level: 'silent' }),
+    browser: [`MOM - ${infoLoja.nome || LOJA_ID}`, 'Chrome', '1.0.0']
+  });
+  sockGlobal = sock;
+
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', async (update) => {
+    const { connection, lastDisconnect, qr } = update;
+    if (qr) {
+      console.log(`[${LOJA_ID}] Novo QR Code gerado! Escaneie pelo Painel MOM.`);
+      await refLoja.child("qrCode").set(qr);
+      await refLoja.child("whatsapp").update({ conectado: false, qr, trocando: false });
     }
-  }
-
-  if (cmd.forcarSyncOnline && configLoja.urlCardapioOnline) {
-    await db.ref(`${BASE_PATH}/comandos/forcarSyncOnline`).remove();
-    try {
-      const { data } = await axios.get(configLoja.urlCardapioOnline, { timeout: 10000 });
-      const $ = cheerio.load(data);
-      const textoSite = $("body").text().replace(/\s+/g, " ").trim().slice(0, 12000);
-      const resTexto = await gerarRespostaGemini(
-        `Organize os produtos e preços extraídos deste site de delivery em uma lista limpa por categoria:\n\n${textoSite}`
-      );
-      await db.ref(`${BASE_PATH}/cardapio_online`).set(resTexto);
-      incrementarMetrica("chamadasGemini");
-    } catch (e) {
-      console.error("Erro sync online:", e.message);
+    if (connection === 'open') {
+      const numero = sock.user?.id?.split(':')[0] || "";
+      console.log(`[${LOJA_ID}] WhatsApp CONECTADO (${numero})!`);
+      await refLoja.child("qrCode").set("");
+      await refLoja.child("status/status").set("conectado");
+      await refLoja.child("whatsapp").update({ conectado: true, qr: "", numero, trocando: false });
     }
-  }
-
-  if (cmd.atualizarBot) {
-    await db.ref(`${BASE_PATH}/comandos/atualizarBot`).remove();
-    try {
-      const repoRaw = "https://raw.githubusercontent.com/Miguel-Oliveira-de-Maria/plataforma-mom/main/bot.js";
-      const { data } = await axios.get(repoRaw, { timeout: 10000 });
-      fs.writeFileSync(path.join(__dirname, "bot.js"), data, "utf8");
-      process.exit(0);
-    } catch (e) {
-      console.error("Erro auto-update:", e.message);
-    }
-  }
-});
-
-client.on("message_create", (msg) => {
-  if (msg.fromMe && !msg.isStatus && msg.to && !msg.to.endsWith("@g.us")) {
-    const { pausaMin } = obterConfigAtendimento();
-    pausarChatPorMinutos(msg.to, pausaMin);
-  }
-});
-
-client.on("message", async (msg) => {
-  if (msg.fromMe || msg.isStatus) return;
-  if (msg.from.endsWith("@g.us") || msg.from.endsWith("@broadcast")) return;
-  if (!assinaturaValida()) return;
-
-  const chatId = msg.from;
-  if (pausaHumanaAte.has(chatId) && Date.now() < pausaHumanaAte.get(chatId)) return;
-
-  let conteudo = msg.body || "";
-  if (msg.hasMedia) {
-    try {
-      const media = await msg.downloadMedia();
-      if (media && media.mimetype && media.mimetype.startsWith("audio/")) {
-        conteudo = await gerarRespostaGemini([
-          "Transcreva exatamente o que o cliente pediu neste áudio em português:",
-          { inlineData: { mimeType: media.mimetype, data: media.data } }
-        ]);
-        incrementarMetrica("chamadasGemini");
+    if (connection === 'close') {
+      const deveReconectar = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
+      await refLoja.child("status/status").set("desconectado");
+      await refLoja.child("whatsapp").update({ conectado: false });
+      if (deveReconectar) {
+        console.log(`[${LOJA_ID}] Reconectando WhatsApp...`);
+        setTimeout(conectarWhatsApp, 3000);
       }
-    } catch (e) {
-      console.error("Erro ao transcrever áudio:", e.message);
     }
-  }
+  });
 
-  if (!conteudo || !conteudo.trim()) return;
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (type !== 'notify') return;
+    const msg = messages[0];
+    if (!msg.message || msg.key.remoteJid.endsWith('@g.us') || msg.key.remoteJid === 'status@broadcast') return;
 
-  const atual = bufferMensagens.get(chatId) || [];
-  atual.push(conteudo.trim());
-  bufferMensagens.set(chatId, atual);
+    const jid = msg.key.remoteJid;
+    const telefone = jid.split('@')[0];
+    const nomeCliente = msg.pushName || telefone;
 
-  if (timersAgrupamento.has(chatId)) clearTimeout(timersAgrupamento.get(chatId));
-  timersAgrupamento.set(
-    chatId,
-    setTimeout(() => processarConversaAgrupada(chatId, msg), 3000)
-  );
-});
-
-async function processarConversaAgrupada(chatId, msgOriginal) {
-  const mensagens = bufferMensagens.get(chatId) || [];
-  bufferMensagens.delete(chatId);
-  timersAgrupamento.delete(chatId);
-  if (mensagens.length === 0) return;
-
-  const textoCliente = mensagens.join("\n");
-  let nomeCliente = "Cliente";
-  try {
-    const contato = await msgOriginal.getContact();
-    nomeCliente = contato.pushname || contato.name || "Cliente";
-  } catch {}
-  const telefone = chatId.replace(/@(c\.us|lid)/, "");
-
-  const statusLoja = verificarStatusLoja();
-  const nomeAtendente = infoLoja.nomeIA || "Méllani";
-  const prazos = obterPrazosComDemanda();
-  const atendCfg = obterConfigAtendimento();
-
-  let infoFreteCep = "";
-  const matchCep = textoCliente.match(/\b\d{5}-?\d{3}\b/);
-  if (matchCep && configLoja.entrega && configLoja.entrega.modo === "km") {
-    const calc = await calcularTaxaPorCepCliente(matchCep[0]);
-    if (calc) {
-      infoFreteCep = calc.foraDeArea
-        ? `[CÁLCULO CEP ${matchCep[0]}]: Distância de ${calc.km} km (${calc.endereco}) — FORA DO RAIO MÁXIMO ATENDIDO.`
-        : `[CÁLCULO CEP ${matchCep[0]}]: Distância de ${calc.km} km (${calc.endereco}) — TAXA DE ENTREGA EXATA: R$ ${calc.valor.toFixed(2)}.`;
-    }
-  }
-
-  const hist = historicoChats.get(chatId) || [];
-  hist.push(`Cliente: ${textoCliente}`);
-
-  const regraAtendimentoHumano = atendCfg.temAtendenteWhatsapp
-    ? `
-- A loja POSSUI atendente humano no WhatsApp (disponibilidade: ${atendCfg.horarioHumano}).
-- Quando o cliente pedir para falar com um atendente/humano, relatar um problema/reclamação ou quando você não conseguir resolver com segurança (${atendCfg.chamarHumanoAoFalhar ? "ATIVO" : "DESATIVADO"}): avise com simpatia que vai chamar/encaminhar para o atendente humano no WhatsApp e inclua no final da resposta a tag exata: [CHAMAR_HUMANO].
-`
-    : `
-- A loja NÃO possui atendente humano dedicado no WhatsApp para resolver problemas ou ocorrências.
-- Quando houver algum problema, reclamação ou caso que exija resolução direta/humana que você não consiga resolver, NÃO prometa atendente humano no WhatsApp: oriente o cliente com educação a entrar em contato pelo telefone da loja (${atendCfg.telefoneContato || "informado pela loja"}) ou ir pessoalmente até a loja (${atendCfg.enderecoContato || "endereço da loja"}).
-`;
-
-  const promptSistema = `
-Você é ${nomeAtendente}, atendente virtual simpática, natural e objetiva do estabelecimento "${infoLoja.nome}".
-Você SEMPRE responde a todas as mensagens do cliente, independentemente de a loja estar ABERTA ou FECHADA.
-
-Status atual da loja: ${statusLoja.aberta ? "ABERTA" : `FECHADA (${statusLoja.motivo})`}.
-Endereço/Telefone fixo da loja: ${configLoja.infoEndereco || "Não informado"}.
-Avisos extras do dia: ${configLoja.avisoExtra || "Nenhum"}.
-🚫 ITENS ESGOTADOS HOJE (NÃO VENDER, AVISAR QUE ACABOU E SUGERIR OUTRO): ${configLoja.itensEsgotados || "Nenhum"}.
-Prazos atuais: Balcão/Retirada = ${prazos.prep} | Delivery = ${prazos.env}.
-
-FONTES DE CARDÁPIO:
-- Cardápio Online (${configLoja.urlCardapioOnline || "sem link"}):
-${cardapioOnline || "(não configurado)"}
-- Cardápio Local / Impresso / Catálogo:
-${cardapioLocal || "(não configurado)"}
-
-REGRAS DE ENTREGA (${(configLoja.entrega || {}).modo === "km" ? "POR KM VIA CEP" : "POR BAIRRO"}):
-- Pedido mínimo para delivery (entrega): R$ ${(configLoja.entrega || {}).pedidoMinimo || 0} (não se aplica para retirada no balcão).
-- Frete grátis acima de: R$ ${(configLoja.entrega || {}).freteGratisAcima || 0} (se 0, não há frete grátis automático).
-- Tabela Bairros: ${(configLoja.entrega || {}).tabelaBairros || ""}
-- Faixas KM: ${(configLoja.entrega || {}).faixasKm || ""}
-${infoFreteCep}
-
-CUPONS DE DESCONTO ATIVOS (APLICAR APENAS SE O CLIENTE INFORMAR O CÓDIGO, NUNCA SOBRE O FRETE):
-${(configLoja.pagamentos || {}).cupons || "Nenhum cupom ativo."}
-
-REGRAS DE PAGAMENTO, MAQUININHA & TROCO:
-- Aceita Pix: ${(configLoja.pagamentos || {}).aceitaPix !== false ? "SIM" : "NÃO"}
-- Aceita Cartão/Aproximação: ${(configLoja.pagamentos || {}).aceitaCartao !== false ? "SIM" : "NÃO"}
-- Aceita Dinheiro: ${(configLoja.pagamentos || {}).aceitaDinheiro !== false ? "SIM" : "NÃO"}
-- REGRA OBRIGATÓRIA DE MAQUININHA: Sempre que o cliente escolher CARTÃO (crédito ou débito) OU disser que não consegue pagar o Pix / só paga por aproximação, confirme que o entregador levará a maquininha, use FORMA_PAGAMENTO:CARTAO_MAQUININHA e inclua obrigatoriamente no RESUMO do pedido: "OBSERVACAO: ENVIAR MAQUININHA".
-- REGRA OBRIGATÓRIA DE TROCO: Se o cliente escolher pagar em DINHEIRO, pergunte obrigatoriamente "Vai precisar de troco para quanto?" antes de finalizar o pedido, e deixe o valor do troco explícito no resumo do pedido!
-
-REGRAS DE ATENDIMENTO HUMANO E CONTATO:
-${regraAtendimentoHumano}
-
-REGRAS DE ATENDIMENTO:
-1. SEMPRE RESPONDA, mesmo com a loja FECHADA. Quando a loja estiver FECHADA: avise com simpatia que a loja está fechada no momento, informe o horário de funcionamento/reabertura e PERGUNTE SEMPRE ao cliente se ele quer deixar o pedido agendado para quando a loja abrir. Se ele quiser agendar, anote o pedido normalmente e coloque "AGENDADO PARA [HORÁRIO]" no RESUMO.
-2. Quando a loja estiver ABERTA e houver link online ativo e o cliente quiser pedir delivery (sem fechar no chat), envie o link ${configLoja.urlCardapioOnline} com simpatia.
-3. Quando o cliente confirmar o fechamento completo do pedido (normal ou agendado) no chat, inclua no final da sua resposta a tag oculta exata:
-[PEDIDO_FECHADO|VALOR_TOTAL:00.00|FORMA_PAGAMENTO:PIX_OU_CARTAO_MAQUININHA_OU_DINHEIRO|RESUMO:itens, cupom se houver, endereco, pagamento, maquininha, troco e agendamento se houver aqui]
-
-Histórico recente:
-${hist.slice(-8).join("\n")}
-`;
-
-  let chatObj = null;
-  try {
-    chatObj = await msgOriginal.getChat();
-    if (chatObj && typeof chatObj.sendStateTyping === "function") {
-      await chatObj.sendStateTyping().catch(() => {});
+    // Detecção automática de intervenção humana no celular da loja
+    if (msg.key.fromMe) {
+      if (configLoja.atendimento?.temAtendenteWhatsapp) {
+        const minPausa = configLoja.atendimento?.pausaHumanaMin || configLoja.pausaHumanaMin || 20;
+        console.log(`[HUMANO] Intervenção manual detectada para ${telefone}. Pausando IA por ${minPausa} min.`);
+        await pausarIA(telefone, nomeCliente);
+      }
+      return;
     }
 
-    let resposta = await gerarRespostaGemini(promptSistema);
-    incrementarMetrica("chamadasGemini");
-    incrementarMetrica("atendimentos");
-
-    let acionarHumano = false;
-    if (/\[CHAMAR_HUMANO\]/i.test(resposta)) {
-      resposta = resposta.replace(/\[CHAMAR_HUMANO\]/gi, "").trim();
-      if (atendCfg.temAtendenteWhatsapp) {
-        acionarHumano = true;
-        pausarChatPorMinutos(chatId, atendCfg.pausaMin);
+    // Verifica se a conversa está pausada para atendente humano
+    if (conversasPausadas[telefone]) {
+      if (Date.now() < conversasPausadas[telefone].expiraEm) {
+        return;
+      } else {
+        await refLoja.child(`conversas_pausadas/${telefone}`).remove();
       }
     }
 
-    const matchPedido = resposta.match(/\[PEDIDO_FECHADO\|VALOR_TOTAL:([\d.,]+)\|FORMA_PAGAMENTO:([^|]+)\|RESUMO:([\s\S]+?)\]/);
-    if (matchPedido) {
-      resposta = resposta.replace(matchPedido[0], "").trim();
-      const valorTotal = Number(matchPedido[1].replace(",", ".")) || 0;
-      const formaPag = matchPedido[2].trim().toUpperCase();
-      let resumoPedido = matchPedido[3].trim();
-      const pedidoId = `ped_${Date.now()}`;
-
-      const precisaMaquininha =
-        formaPag.includes("CARTAO") ||
-        formaPag.includes("CREDITO") ||
-        formaPag.includes("DEBITO") ||
-        formaPag.includes("MAQUININHA") ||
-        /aproxima[çc][ãa]o|maquininha|cart[ãa]o/i.test(resumoPedido);
-
-      if (precisaMaquininha && !/ENVIAR MAQUININHA/i.test(resumoPedido)) {
-        resumoPedido = `⚠️ OBSERVAÇÃO: ENVIAR MAQUININHA\n${resumoPedido}`;
+    // Suporte a Áudio (Ouvir áudio do cliente)
+    const msgAudio = (msg.message?.ephemeralMessage?.message || msg.message)?.audioMessage;
+    if (msgAudio) {
+      try {
+        await sock.sendPresenceUpdate('composing', jid);
+        const bufferAudio = await downloadMediaMessage(msg, 'buffer', {});
+        const resposta = await gerarRespostaIA(telefone, nomeCliente, "[Áudio]", bufferAudio, msgAudio.mimetype);
+        await processarEnvioResposta(sock, jid, telefone, nomeCliente, "[Mensagem de áudio]", resposta);
+      } catch (e) {
+        console.error("[AUDIO] Erro ao processar áudio:", e.message);
       }
-
-      let statusPagamento = "NAO_PIX";
-      let txId = "";
-
-      if (formaPag.includes("PIX") && !precisaMaquininha && valorTotal > 0) {
-        const cobPix = await gerarCobrancaPix(valorTotal, `Pedido ${infoLoja.nome}`, pedidoId);
-        if (cobPix) {
-          statusPagamento = "AGUARDANDO_PIX";
-          txId = cobPix.txId;
-          resposta += `\n\nTotal: *R$ ${valorTotal.toFixed(2)}*\nSegue o código *Pix Copia e Cola* (válido por ${(configLoja.pagamentos || {}).expiracaoMin || 15} min):\n\n${cobPix.copiaECola}\n\nAssim que o banco confirmar o pagamento, já te aviso por aqui e mando direto para a cozinha! 😊`;
-        } else if ((configLoja.pagamentos || {}).chaveManual) {
-          statusPagamento = "AGUARDANDO_PIX";
-          resposta += `\n\nTotal: *R$ ${valorTotal.toFixed(2)}*\nChave Pix: *${configLoja.pagamentos.chaveManual}* (${configLoja.pagamentos.favorecidoManual || infoLoja.nome})\nAssim que confirmar no caixa, já enviamos para a cozinha!`;
-        }
-      }
-
-      await db.ref(`${BASE_PATH}/pedidos/${pedidoId}`).set({
-        cliente: nomeCliente,
-        telefone,
-        chatId,
-        valorTotal,
-        formaPagamento: precisaMaquininha ? "CARTAO_MAQUININHA" : formaPag,
-        enviarMaquininha: precisaMaquininha,
-        statusPagamento,
-        txId,
-        resumo: resumoPedido,
-        hora: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-        criadoTimestamp: Date.now()
-      });
-      incrementarMetrica("linksEnviados");
-    } else if (configLoja.urlCardapioOnline && resposta.includes(configLoja.urlCardapioOnline)) {
-      incrementarMetrica("linksEnviados");
-      agendarFollowUp15Min(chatId, nomeCliente);
+      return;
     }
 
-    hist.push(`${nomeAtendente}: ${resposta}`);
-    historicoChats.set(chatId, hist);
+    const conteudoMsg = msg.message?.ephemeralMessage?.message || msg.message?.viewOnceMessage?.message || msg.message;
+    const texto = conteudoMsg?.conversation || conteudoMsg?.extendedTextMessage?.text;
+    if (!texto) return;
 
-    await limparEstadoDigitando(chatObj);
-    await client.sendMessage(chatId, resposta);
-    await db.ref(`${BASE_PATH}/logs`).push({
+    // Buffer de 6 segundos: agrupa mensagens picadas em 1 única chamada à IA (economiza cota!)
+    if (!bufferMensagens[telefone]) {
+      bufferMensagens[telefone] = { textos: [], timer: null };
+    }
+    bufferMensagens[telefone].textos.push(texto);
+
+    if (bufferMensagens[telefone].timer) clearTimeout(bufferMensagens[telefone].timer);
+    bufferMensagens[telefone].timer = setTimeout(async () => {
+      const textoCompleto = bufferMensagens[telefone].textos.join('\n');
+      delete bufferMensagens[telefone];
+
+      try {
+        await sock.sendPresenceUpdate('composing', jid);
+        const resposta = await gerarRespostaIA(telefone, nomeCliente, textoCompleto);
+        await processarEnvioResposta(sock, jid, telefone, nomeCliente, textoCompleto, resposta);
+      } catch (err) {
+        console.error("[IA] Erro ao gerar resposta:", err.message);
+      }
+    }, 6000);
+  });
+}
+
+async function processarEnvioResposta(sock, jid, telefone, nomeCliente, perguntaOriginal, respostaIA) {
+  const precisaTransbordo = respostaIA.includes("[TRANSBORDO]");
+  const alertaPainel = respostaIA.includes("[ALERTA_PAINEL]");
+  const querAvisoAbertura = respostaIA.includes("[AVISAR_ABERTURA]");
+  const pedidoConfirmado = respostaIA.includes("[PEDIDO_CONFIRMADO]");
+
+  if (querAvisoAbertura) {
+    await refLoja.child(`fila_aviso_abertura/${telefone}`).set({
+      jid,
+      telefone,
+      nome: nomeCliente || "Cliente",
+      criadoEm: Date.now()
+    });
+  }
+
+  const textoLimpo = respostaIA
+    .replace(/\[TRANSBORDO\]/g, "")
+    .replace(/\[ALERTA_PAINEL\]/g, "")
+    .replace(/\[AVISAR_ABERTURA\]/g, "")
+    .replace(/\[PEDIDO_CONFIRMADO\]/g, "")
+    .trim();
+
+  // Envio humanizado dividido por parágrafos com indicador "digitando..."
+  const partes = textoLimpo.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  for (let i = 0; i < partes.length; i++) {
+    await sock.sendPresenceUpdate('composing', jid);
+    const espera = Math.min(2400, Math.max(850, partes[i].length * 24));
+    await new Promise((r) => setTimeout(r, espera));
+    await sock.sendMessage(jid, { text: partes[i] });
+  }
+  await sock.sendPresenceUpdate('paused', jid);
+
+  // Registra log e alerta sonoro no painel quando necessário
+  const isOcorrencia = precisaTransbordo || alertaPainel;
+  await refLoja.child("logs").push({
+    cliente: nomeCliente,
+    telefone,
+    pergunta: perguntaOriginal,
+    resposta: textoLimpo,
+    ocorrencia: isOcorrencia,
+    alertaSonoro: isOcorrencia && (configLoja.atendimento?.alertaSonoroHumano !== false),
+    hora: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+  });
+
+  // Se pedido fechado no chat, cria comanda na aba Pedidos & Comandas
+  if (pedidoConfirmado) {
+    await refLoja.child("pedidos").push({
       cliente: nomeCliente,
       telefone,
-      pergunta: textoCliente,
-      resposta,
-      ocorrencia: acionarHumano,
-      solicitouHumano: acionarHumano,
-      alertaSonoroHumano: acionarHumano ? atendCfg.alertaSonoroHumano : false,
-      pausaHumanaMin: acionarHumano ? atendCfg.pausaMin : 0,
-      hora: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+      jid,
+      resumo: textoLimpo,
+      statusPagamento: textoLimpo.toLowerCase().includes("pix") ? "AGUARDANDO_PIX" : "NAO_PIX",
+      hora: new Date().toLocaleString("pt-BR")
     });
-  } catch (err) {
-    await limparEstadoDigitando(chatObj);
-    console.error("Erro no processamento IA:", err.message);
+  }
+
+  // Atualiza métricas
+  const enviouLink = configLoja.urlCardapioOnline && textoLimpo.includes(configLoja.urlCardapioOnline);
+  await refLoja.child("metricas/atendimentos").set(admin.database.ServerValue.increment(1));
+  if (enviouLink || pedidoConfirmado) {
+    await refLoja.child("metricas/linksEnviados").set(admin.database.ServerValue.increment(1));
+  }
+  if (isOcorrencia) {
+    await refLoja.child("metricas/ocorrencias").set(admin.database.ServerValue.increment(1));
+  }
+
+  // Pausa IA se houve transbordo para atendente humano no WhatsApp
+  if (precisaTransbordo && configLoja.atendimento?.temAtendenteWhatsapp) {
+    await pausarIA(telefone, nomeCliente);
   }
 }
 
-function agendarFollowUp15Min(chatId, nomeCliente) {
-  if (configLoja.followUpAtivo === false || followUpJaEnviado.has(chatId)) return;
-  if (followUpTimers.has(chatId)) clearTimeout(followUpTimers.get(chatId));
+// =========================================================================
+// 7. DISPARO AUTOMÁTICO QUANDO A LOJA ABRIR (FILA DE AVISO)
+// =========================================================================
+setInterval(async () => {
+  try {
+    if (!sockGlobal) return;
+    const status = verificarStatusOperacao();
+    if (!status.aberto) return;
 
-  followUpTimers.set(
-    chatId,
-    setTimeout(async () => {
-      if (!verificarStatusLoja().aberta || !assinaturaValida()) return;
-      followUpJaEnviado.add(chatId);
-      try {
-        await client.sendMessage(
-          chatId,
-          `Oi, ${nomeCliente}! Passando só para confirmar se conseguiu finalizar seu pedido pelo link ou se ficou alguma dúvida nos sabores 😊`
-        );
-        incrementarMetrica("carrinhosRecuperados");
-      } catch {}
-    }, 15 * 60 * 1000)
-  );
-}
+    const snap = await refLoja.child("fila_aviso_abertura").once("value");
+    if (!snap.exists()) return;
 
-function incrementarMetrica(campo) {
-  db.ref(`${BASE_PATH}/metricas/${campo}`).transaction((atual) => (atual || 0) + 1);
-}
+    const fila = snap.val() || {};
+    const nomeIA = infoLoja.nomeIA || "Méllani";
+    const apelidoIA = nomeIA.length > 4 ? nomeIA.slice(0, 4) : nomeIA;
+    const nomeLoja = infoLoja.nome || LOJA_ID;
 
-client.initialize();
+    for (const [tel, dados] of Object.entries(fila)) {
+      const primeiroNome = (dados.nome && dados.nome !== "Cliente") ? ` ${dados.nome.split(" ")[0]}` : "";
+      const msg1 = `Oi${primeiroNome}! Tudo bem? Aqui é a ${apelidoIA}, da ${nomeLoja} 😊`;
+      const msg2 = configLoja.urlCardapioOnline
+        ? `Passando pra te avisar que já abrimos por aqui! Se bater aquela fome, é só pedir pelo nosso cardápio: ${configLoja.urlCardapioOnline}`
+        : `Passando pra te avisar que já abrimos por aqui! Se quiser fazer seu pedido, é só me chamar aqui.`;
+
+      await sockGlobal.sendMessage(dados.jid, { text: msg1 });
+      await new Promise((r) => setTimeout(r, 1500));
+      await sockGlobal.sendMessage(dados.jid, { text: msg2 });
+      await refLoja.child(`fila_aviso_abertura/${tel}`).remove();
+      await new Promise((r) => setTimeout(r, 4000));
+    }
+  } catch (e) {
+    console.log("[FILA ABERTURA] Erro:", e.message);
+  }
+}, 60000);
+
+// =========================================================================
+// INICIALIZAÇÃO GERAL
+// =========================================================================
+(async () => {
+  console.log(`Iniciando Robô MOM • Unidade: ${LOJA_ID}...`);
+  iniciarListeners();
+  await sincronizarCardapioOnline();
+  await conectarWhatsApp();
+})();
