@@ -272,12 +272,47 @@ async function consultarStatusPix(txId) {
 }
 
 // ============================================================================
-// 6. CLIENTE WHATSAPP WEB & EVENTOS
+// 6. DETECÇÃO PADRÃO DE NAVEGADOR & CLIENTE WHATSAPP WEB
 // ============================================================================
+function resolverExecutavelChrome() {
+  const userProfile = process.env.USERPROFILE || "";
+  const localAppData = process.env.LOCALAPPDATA || "";
+
+  const candidatos = [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    localAppData ? path.join(localAppData, "Google\\Chrome\\Application\\chrome.exe") : "",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"
+  ];
+
+  const cachePuppeteer = userProfile ? path.join(userProfile, ".cache\\puppeteer\\chrome") : "";
+  if (cachePuppeteer && fs.existsSync(cachePuppeteer)) {
+    try {
+      const pastas = fs.readdirSync(cachePuppeteer).sort().reverse();
+      for (const pasta of pastas) {
+        const exe = path.join(cachePuppeteer, pasta, "chrome-win64", "chrome.exe");
+        if (fs.existsSync(exe)) candidatos.unshift(exe);
+      }
+    } catch {}
+  }
+
+  for (const caminho of candidatos) {
+    if (caminho && fs.existsSync(caminho)) {
+      return caminho;
+    }
+  }
+
+  return undefined;
+}
+
+const caminhoChrome = resolverExecutavelChrome();
+
 const client = new Client({
   authStrategy: new LocalAuth({ clientId: `mom_${lojaId}` }),
   puppeteer: {
     headless: true,
+    ...(caminhoChrome ? { executablePath: caminhoChrome } : {}),
     args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"]
   }
 });
