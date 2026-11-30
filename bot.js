@@ -25,7 +25,7 @@ const db = admin.database();
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || fs.readFileSync(path.join(__dirname, "gemini.key"), "utf8").trim();
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-const modeloIA = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+const modeloIA = genAI.getGenerativeModel({ model: "gemini-3.8-flash" });
 
 let infoLoja = { nome: lojaId, nomeIA: "Méllani", dataVencimento: "2030-12-31", bloqueadoManual: false };
 let configLoja = {};
