@@ -28,8 +28,10 @@ admin.initializeApp({
 const db = admin.database();
 const refLoja = db.ref(`mom_clientes/${LOJA_ID}`);
 
-// Carrega chave da API (prioriza loja.json, fallback para variável de ambiente ou config global)
+// Chaves das 3 IAs (carregadas do loja.json, ambiente ou mom_global no Firebase)
 let GEMINI_API_KEY = lojaConfigLocal.geminiApiKey || process.env.GEMINI_API_KEY || "";
+let GROQ_API_KEY = lojaConfigLocal.groqApiKey || process.env.GROQ_API_KEY || "";
+let OPENROUTER_API_KEY = lojaConfigLocal.openrouterApiKey || process.env.OPENROUTER_API_KEY || "";
 let genAI = GEMINI_API_KEY ? new GoogleGenerativeAI(GEMINI_API_KEY) : null;
 
 // Estados em memória
@@ -69,7 +71,7 @@ let conversasPausadas = {};
 let sockGlobal = null;
 let dashboardHeartbeat = 0;
 
-// Buffer de agrupamento de mensagens curtas (igual ao Rei da Brasa) + histórico curto
+// Buffer de agrupamento de mensagens curtas + histórico curto
 const bufferMensagens = {};
 const historicoChat = {};
 const clientesApresentados = new Set();
@@ -82,6 +84,18 @@ function iniciarListeners() {
     if (snap.exists() && snap.val()) {
       GEMINI_API_KEY = snap.val();
       genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
+    }
+  });
+
+  db.ref("mom_global/groqApiKey").on("value", (snap) => {
+    if (snap.exists() && snap.val()) {
+      GROQ_API_KEY = snap.val();
+    }
+  });
+
+  db.ref("mom_global/openrouterApiKey").on("value", (snap) => {
+    if (snap.exists() && snap.val()) {
+      OPENROUTER_API_KEY = snap.val();
     }
   });
 
@@ -114,7 +128,7 @@ function iniciarListeners() {
     conversasPausadas = snap.val() || {};
   });
 
-  // Comandos remotos vindos do painel (QR Code, Sync Cardápio, Extração por IA, Auto-Update)
+  // Comandos remotos vindos do painel
   refLoja.child("comandos").on("value", async (snap) => {
     const cmd = snap.val() || {};
 
@@ -206,7 +220,7 @@ setInterval(sincronizarCardapioOnline, 2 * 60 * 60 * 1000);
 async function extrairCardapioDeArquivoIA(base64Data, mimeType) {
   if (!genAI) return;
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-3.8-flash" });
     const res = await model.generateContent([
       { inlineData: { data: base64Data, mimeType: mimeType || "image/jpeg" } },
       { text: "Transcreva todos os itens, categorias, descrições e preços exatos deste cardápio em lista limpa organizada." }
@@ -267,7 +281,7 @@ function verificarStatusOperacao() {
 }
 
 // =========================================================================
-// 5. MOTOR DE IA ANTI-429 (OTIMIZADO COM PONTOS POSITIVOS DO REI DA BRASA)
+// 5. MOTOR MULTI-IA EM CASCATA (1ª GEMINI -> 2ª GROQ -> 3ª OPENROUTER)
 // =========================================================================
 function montarPromptSistema(statusOp, isPrimeiraMsg) {
   const nomeIA = infoLoja.nomeIA || "Méllani";
@@ -275,13 +289,11 @@ function montarPromptSistema(statusOp, isPrimeiraMsg) {
   const nomeLoja = infoLoja.nome || LOJA_ID;
   const atend = configLoja.atendimento || {};
 
-  // Cálculo de prazo considerando Ritmo da Cozinha
   let extraMin = 0;
   if (configLoja.modoDemanda === "intenso") extraMin = 15;
   if (configLoja.modoDemanda === "chuva") extraMin = 30;
   const avisoDemanda = extraMin > 0 ? ` (ATENÇÃO: movimento intenso/chuva hoje, acrescente +${extraMin} min nos prazos base!)` : "";
 
-  // Regras da aba Atendimento Humano
   let blocoAtendimentoHumano = "";
   if (atend.temAtendenteWhatsapp) {
     blocoAtendimentoHumano = `
@@ -355,80 +367,140 @@ ${JSON.stringify(configLoja.horarios || {})}
 `;
 }
 
-async function gerarRespostaIA(telefone, nomeCliente, conteudoTexto, audioBuffer = null, audioMime = null) {
-  if (!genAI) {
-    throw new Error("GEMINI_API_KEY não configurada no loja.json ou mom_global.");
+async function chamarIAOpenAICompativel(url, apiKey, nomeProvedor, modelo, systemPrompt, historico, textoAtual) {
+  const mensagens = [{ role: "system", content: systemPrompt }];
+
+  for (const h of historico.slice(-6)) {
+    const role = h.role === "model" ? "assistant" : "user";
+    const txt = (h.parts && h.parts[0] && h.parts[0].text) || "";
+    if (txt) mensagens.push({ role, content: txt });
+  }
+  mensagens.push({ role: "user", content: textoAtual });
+
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model: modelo,
+      messages: mensagens,
+      temperature: 0.7
+    })
+  });
+
+  if (!resp.ok) {
+    const corpoErro = await resp.text();
+    throw new Error(`[${nomeProvedor} ${resp.status}] ${corpoErro.slice(0, 160)}`);
   }
 
+  const dados = await resp.json();
+  const conteudo = dados?.choices?.[0]?.message?.content;
+  if (!conteudo) throw new Error(`[${nomeProvedor}] Resposta vazia`);
+  return conteudo;
+}
+
+async function gerarRespostaIA(telefone, nomeCliente, conteudoTexto, audioBuffer = null, audioMime = null) {
   const statusOp = verificarStatusOperacao();
   const isPrimeiraMsg = !clientesApresentados.has(telefone);
   const instrucaoCompleta = montarPromptSistema(statusOp, isPrimeiraMsg);
 
   if (!historicoChat[telefone]) historicoChat[telefone] = [];
+  const histAtual = historicoChat[telefone].slice(-10);
 
-  // Cadeia otimizada: modelos de alta cota e baixo custo primeiro (evita estourar 20 req/dia)
-  const modelosCadeia = [
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash"
-  ];
-
-  let result = null;
+  let resposta = null;
   let ultimoErro = null;
 
-  for (let i = 0; i < modelosCadeia.length; i++) {
-    const nomeMod = modelosCadeia[i];
-    try {
-      const modAtual = genAI.getGenerativeModel({
-        model: nomeMod,
-        systemInstruction: instrucaoCompleta
-      });
-      const chatAtual = modAtual.startChat({
-        history: historicoChat[telefone].slice(-10)
-      });
+  // 1ª IA: GEMINI (suporta texto e áudio direto)
+  if (genAI) {
+    const modelosGemini = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.1-flash-lite"];
+    for (let i = 0; i < modelosGemini.length; i++) {
+      const nomeMod = modelosGemini[i];
+      try {
+        const modAtual = genAI.getGenerativeModel({
+          model: nomeMod,
+          systemInstruction: instrucaoCompleta
+        });
+        const chatAtual = modAtual.startChat({ history: histAtual });
+        const payloadIA = audioBuffer
+          ? [
+              { inlineData: { data: audioBuffer.toString("base64"), mimeType: audioMime || "audio/ogg" } },
+              { text: `O cliente ${nomeCliente} enviou este áudio. Ouça com atenção e responda naturalmente.` }
+            ]
+          : `Cliente (${nomeCliente}): ${conteudoTexto}`;
 
-      const payloadIA = audioBuffer
-        ? [
-            { inlineData: { data: audioBuffer.toString("base64"), mimeType: audioMime || "audio/ogg" } },
-            { text: `O cliente ${nomeCliente} enviou este áudio. Ouça com atenção e responda naturalmente.` }
-          ]
-        : `Cliente (${nomeCliente}): ${conteudoTexto}`;
-
-      result = await chatAtual.sendMessage(payloadIA);
-      ultimoErro = null;
-      break;
-    } catch (err) {
-      ultimoErro = err;
-      const msgErro = String(err.message || "");
-      console.log(`[IA - Rota ${i + 1}/${modelosCadeia.length} (${nomeMod})] Falhou: ${err.status || ""} ${msgErro.slice(0, 140)}`);
-
-      // Se a cota diária do projeto inteiro zerou (PerDay), para imediatamente sem queimar tentativas
-      if (msgErro.includes("GenerateRequestsPerDay") || msgErro.includes("PerDay")) {
-        console.log("[IA] Cota diária do projeto atingida. Interrompendo tentativas repetidas.");
+        const result = await chatAtual.sendMessage(payloadIA);
+        resposta = result.response.text();
+        ultimoErro = null;
         break;
-      }
-      // Se for erro 503 (instabilidade momentânea), aguarda 1.2s antes de ir ao próximo modelo
-      if (err.status === 503) {
-        await new Promise((r) => setTimeout(r, 1200));
+      } catch (err) {
+        ultimoErro = err;
+        const msgErro = String(err.message || "");
+        console.log(`[IA - Gemini ${nomeMod}] Falhou: ${err.status || ""} ${msgErro.slice(0, 120)}`);
+        if (msgErro.includes("GenerateRequestsPerDay") || msgErro.includes("PerDay")) {
+          break;
+        }
       }
     }
   }
 
-  if (ultimoErro || !result) throw ultimoErro || new Error("Falha ao obter resposta da IA");
+  const textoParaFallback = audioBuffer
+    ? `Cliente (${nomeCliente}) enviou uma mensagem de áudio (peça com educação para enviar por texto, pois o leitor de áudio está indisponível no momento).`
+    : `Cliente (${nomeCliente}): ${conteudoTexto}`;
 
-  const resposta = result.response.text();
+  // 2ª IA: GROQ (se Gemini falhou)
+  if (!resposta && GROQ_API_KEY) {
+    try {
+      console.log("[IA] Acionando 2ª IA (Groq)...");
+      resposta = await chamarIAOpenAICompativel(
+        "https://api.groq.com/openai/v1/chat/completions",
+        GROQ_API_KEY,
+        "Groq",
+        "llama-3.3-70b-versatile",
+        instrucaoCompleta,
+        histAtual,
+        textoParaFallback
+      );
+      ultimoErro = null;
+    } catch (err) {
+      ultimoErro = err;
+      console.log(`[IA - Groq] Falhou: ${err.message.slice(0, 140)}`);
+    }
+  }
+
+  // 3ª IA: OPENROUTER (se Gemini e Groq falharam)
+  if (!resposta && OPENROUTER_API_KEY) {
+    try {
+      console.log("[IA] Acionando 3ª IA (OpenRouter)...");
+      resposta = await chamarIAOpenAICompativel(
+        "https://openrouter.ai/api/v1/chat/completions",
+        OPENROUTER_API_KEY,
+        "OpenRouter",
+        "meta-llama/llama-3.3-70b-instruct:free",
+        instrucaoCompleta,
+        histAtual,
+        textoParaFallback
+      );
+      ultimoErro = null;
+    } catch (err) {
+      ultimoErro = err;
+      console.log(`[IA - OpenRouter] Falhou: ${err.message.slice(0, 140)}`);
+    }
+  }
+
+  if (!resposta) {
+    throw ultimoErro || new Error("Nenhuma IA configurada (geminiApiKey, groqApiKey ou openrouterApiKey) ou todas falharam.");
+  }
+
   clientesApresentados.add(telefone);
-
-  // Mantém histórico enxuto (máximo 10 turnos)
   historicoChat[telefone].push({ role: "user", parts: [{ text: conteudoTexto || "[Áudio enviado pelo cliente]" }] });
   historicoChat[telefone].push({ role: "model", parts: [{ text: resposta }] });
   if (historicoChat[telefone].length > 10) {
     historicoChat[telefone] = historicoChat[telefone].slice(-10);
   }
 
-  // Contabiliza chamada Gemini para métricas da Torre Master
   refLoja.child("metricas/chamadasGemini").set(admin.database.ServerValue.increment(1)).catch(() => {});
-
   return resposta;
 }
 
@@ -511,7 +583,7 @@ async function conectarWhatsApp() {
       }
     }
 
-    // Suporte a Áudio (Ouvir áudio do cliente)
+    // Suporte a Áudio
     const msgAudio = (msg.message?.ephemeralMessage?.message || msg.message)?.audioMessage;
     if (msgAudio) {
       try {
@@ -529,7 +601,7 @@ async function conectarWhatsApp() {
     const texto = conteudoMsg?.conversation || conteudoMsg?.extendedTextMessage?.text;
     if (!texto) return;
 
-    // Buffer de 6 segundos: agrupa mensagens picadas em 1 única chamada à IA (economiza cota!)
+    // Buffer de 6 segundos: agrupa mensagens picadas em 1 única chamada à IA
     if (!bufferMensagens[telefone]) {
       bufferMensagens[telefone] = { textos: [], timer: null };
     }
