@@ -519,12 +519,14 @@ async function pausarIA(telefone, nome) {
 async function conectarWhatsApp() {
   const sessaoDir = path.join(__dirname, `sessao_${LOJA_ID}`);
   const { state, saveCreds } = await useMultiFileAuthState(sessaoDir);
-  await fetchLatestBaileysVersion().catch(() => {});
+  const { version } = await fetchLatestBaileysVersion();
 
   const sock = makeWASocket({
+    version,
     auth: state,
     logger: pino({ level: 'silent' }),
-    browser: [`MOM - ${infoLoja.nome || LOJA_ID}`, 'Chrome', '1.0.0']
+    browser: ['Windows', 'Chrome', '120.0.0'],
+    syncFullHistory: false
   });
   sockGlobal = sock;
 
