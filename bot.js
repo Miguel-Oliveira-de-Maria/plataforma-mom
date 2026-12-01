@@ -3,7 +3,8 @@ const {
   useMultiFileAuthState,
   DisconnectReason,
   downloadMediaMessage,
-  fetchLatestBaileysVersion
+  fetchLatestBaileysVersion,
+  Browsers
 } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const puppeteer = require('puppeteer');
@@ -519,13 +520,13 @@ async function pausarIA(telefone, nome) {
 async function conectarWhatsApp() {
   const sessaoDir = path.join(__dirname, `sessao_${LOJA_ID}`);
   const { state, saveCreds } = await useMultiFileAuthState(sessaoDir);
-  const { version } = await fetchLatestBaileysVersion();
+  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: [2, 3000, 1015901307] }));
 
   const sock = makeWASocket({
     version,
     auth: state,
     logger: pino({ level: 'silent' }),
-    browser: ['Windows', 'Chrome', '120.0.0'],
+    browser: Browsers.ubuntu('Chrome'),
     syncFullHistory: false
   });
   sockGlobal = sock;
