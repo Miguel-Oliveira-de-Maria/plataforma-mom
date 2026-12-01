@@ -547,11 +547,12 @@ async function conectarWhatsApp() {
       await refLoja.child("whatsapp").update({ conectado: true, qr: "", numero, trocando: false });
     }
     if (connection === 'close') {
-      const deveReconectar = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
+      const statusCode = lastDisconnect?.error?.output?.statusCode;
+      const deveReconectar = statusCode !== DisconnectReason.loggedOut;
       await refLoja.child("status/status").set("desconectado");
       await refLoja.child("whatsapp").update({ conectado: false });
       if (deveReconectar) {
-        console.log(`[${LOJA_ID}] Reconectando WhatsApp...`);
+        console.log(`[${LOJA_ID}] Reconectando WhatsApp (código: ${statusCode || "desconhecido"})...`);
         setTimeout(conectarWhatsApp, 3000);
       }
     }
