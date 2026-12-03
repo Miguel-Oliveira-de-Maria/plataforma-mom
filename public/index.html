@@ -1406,9 +1406,10 @@ echo [2/5] Criando pasta C:\\MOM_Bot...
 if not exist "C:\\MOM_Bot" mkdir "C:\\MOM_Bot"
 cd /d "C:\\MOM_Bot"
 
-echo [3/5] Baixando motor atualizado da MOM...
+echo [3/5] Baixando motor atualizado e icone da MOM...
 powershell -Command "Invoke-WebRequest -Uri '${repoRaw}/bot.js' -OutFile 'bot.js'"
 powershell -Command "Invoke-WebRequest -Uri '${repoRaw}/package.json' -OutFile 'package.json'"
+powershell -Command "try { Invoke-WebRequest -Uri '${repoRaw}/icone-mom.ico' -OutFile 'icone-mom.ico' } catch {}"
 
 echo {"lojaId":"${lojaId}"} > loja.json
 
@@ -1438,6 +1439,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$Shortcut.TargetPath = $ChromeExe; " ^
   "$Shortcut.Arguments = '--app=%PAINEL_URL%'; " ^
   "$Shortcut.WorkingDirectory = Split-Path $ChromeExe; " ^
+  "if (Test-Path 'C:\\MOM_Bot\\icone-mom.ico') { $Shortcut.IconLocation = 'C:\\MOM_Bot\\icone-mom.ico,0' }; " ^
   "$Shortcut.Save()"
 
 echo.
