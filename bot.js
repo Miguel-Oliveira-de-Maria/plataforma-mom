@@ -458,7 +458,7 @@ async function gerarRespostaIA(telefone, nomeCliente, conteudoTexto, audioBuffer
         "https://api.groq.com/openai/v1/chat/completions",
         GROQ_API_KEY,
         "Groq",
-        "llama-3.3-70b-versatile",
+        "llama-3.1-8b-instant",
         instrucaoCompleta,
         histAtual,
         textoParaFallback
@@ -478,7 +478,7 @@ async function gerarRespostaIA(telefone, nomeCliente, conteudoTexto, audioBuffer
         "https://openrouter.ai/api/v1/chat/completions",
         OPENROUTER_API_KEY,
         "OpenRouter",
-        "meta-llama/llama-3.3-70b-instruct:free",
+        "meta-llama/llama-3.3-70b-instruct",
         instrucaoCompleta,
         histAtual,
         textoParaFallback
