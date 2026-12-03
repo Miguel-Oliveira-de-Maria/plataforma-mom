@@ -1382,6 +1382,7 @@
     function baixarInstaladorBat(lojaId) {
       const loja = todasLojasCache[lojaId] || {};
       const nomeLoja = (loja.info && loja.info.nome) || lojaId;
+      const nomeAtalhoLimpo = (`Painel MOM - ${nomeLoja}`).replace(/[<>:"/\\|?*]/g, "");
       const repoRaw = "https://raw.githubusercontent.com/Miguel-Oliveira-de-Maria/plataforma-mom/main";
 
       const conteudoBat = `@echo off
@@ -1414,10 +1415,30 @@ echo {"lojaId":"${lojaId}"} > loja.json
 echo [4/5] Instalando dependencias do robo (aguarde ~1 minuto)...
 call npm install --omit=dev
 
-echo [5/5] Configurando inicializacao automatica com o Windows...
+echo [5/5] Configurando inicializacao automatica e atalho do painel...
 set STARTUP=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup
 echo Set WshShell = CreateObject("WScript.Shell") > "%STARTUP%\\iniciar_mom.vbs"
 echo WshShell.Run "cmd /c cd /d C:\\MOM_Bot && node bot.js", 0, False >> "%STARTUP%\\iniciar_mom.vbs"
+
+set "PAINEL_URL=https://plataforma-mom.web.app"
+set "NOME_ATALHO=${nomeAtalhoLimpo}"
+
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$WshShell = New-Object -ComObject WScript.Shell; " ^
+  "$DesktopPath = [Environment]::GetFolderPath('Desktop'); " ^
+  "$ShortcutPath = Join-Path $DesktopPath '%NOME_ATALHO%.lnk'; " ^
+  "$ChromePaths = @(" ^
+  "  \\"\${env:ProgramFiles}\\Google\\Chrome\\Application\\chrome.exe\\", " ^
+  "  \\"\${env:ProgramFiles(x86)}\\Google\\Chrome\\Application\\chrome.exe\\", " ^
+  "  \\"\${env:LocalAppData}\\Google\\Chrome\\Application\\chrome.exe\\"" ^
+  "); " ^
+  "$ChromeExe = $ChromePaths | Where-Object { Test-Path $_ } | Select-Object -First 1; " ^
+  "if (-not $ChromeExe) { $ChromeExe = 'chrome.exe' }; " ^
+  "$Shortcut = $WshShell.CreateShortcut($ShortcutPath); " ^
+  "$Shortcut.TargetPath = $ChromeExe; " ^
+  "$Shortcut.Arguments = '--app=%PAINEL_URL%'; " ^
+  "$Shortcut.WorkingDirectory = Split-Path $ChromeExe; " ^
+  "$Shortcut.Save()"
 
 echo.
 echo Iniciando atendimento MOM em segundo plano e abrindo painel...
