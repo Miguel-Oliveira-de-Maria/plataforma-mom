@@ -513,62 +513,97 @@ async function sincronizarCardapioOnlineComPuppeteer(url) {
   }
 
   let browser = null;
-  try {
+  const payloadsJsonCapturados = [];
+
+  const executarExtracaoLeve = async () => {
     browser = await puppeteerLib.launch({
       headless: true,
       args: [
         "--no-sandbox",
         "--disable-setuid-sandbox",
         "--disable-dev-shm-usage",
-        "--disable-gpu"
+        "--disable-gpu",
+        "--no-zygote",
+        "--single-process"
       ]
     });
     const page = await browser.newPage();
+
+    // Modo leve: bloqueia imagens, CSS, fontes e mídia para carregar em ~2-3s e poupar RAM
+    await page.setRequestInterception(true);
+    page.on("request", (req) => {
+      const tipo = req.resourceType();
+      if (tipo === "image" || tipo === "stylesheet" || tipo === "font" || tipo === "media") {
+        req.abort().catch(() => {});
+      } else {
+        req.continue().catch(() => {});
+      }
+    });
+
+    // Intercepta chamadas XHR/Fetch internas do MenuFire que retornam JSON com produtos/preços
+    page.on("response", async (resp) => {
+      try {
+        const ct = (resp.headers()["content-type"] || "").toLowerCase();
+        const rUrl = resp.url().toLowerCase();
+        if (ct.includes("application/json") || rUrl.includes("api") || rUrl.includes("menu") || rUrl.includes("product") || rUrl.includes("catalog")) {
+          const txt = await resp.text();
+          if (txt && txt.length > 80 && txt.length < 120000 && (txt.includes("price") || txt.includes("preco") || txt.includes("valor") || txt.includes("product") || txt.includes("item"))) {
+            payloadsJsonCapturados.push(txt);
+          }
+        }
+      } catch (_) {}
+    });
+
     await page.setUserAgent(
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     );
     await page.setViewport({ width: 1280, height: 900 });
-    await page.goto(url, { waitUntil: "networkidle2", timeout: 35000 });
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 12000 });
 
-    // Aguarda renderização SPA (MenuFire, Deeliv, Anota AI, etc.) e rola a página para carregar lazy items
-    await new Promise((r) => setTimeout(r, 4000));
+    // Aguarda renderização SPA/XHR e faz rolagem rápida
+    await new Promise((r) => setTimeout(r, 2500));
     await page.evaluate(async () => {
-      for (let i = 0; i < 6; i++) {
-        window.scrollBy(0, 700);
-        await new Promise((r) => setTimeout(r, 350));
+      for (let i = 0; i < 4; i++) {
+        window.scrollBy(0, 900);
+        await new Promise((r) => setTimeout(r, 200));
       }
       window.scrollTo(0, 0);
     });
-    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, 800));
 
     const textoBruto = await page.evaluate(() => {
       return (document.body && document.body.innerText) ? document.body.innerText : "";
     });
 
-    const limpo = String(textoBruto || "")
+    const jsonCombinado = payloadsJsonCapturados.join("\n").slice(0, 14000);
+    const textoLimpo = String(textoBruto || "")
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter((l) => l.length > 0)
       .join("\n")
-      .slice(0, 18000);
+      .slice(0, 14000);
 
-    if (!limpo || limpo.length < 40) {
-      throw new Error("A página abriu, mas não retornou itens visíveis (pode exigir interação ou estar bloqueada).");
+    const fonteBruta = jsonCombinado.length > 120
+      ? `DADOS JSON INTERCEPTADOS DA API:\n${jsonCombinado}\n\nTEXTO VISÍVEL DA PÁGINA:\n${textoLimpo}`
+      : textoLimpo;
+
+    if (!fonteBruta || fonteBruta.length < 40) {
+      throw new Error("A página abriu, mas não retornou itens visíveis.");
     }
 
     if (genAI) {
       try {
         const modelo = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
         const promptOrganizar = `
-Abaixo está o texto extraído diretamente da página de um cardápio online (${url}).
-Organize APENAS os produtos, categorias, descrições e preços reais encontrados no texto, no formato limpo:
+Abaixo estão os dados capturados diretamente do cardápio online (${url}).
+Organize APENAS os produtos, categorias, descrições e preços reais encontrados, no formato limpo:
 [CATEGORIA]
 Item — R$ 00,00 (descrição/observação)
 
-Ignore menus de navegação, botões de login, horários de rodapé ou textos institucionais irrelevantes. Nunca invente preços ou itens que não estejam no texto.
+Ignore menus de navegação, botões de login, horários de rodapé, IDs técnicos ou campos internos. Nunca invente preços ou itens que não estejam nos dados.
 
-TEXTO DA PÁGINA:
-${limpo}
+DADOS CAPTURADOS:
+${fonteBruta.slice(0, 18000)}
 `.trim();
         const res = await modelo.generateContent(promptOrganizar);
         await incrementarMetrica("chamadasGemini", 1);
@@ -581,8 +616,21 @@ ${limpo}
       }
     }
 
-    return limpo.slice(0, 8000);
+    return textoLimpo.slice(0, 8000);
+  };
+
+  // Timeout rígido de 20 segundos para nunca travar o processo nem a fila do WhatsApp
+  let timeoutId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new Error("Tempo limite excedido (20s) ao carregar o MenuFire. Mantido último cardápio salvo."));
+    }, 20000);
+  });
+
+  try {
+    return await Promise.race([executarExtracaoLeve(), timeoutPromise]);
   } finally {
+    if (timeoutId) clearTimeout(timeoutId);
     if (browser) {
       try { await browser.close(); } catch (_) {}
     }
@@ -1044,65 +1092,57 @@ function iniciarListenersFirebase() {
     }
 
     if (cmds.forcarSyncOnline) {
-      processandoComando = true;
-      try {
-        await db.ref(`${BASE_PATH}/comandos/forcarSyncOnline`).set(0);
-        const url = (estadoLoja.config?.urlCardapioOnline || "").trim();
-        console.log("[COMANDO] Sincronização de link solicitada:", url || "(sem URL)");
+      // Isolado: zera a flag imediatamente e executa em paralelo sem travar o loop de comandos nem o WhatsApp
+      db.ref(`${BASE_PATH}/comandos/forcarSyncOnline`).set(0).catch(() => {});
+      (async () => {
+        try {
+          const url = (estadoLoja.config?.urlCardapioOnline || "").trim();
+          console.log("[COMANDO] Sincronização isolada de link solicitada:", url || "(sem URL)");
 
-        if (!url) {
+          if (!url) {
+            await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
+              status: "erro",
+              progresso: 0,
+              mensagem: "Informe o link do cardápio online antes de sincronizar.",
+              atualizadoEm: Date.now()
+            });
+            return;
+          }
+
+          await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
+            status: "processando",
+            progresso: 30,
+            mensagem: "Robô abrindo MenuFire em modo leve (sem imagens/CSS)...",
+            atualizadoEm: Date.now()
+          });
+
+          const conteudoExtraido = await sincronizarCardapioOnlineComPuppeteer(url);
+
+          await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
+            status: "processando",
+            progresso: 90,
+            mensagem: "Salvando cardápio sincronizado no cache...",
+            atualizadoEm: Date.now()
+          });
+
+          await db.ref(`${BASE_PATH}/cardapio_online`).set(conteudoExtraido);
+          await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
+            status: "sucesso",
+            progresso: 100,
+            mensagem: `Cardápio sincronizado com sucesso às ${new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}! Já pode clicar em "Salvar Cardápio & Dados".`,
+            atualizadoEm: Date.now()
+          });
+          console.log("[SYNC ONLINE] Cardápio extraído com sucesso de:", url);
+        } catch (err) {
+          console.error("[SYNC ONLINE] Erro ao sincronizar link:", err.message);
           await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
             status: "erro",
             progresso: 0,
-            mensagem: "Informe o link do cardápio online antes de sincronizar.",
+            mensagem: `Falha na sincronização (${err.message}). Último cardápio em cache foi mantido.`,
             atualizadoEm: Date.now()
           });
-          return;
         }
-
-        await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
-          status: "processando",
-          progresso: 25,
-          mensagem: "Robô abrindo o link no navegador...",
-          atualizadoEm: Date.now()
-        });
-
-        await new Promise((r) => setTimeout(r, 400));
-        await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
-          status: "processando",
-          progresso: 60,
-          mensagem: "Carregando itens e preços da página...",
-          atualizadoEm: Date.now()
-        });
-
-        const conteudoExtraido = await sincronizarCardapioOnlineComPuppeteer(url);
-
-        await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
-          status: "processando",
-          progresso: 90,
-          mensagem: "Salvando cardápio sincronizado...",
-          atualizadoEm: Date.now()
-        });
-
-        await db.ref(`${BASE_PATH}/cardapio_online`).set(conteudoExtraido);
-        await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
-          status: "sucesso",
-          progresso: 100,
-          mensagem: `Cardápio sincronizado com sucesso às ${new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}! Já pode clicar em "Salvar Cardápio & Dados".`,
-          atualizadoEm: Date.now()
-        });
-        console.log("[SYNC ONLINE] Cardápio extraído com sucesso de:", url);
-      } catch (err) {
-        console.error("[SYNC ONLINE] Erro ao sincronizar link:", err.message);
-        await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
-          status: "erro",
-          progresso: 0,
-          mensagem: `Não foi possível ler o link automaticamente (${err.message}). Cole o texto manualmente ou importe foto/PDF.`,
-          atualizadoEm: Date.now()
-        });
-      } finally {
-        processandoComando = false;
-      }
+      })();
       return;
     }
 
