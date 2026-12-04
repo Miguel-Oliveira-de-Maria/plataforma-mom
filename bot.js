@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { exec } = require("child_process");
-const { Client, LocalAuth, MessageMedia } = require("whatsapp-web.js");
+const { Client, LocalAuth } = require("whatsapp-web.js");
 const qrcodeTerminal = require("qrcode-terminal");
 const admin = require("firebase-admin");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
@@ -135,12 +135,12 @@ let estadoLoja = {
   }
 };
 
-// Controle de conversas: debounce de mensagens curtas, pausa humana e follow-up
-const filaMensagensPorChat = new Map();     // chatId -> { msgs: [], timer: timeout, contactName, phone }
-const pausaHumanaAtePorChat = new Map();    // chatId -> timestamp ms
-const followUpTimerPorChat = new Map();    // chatId -> timeout
-const historicoConversaPorChat = new Map();  // chatId -> [{ role, text }]
-const pedidosMonitoradosPix = new Set();    // pedidoId já avisado como pago
+const filaMensagensPorChat = new Map();
+const pausaHumanaAtePorChat = new Map();
+const followUpTimerPorChat = new Map();
+const sugestaoAniversarioTimerPorChat = new Map();
+const historicoConversaPorChat = new Map();
+const pedidosMonitoradosPix = new Set();
 
 let wppClient = null;
 let wppConectado = false;
@@ -149,7 +149,7 @@ let wppQrAtual = "";
 let processandoComando = false;
 
 // ============================================================================
-// 3. UTILITÁRIOS DE TEMPO, HORÁRIO, PREÇO E REGISTRO
+// 3. UTILITÁRIOS DE TEMPO, HORÁRIO, ANIVERSÁRIO E REGISTRO
 // ============================================================================
 function horaFormatadaBR(date = new Date()) {
   return date.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
@@ -165,6 +165,11 @@ function ddMmHojeBR() {
   const dia = partes.find((p) => p.type === "day")?.value || "01";
   const mes = partes.find((p) => p.type === "month")?.value || "01";
   return `${dia}/${mes}`;
+}
+
+function extrairDataDDMM(texto = "") {
+  const match = String(texto || "").match(/\b([0-2]\d|3[01])\/(0\d|1[0-2])\b/);
+  return match ? `${match[1]}/${match[2]}` : null;
 }
 
 function limparTelefone(raw = "") {
@@ -454,7 +459,6 @@ async function gerarRespostaIA(chatId, textoUsuario, midiaAnexo = null) {
   const chamarHumano = respostaBruta.includes("[CHAMAR_HUMANO]");
   respostaBruta = respostaBruta.replace(/\[CHAMAR_HUMANO\]/g, "").trim();
 
-  // Extrai bloco [PEDIDO_ESTRUTURADO] se existir
   const matchPedido = respostaBruta.match(/\[PEDIDO_ESTRUTURADO\]([\s\S]*?)\[\/PEDIDO_ESTRUTURADO\]/i);
   let pedidoExtraido = null;
   if (matchPedido && matchPedido[1]) {
@@ -496,7 +500,7 @@ Não invente preços que não estejam legíveis. Se algo estiver ilegível, indi
 }
 
 // ============================================================================
-// 6. REGISTRO DE PEDIDOS, FOLLOW-UP E ANIVERSÁRIOS
+// 6. REGISTRO DE PEDIDOS, FOLLOW-UP E ANIVERSÁRIOS (CLIENTES)
 // ============================================================================
 function parsePedidoEstruturado(blocoTexto, nomeCliente, telefoneCliente) {
   const linhas = String(blocoTexto || "").split(/\r?\n/);
@@ -528,6 +532,53 @@ function parsePedidoEstruturado(blocoTexto, nomeCliente, telefoneCliente) {
     hora: horaFormatadaBR(),
     saiuEntregaNotificado: false
   };
+}
+
+async function salvarAniversarioClienteSeInformado(phone, contactName, textoUsuario) {
+  const ddmm = extrairDataDDMM(textoUsuario);
+  if (!ddmm || !phone) return null;
+
+  const existente = (estadoLoja.clientes && estadoLoja.clientes[phone]) || {};
+  await db.ref(`${BASE_PATH}/clientes/${phone}`).update({
+    nome: existente.nome || contactName || "Cliente",
+    telefone: phone,
+    aniversario: ddmm
+  });
+
+  if (sugestaoAniversarioTimerPorChat.has(`${phone}@c.us`)) {
+    clearTimeout(sugestaoAniversarioTimerPorChat.get(`${phone}@c.us`));
+    sugestaoAniversarioTimerPorChat.delete(`${phone}@c.us`);
+  }
+
+  return ddmm;
+}
+
+function agendarSugestaoAniversarioDiaSeguinte(chatId, phone, contactName) {
+  if (sugestaoAniversarioTimerPorChat.has(chatId)) {
+    clearTimeout(sugestaoAniversarioTimerPorChat.get(chatId));
+  }
+  const jaTem = estadoLoja.clientes && estadoLoja.clientes[phone] && estadoLoja.clientes[phone].aniversario;
+  if (jaTem) return;
+
+  // Sugere no dia seguinte (+24h) caso o cliente ainda não tenha deixado a data salva
+  const timer = setTimeout(async () => {
+    sugestaoAniversarioTimerPorChat.delete(chatId);
+    if (!wppConectado || !wppClient) return;
+    const atualizado = estadoLoja.clientes && estadoLoja.clientes[phone] && estadoLoja.clientes[phone].aniversario;
+    if (atualizado) return;
+    if (!verificarLojaAberta().aberta) return;
+
+    const nomeIA = estadoLoja.info?.nomeIA || "Méllani";
+    const nomeLoja = estadoLoja.info?.nome || LOJA_ID;
+    const msg = `Oi ${contactName || ""}! Aqui é a ${nomeIA} da *${nomeLoja}* 😊 Passando rapidinho: se quiser deixar sua data de aniversário (só dia e mês, ex: 25/08) salva aqui com a gente, eu te mando um parabéns especial quando chegar o seu dia! 🎂`;
+    try {
+      await wppClient.sendMessage(chatId, msg);
+    } catch (err) {
+      console.error("[ANIVERSÁRIO SUGESTÃO] Erro ao enviar:", err.message);
+    }
+  }, 24 * 60 * 60 * 1000);
+
+  sugestaoAniversarioTimerPorChat.set(chatId, timer);
 }
 
 function agendarFollowUpCarrinho(chatId, telefone) {
@@ -605,7 +656,7 @@ function enfileirarMensagemCliente(msg) {
 
   const pausaAte = pausaHumanaAtePorChat.get(chatId) || 0;
   if (Date.now() < pausaAte) {
-    return; // Robô em pausa humana nesta conversa
+    return;
   }
 
   let entrada = filaMensagensPorChat.get(chatId);
@@ -622,7 +673,6 @@ function enfileirarMensagemCliente(msg) {
   entrada.itens.push(msg);
   if (entrada.timer) clearTimeout(entrada.timer);
 
-  // Agrupa mensagens curtas enviadas em sequência por ~2.2s
   entrada.timer = setTimeout(() => {
     filaMensagensPorChat.delete(chatId);
     processarLoteMensagens(chatId, entrada.contactName, entrada.phone, entrada.itens).catch((err) => {
@@ -658,6 +708,21 @@ async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
   }
 
   const perguntaConsolidada = textos.join(" | ") || (midiaAnexo ? "[Enviou áudio/mídia]" : "");
+  const dataSalvaAgora = await salvarAniversarioClienteSeInformado(phone, contactName, perguntaConsolidada);
+
+  if (dataSalvaAgora && !lojaStatus.aberta) {
+    const confirmAniv = `Anotado direitinho! 🎂 Salvei seu aniversário no dia *${dataSalvaAgora}* para te mandar um parabéns especial quando chegar a data.`;
+    await wppClient.sendMessage(chatId, confirmAniv);
+    await registrarLog({
+      cliente: contactName,
+      telefone: phone,
+      pergunta: perguntaConsolidada,
+      resposta: confirmAniv,
+      ocorrencia: false,
+      alertaSonoro: false
+    });
+    return;
+  }
 
   if (!lojaStatus.aberta) {
     const nomeLoja = estadoLoja.info?.nome || LOJA_ID;
@@ -686,7 +751,10 @@ async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
     const iaRes = await gerarRespostaIA(chatId, perguntaConsolidada, midiaAnexo);
     await incrementarMetrica("chamadasGemini", 1);
 
-    await wppClient.sendMessage(chatId, iaRes.texto);
+    let textoFinal = iaRes.texto;
+    if (dataSalvaAgora) {
+      textoFinal += `\n\n🎂 Anotei seu aniversário (*${dataSalvaAgora}*) para te mandar um parabéns especial na data!`;
+    }
 
     if (iaRes.pedidoExtraido) {
       const pedidoObj = parsePedidoEstruturado(iaRes.pedidoExtraido, contactName, phone);
@@ -696,9 +764,20 @@ async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
         clearTimeout(followUpTimerPorChat.get(chatId));
         followUpTimerPorChat.delete(chatId);
       }
-    } else {
+
+      const jaTemAniv = !!(
+        dataSalvaAgora ||
+        (estadoLoja.clientes && estadoLoja.clientes[phone] && estadoLoja.clientes[phone].aniversario)
+      );
+      if (!jaTemAniv) {
+        textoFinal += `\n\nAh, e se quiser me contar seu aniversário (dia e mês, ex: 25/08) para eu te mandar um parabéns especial na data, é só responder por aqui! 🎂`;
+        agendarSugestaoAniversarioDiaSeguinte(chatId, phone, contactName);
+      }
+    } else if (!dataSalvaAgora) {
       agendarFollowUpCarrinho(chatId, phone);
     }
+
+    await wppClient.sendMessage(chatId, textoFinal);
 
     const atCfg = estadoLoja.config?.atendimento || {};
     const temHumanoWpp = atCfg.temAtendenteWhatsapp === true;
@@ -712,7 +791,7 @@ async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
       cliente: contactName,
       telefone: phone,
       pergunta: perguntaConsolidada,
-      resposta: iaRes.texto,
+      resposta: textoFinal,
       ocorrencia: iaRes.chamarHumano,
       alertaSonoro: iaRes.chamarHumano && temHumanoWpp && (atCfg.alertaSonoroHumano !== false)
     });
@@ -777,7 +856,6 @@ function iniciarListenersFirebase() {
     estadoLoja.status.dashboardHeartbeat = Number(snap.val() || 0);
   });
 
-  // Monitora pedidos para notificações manuais (ex: "Saiu para entrega" ou "Confirmar Pix")
   db.ref(`${BASE_PATH}/pedidos`).on("child_changed", async (snap) => {
     const pid = snap.key;
     const p = snap.val() || {};
@@ -814,7 +892,6 @@ function iniciarListenersFirebase() {
     }
   });
 
-  // Comandos remotos enviados pelo painel
   db.ref(`${BASE_PATH}/comandos`).on("value", async (snap) => {
     const cmds = snap.val() || {};
     if (processandoComando) return;
@@ -831,7 +908,7 @@ function iniciarListenersFirebase() {
         if (wppClient) {
           try { await wppClient.destroy(); } catch (_) {}
         }
-        const authPath = path.join(PASTA_BASE, ".wwebjs_auth", `session-${LOJA_ID}`);
+        const authPath = path.join(PASTA_BASE, ".wwebjs_auth", `session-mom-${LOJA_ID}`);
         if (fs.existsSync(authPath)) {
           fs.rmSync(authPath, { recursive: true, force: true });
         }
@@ -883,7 +960,7 @@ function iniciarListenersFirebase() {
             console.error("[GIT PULL] Erro:", err.message, stderr);
           } else {
             console.log("[GIT PULL] Saída:", stdout.trim());
-            process.exit(0); // Reinicia via script/VBScript/PM2/Task Scheduler
+            process.exit(0);
           }
         });
       } finally {
@@ -971,14 +1048,12 @@ function iniciarWhatsApp() {
 }
 
 function iniciarLoopsBackground() {
-  // Heartbeat a cada 20s para o painel e Torre Master saberem que o PC está ativo
   setInterval(async () => {
     try {
       await db.ref(`${BASE_PATH}/status/botHeartbeat`).set(Date.now());
     } catch (_) {}
   }, 20000);
 
-  // Checagem periódica de aniversários a cada 30 minutos
   setInterval(() => {
     verificarAniversariantesDoDia().catch(() => {});
   }, 30 * 60 * 1000);
