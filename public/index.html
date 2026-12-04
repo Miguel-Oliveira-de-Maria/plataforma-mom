@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MOM • Automação Inteligente para Delivery</title>
-  <link rel="icon" href="logo-min-whtp.png" type="image/png" />
+  <link rel="icon" type="image/x-icon" href="icone-mom.ico" />
+  <link rel="shortcut icon" type="image/x-icon" href="icone-mom.ico" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
@@ -152,10 +153,13 @@
           <div class="flex items-center gap-3">
             <img id="header-logo-loja" src="" alt="Logo da Loja" class="hidden w-11 h-11 rounded-full object-cover border-2 border-[#9D4EDD] shadow" />
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-xl font-black tracking-tight mom-gradient-text">MOM</span>
                 <span id="header-badge-unidade" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/30">
                   Carregando...
+                </span>
+                <span id="header-badge-plano" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                  Plano
                 </span>
               </div>
               <p id="header-subtitulo" class="text-xs text-slate-400">Central de Atendimento Autônomo</p>
@@ -197,7 +201,7 @@
           <div id="master-kpi-horas" class="text-xs text-emerald-400 mt-1">0 recuperados • ~0h economizadas</div>
         </div>
         <div class="mom-card rounded-2xl p-5">
-          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Faturamento Estimado Gerado</div>
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Faturamento Estimado / Comissões</div>
           <div id="master-kpi-faturamento" class="text-3xl font-black text-emerald-400 mt-1">R$ 0,00</div>
           <div id="master-kpi-links" class="text-xs text-slate-400 mt-1">0 links/pedidos convertidos</div>
         </div>
@@ -212,8 +216,8 @@
         <div class="mom-card rounded-2xl p-6 lg:col-span-2 space-y-4">
           <div class="flex items-center justify-between">
             <div>
-              <h2 class="text-lg font-extrabold text-white">Cadastrar Nova Loja / Configurar Licença</h2>
-              <p class="text-xs text-slate-400">Defina os e-mails autorizados, dias de acesso e ticket médio para métricas.</p>
+              <h2 class="text-lg font-extrabold text-white">Cadastrar Nova Loja / Configurar Plano & Licença</h2>
+              <p class="text-xs text-slate-400">Escolha entre planos em degraus (Essencial / Pro / Premium) ou comissão em porcentagem (%).</p>
             </div>
             <button onclick="limparFormLoja()" class="text-xs font-bold text-[#1CC6FF] hover:underline">+ Limpar Formulário</button>
           </div>
@@ -233,10 +237,19 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div class="md:col-span-2">
               <label class="block text-xs font-bold text-slate-300 mb-1">E-mails Autorizados da Loja (separados por vírgula)</label>
               <input type="text" id="form-loja-emails" placeholder="reidabrasa@gmail.com, caixa@loja.com" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">Modelo / Plano</label>
+              <select id="form-loja-plano" onchange="atualizarCamposPlanoMaster()" class="mom-input w-full p-2.5 rounded-xl text-sm font-bold">
+                <option value="essencial">Degrau: Essencial</option>
+                <option value="pro" selected>Degrau: Pro</option>
+                <option value="premium">Degrau: Premium</option>
+                <option value="porcentagem">Comissão: Porcentagem (%)</option>
+              </select>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">Ticket Médio Estimado (R$)</label>
@@ -244,7 +257,14 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">Mensalidade (R$) / Comissão (%)</label>
+              <div class="grid grid-cols-2 gap-2">
+                <input type="number" id="form-loja-mensalidade" value="99" placeholder="R$ mês" class="mom-input w-full p-2.5 rounded-xl text-sm" title="Valor mensal em R$" />
+                <input type="number" id="form-loja-porcentagem" value="0" step="0.5" placeholder="% pedido" class="mom-input w-full p-2.5 rounded-xl text-sm" title="Porcentagem por pedido" />
+              </div>
+            </div>
             <div>
               <label class="block text-xs font-bold text-slate-300 mb-1">Data Limite de Uso (Vencimento)</label>
               <input type="date" id="form-loja-vencimento" class="mom-input w-full p-2.5 rounded-xl text-sm" />
@@ -279,6 +299,25 @@
               <p class="text-slate-500">Nenhum chamado pendente.</p>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- MÓDULO FINANCEIRO & VENCIMENTOS AUTOMÁTICOS -->
+      <div class="mom-card rounded-2xl p-6 space-y-4 border border-emerald-500/30">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-white">💰 Módulo Financeiro, Vencimentos & Aviso Automático</h2>
+            <p class="text-xs text-slate-400">Acompanhe pagamentos, receba/dispare aviso dias antes do vencimento e registre pagamentos com 1 clique.</p>
+          </div>
+          <div class="flex items-center gap-2 bg-[#0D131D] px-3 py-2 rounded-xl border border-[#25334D]">
+            <label class="text-xs font-bold text-slate-300">Avisar quantos dias antes?</label>
+            <input type="number" id="financeiro-dias-aviso" value="3" min="1" max="30" onchange="salvarFinanceiroConfig()" class="mom-input w-16 p-1.5 rounded-lg text-xs font-extrabold text-center text-[#1CC6FF]" />
+            <span class="text-xs text-slate-400">dias</span>
+          </div>
+        </div>
+
+        <div id="lista-financeiro-master" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+          <p class="text-slate-500">Nenhuma loja para exibir no financeiro.</p>
         </div>
       </div>
 
@@ -318,11 +357,17 @@
             <button onclick="mudarAba('cardapio')" id="tab-cardapio" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Cardápio & Identidade
             </button>
+            <button onclick="mudarAba('produtos')" id="tab-produtos" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Produtos Sincronizados
+            </button>
             <button onclick="mudarAba('entrega')" id="tab-entrega" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Entrega & Taxas
             </button>
             <button onclick="mudarAba('pagamentos')" id="tab-pagamentos" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Pagamentos, Pix & Cupons
+            </button>
+            <button onclick="mudarAba('clientes')" id="tab-clientes" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Clientes & Aniversário
             </button>
             <button onclick="mudarAba('registros')" id="tab-registros" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Ocorrências & Logs <span id="badge-ocorrencias" class="hidden ml-1 bg-rose-600 text-white text-xs px-2 py-0.5 rounded-full">0</span>
@@ -333,6 +378,9 @@
 
       <!-- CONTEÚDO DAS ABAS -->
       <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+        <!-- ALERTAS AMARELOS DINÂMICOS POR PLANO NO DASHBOARD INICIAL -->
+        <div id="alertas-pendencias-plano" class="hidden space-y-2.5"></div>
 
         <!-- ABA 1: PEDIDOS FECHADOS VIA IA & COMANDAS -->
         <section id="sec-pedidos" class="aba-sec space-y-6">
@@ -622,7 +670,7 @@
                 <h2 class="text-base font-extrabold text-amber-300">🚫 Itens Esgotados Hoje (Falta Temporária)</h2>
                 <p class="text-xs text-slate-400">Digite o que acabou agora à noite (separado por vírgula). A atendente avisa o cliente na hora e sugere outro sabor sem você precisar apagar o cardápio.</p>
               </div>
-              <button onclick="salvarConfigLoja(true)" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-950">
+              <button onclick="salvarCardapioLoja()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-950">
                 Atualizar Falta
               </button>
             </div>
@@ -635,9 +683,12 @@
                 <h2 class="text-lg font-extrabold text-white">Fontes de Cardápio Ativas (Checklist)</h2>
                 <p class="text-xs text-slate-400">Marque todas as fontes que sua loja utiliza. Aceita link online + Foto, PDF, Excel ou Word.</p>
               </div>
-              <button onclick="salvarConfigLoja(true)" class="mom-gradient-btn px-5 py-2.5 rounded-xl text-sm shadow">
-                Salvar Cardápio & Dados
-              </button>
+              <div class="flex items-center gap-3">
+                <span id="status-salvar-cardapio" class="text-xs font-bold text-emerald-400"></span>
+                <button type="button" id="btn-salvar-cardapio" onclick="salvarCardapioLoja()" class="mom-gradient-btn px-5 py-2.5 rounded-xl text-sm shadow">
+                  Salvar Cardápio & Dados
+                </button>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -692,7 +743,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
                 <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1CC6FF] mb-2">Cardápio Online Sincronizado</h3>
-                <textarea id="view-deeliv" rows="7" class="mom-input w-full p-3 rounded-lg text-xs font-mono" placeholder="Aguardando sincronização..."></textarea>
+                <textarea id="view-deeliv" rows="7" class="mom-input w-full p-3 rounded-lg text-xs font-mono" placeholder="Aguardando sincronização ou digite o cardápio online..."></textarea>
               </div>
               <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
                 <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#9D4EDD] mb-2">Cardápio Local / Importado (Editável)</h3>
@@ -709,6 +760,47 @@
                 <label class="block text-xs font-bold text-slate-300 mb-1">Avisos Extras / Upsell & Promoções do Dia</label>
                 <textarea id="avisoExtra" rows="2" placeholder="Ex: Sugira batata frita ou refrigerante gelado de forma leve..." class="mom-input w-full p-3 rounded-xl text-sm"></textarea>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA: PRODUTOS SINCRONIZADOS -->
+        <section id="sec-produtos" class="aba-sec hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Produtos Sincronizados, Preços, Descontos & Estoque</h2>
+                <p class="text-xs text-slate-400">Defina preço, desconto, estoque ilimitado ou quantidade e use o botão <strong>Esgotado</strong> para cortes rápidos.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="importarProdutosDoCardapioTexto()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40">
+                  ↻ Puxar do Cardápio
+                </button>
+                <button type="button" onclick="adicionarLinhaProduto()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-purple-600/20 text-purple-300 border border-purple-500/40">
+                  + Novo Produto
+                </button>
+                <button type="button" onclick="salvarProdutosSincronizados(true)" class="mom-gradient-btn px-5 py-2 rounded-xl text-xs shadow">
+                  Salvar Produtos
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-[#25334D] text-[11px] uppercase text-slate-400">
+                    <th class="p-2.5">Nome do Produto</th>
+                    <th class="p-2.5">Preço (R$)</th>
+                    <th class="p-2.5">Desconto</th>
+                    <th class="p-2.5">Preço Final</th>
+                    <th class="p-2.5 text-center">Estoque Ilimitado</th>
+                    <th class="p-2.5">Qtd.</th>
+                    <th class="p-2.5 text-center">Esgotado</th>
+                    <th class="p-2.5 text-right">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-produtos-sincronizados" class="divide-y divide-[#25334D]/60"></tbody>
+              </table>
             </div>
           </div>
         </section>
@@ -876,6 +968,52 @@
           </div>
         </section>
 
+        <!-- ABA: CLIENTES & ANIVERSÁRIO -->
+        <section id="sec-clientes" class="aba-sec hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">🎂 Clientes & Mensagem Automática de Aniversário</h2>
+                <p class="text-xs text-slate-400">Cadastre a data de aniversário do cliente (DD/MM) para o robô enviar parabéns automaticamente no dia.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Nome do Cliente</label>
+                <input type="text" id="cli-nome" placeholder="Ex: Ana Paula" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">WhatsApp (DDD+Número)</label>
+                <input type="text" id="cli-telefone" placeholder="Ex: 19999998888" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Aniversário (DD/MM)</label>
+                <input type="text" id="cli-aniversario" placeholder="Ex: 25/08" maxlength="5" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+              <div class="flex items-end">
+                <button type="button" onclick="adicionarClienteAniversario()" class="w-full mom-gradient-btn py-2.5 px-4 rounded-xl text-xs shadow">
+                  + Salvar Cliente
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-extrabold text-[#1CC6FF]">Mensagem automática de aniversário (use {nome} se quiser)</label>
+                <button type="button" onclick="salvarMensagemAniversario()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">
+                  Salvar Mensagem
+                </button>
+              </div>
+              <input type="text" id="msg-aniversario-padrao" value="Feliz aniversário, {nome}! 🎂🎉 A equipe da loja deseja um dia incrível e cheio de coisas boas. Se for pedir hoje, manda um oi aqui!" class="mom-input w-full p-2.5 rounded-xl text-xs" />
+            </div>
+
+            <div id="lista-clientes-aniversario" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <p class="text-slate-500">Nenhum cliente cadastrado ainda.</p>
+            </div>
+          </div>
+        </section>
+
         <!-- ABA: REGISTROS -->
         <section id="sec-registros" class="aba-sec hidden space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -962,7 +1100,10 @@
     let lojaAtualId = null;
     let infoLojaAtual = {};
     let todasLojasCache = {};
+    let produtosSincronizadosCache = [];
+    let clientesAniversarioCache = {};
     let heartbeatTimer = null;
+    let bloqueioSyncCardapioAte = 0;
 
     const diasSemana = [
       { id: "0", nome: "Domingo" },
@@ -987,6 +1128,7 @@
       avisoExtra: "",
       infoEndereco: "Regina Zen Bulla, Caminho do Engenho Velho, 249 • Tel: (19) 99017-7772",
       urlCardapioOnline: "https://menufire.com.br/r/rei-da-brasa",
+      msgAniversario: "Feliz aniversário, {nome}! 🎂🎉 A equipe da loja deseja um dia incrível e cheio de coisas boas. Se for pedir hoje, manda um oi aqui!",
       atendimento: {
         temAtendenteWhatsapp: false,
         pausaHumanaMin: 20,
@@ -1013,8 +1155,8 @@
         pedidoMinimo: 0,
         freteGratisAcima: 0,
         raioMaxKm: 10,
-        tabelaBairros: "Engenho Velho: 5.00\nCentro: 6.00",
-        faixasKm: "2: 5.00\n5: 8.00\n8: 12.00"
+        tabelaBairros: "",
+        faixasKm: ""
       },
       pagamentos: {
         aceitaPix: true,
@@ -1119,9 +1261,6 @@
       auth.signOut();
     }
 
-    // =========================================================================
-    // MÓDULO MASTER ADMIN
-    // =========================================================================
     function iniciarModoMaster() {
       abrirVisaoMaster();
 
@@ -1129,9 +1268,14 @@
         if (snap.exists()) document.getElementById("master-wpp-suporte").value = snap.val();
       });
 
+      db.ref("mom_global/diasAvisoVencimento").on("value", (snap) => {
+        if (snap.exists()) document.getElementById("financeiro-dias-aviso").value = snap.val();
+      });
+
       db.ref("mom_clientes").on("value", (snap) => {
         todasLojasCache = snap.val() || {};
         renderizarTorreControleMaster();
+        renderizarModuloFinanceiroMaster();
       });
 
       db.ref("mom_suporte/chamados").limitToLast(20).on("value", (snap) => {
@@ -1167,10 +1311,19 @@
       document.getElementById("box-status-loja").classList.add("hidden");
       document.getElementById("btn-voltar-master").classList.add("hidden");
       document.getElementById("header-logo-loja").classList.add("hidden");
+      document.getElementById("header-badge-plano").classList.add("hidden");
       document.getElementById("banner-vencimento-proximo").classList.add("hidden");
       document.getElementById("visao-master").classList.remove("hidden");
       document.getElementById("header-badge-unidade").innerText = "Torre Master Admin";
-      document.getElementById("header-subtitulo").innerText = "Controle Global de Licenças, Métricas & Suporte";
+      document.getElementById("header-subtitulo").innerText = "Controle Global de Planos, Financeiro & Suporte";
+    }
+
+    function atualizarCamposPlanoMaster() {
+      const plano = document.getElementById("form-loja-plano").value;
+      const pctInput = document.getElementById("form-loja-porcentagem");
+      if (plano === "porcentagem" && (!pctInput.value || Number(pctInput.value) === 0)) {
+        pctInput.value = "5";
+      }
     }
 
     function definirDiasVencimento(dias) {
@@ -1184,7 +1337,10 @@
       document.getElementById("form-loja-nome").value = "";
       document.getElementById("form-loja-ia").value = "Méllani";
       document.getElementById("form-loja-emails").value = "";
+      document.getElementById("form-loja-plano").value = "pro";
       document.getElementById("form-loja-ticket").value = "45";
+      document.getElementById("form-loja-mensalidade").value = "99";
+      document.getElementById("form-loja-porcentagem").value = "0";
       definirDiasVencimento(30);
     }
 
@@ -1195,7 +1351,10 @@
       document.getElementById("form-loja-nome").value = l.info.nome || "";
       document.getElementById("form-loja-ia").value = l.info.nomeIA || "Méllani";
       document.getElementById("form-loja-emails").value = (l.info.emailsAutorizados || []).join(", ");
+      document.getElementById("form-loja-plano").value = l.info.plano || "pro";
       document.getElementById("form-loja-ticket").value = l.info.ticketMedio || 45;
+      document.getElementById("form-loja-mensalidade").value = l.info.valorMensal ?? 99;
+      document.getElementById("form-loja-porcentagem").value = l.info.porcentagemPedido ?? 0;
       document.getElementById("form-loja-vencimento").value = l.info.dataVencimento || "";
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -1205,7 +1364,10 @@
       const nome = document.getElementById("form-loja-nome").value.trim();
       const nomeIA = document.getElementById("form-loja-ia").value.trim() || "Méllani";
       const emailsRaw = document.getElementById("form-loja-emails").value;
+      const plano = document.getElementById("form-loja-plano").value || "pro";
       const ticketMedio = Number(document.getElementById("form-loja-ticket").value) || 45;
+      const valorMensal = Number(document.getElementById("form-loja-mensalidade").value) || 0;
+      const porcentagemPedido = Number(document.getElementById("form-loja-porcentagem").value) || 0;
       const dataVencimento = document.getElementById("form-loja-vencimento").value;
 
       if (!id || !nome || !dataVencimento) {
@@ -1219,20 +1381,100 @@
         nome,
         nomeIA,
         emailsAutorizados,
+        plano,
         ticketMedio,
+        valorMensal,
+        porcentagemPedido,
         dataVencimento,
         bloqueadoManual: false
-      }).then(() => alert(`Loja "${nome}" salva! Licença válida até ${dataVencimento}.`));
+      }).then(() => alert(`Loja "${nome}" salva! Plano: ${plano.toUpperCase()} • Válido até ${dataVencimento}.`));
     }
 
-    function renovarMais30Dias(id) {
+    function salvarFinanceiroConfig() {
+      const dias = Math.max(1, Number(document.getElementById("financeiro-dias-aviso").value) || 3);
+      db.ref("mom_global/diasAvisoVencimento").set(dias);
+    }
+
+    function registrarPagamentoLoja(id) {
       const l = todasLojasCache[id];
-      const base = (l && l.info && l.info.dataVencimento && new Date(l.info.dataVencimento) > new Date())
-        ? new Date(l.info.dataVencimento)
+      const base = (l && l.info && l.info.dataVencimento && new Date(l.info.dataVencimento + "T12:00:00") > new Date())
+        ? new Date(l.info.dataVencimento + "T12:00:00")
         : new Date();
       base.setDate(base.getDate() + 30);
       const novaData = base.toISOString().split("T")[0];
-      db.ref(`mom_clientes/${id}/info`).update({ dataVencimento: novaData, bloqueadoManual: false });
+      const hojeStr = new Date().toLocaleDateString("pt-BR");
+
+      db.ref(`mom_clientes/${id}/info`).update({
+        dataVencimento: novaData,
+        ultimoPagamento: hojeStr,
+        statusFinanceiro: "PAGO",
+        bloqueadoManual: false
+      }).then(() => alert(`Pagamento registrado! Próximo vencimento: ${novaData}.`));
+    }
+
+    function dispararAvisoVencimentoAgora(id) {
+      db.ref(`mom_clientes/${id}/comandos/dispararAvisoVencimento`).set(Date.now())
+        .then(() => alert("Disparo de lembrete de vencimento enfileirado para o robô!"));
+    }
+
+    function renderizarModuloFinanceiroMaster() {
+      const container = document.getElementById("lista-financeiro-master");
+      const ids = Object.keys(todasLojasCache);
+      if (!container || ids.length === 0) return;
+
+      const diasAviso = Number(document.getElementById("financeiro-dias-aviso")?.value) || 3;
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+
+      container.innerHTML = "";
+      ids.forEach((id) => {
+        const loja = todasLojasCache[id] || {};
+        const info = loja.info || {};
+        const met = loja.metricas || {};
+        const venc = info.dataVencimento ? new Date(info.dataVencimento + "T23:59:59") : null;
+        const diasRestantes = venc ? Math.ceil((venc - hoje) / (1000 * 60 * 60 * 24)) : -1;
+
+        const links = Number(met.linksEnviados || 0);
+        const ticket = Number(info.ticketMedio || 45);
+        const pct = Number(info.porcentagemPedido || 0);
+        const mensal = Number(info.valorMensal || 0);
+        const comissaoEst = (links * ticket * 0.65) * (pct / 100);
+        const valorCobrar = info.plano === "porcentagem" ? comissaoEst : (mensal + comissaoEst);
+
+        let statusBadge = `<span class="px-2 py-0.5 rounded-full font-bold bg-emerald-500/15 text-emerald-400">Em dia (${diasRestantes}d)</span>`;
+        if (diasRestantes < 0) {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full font-bold bg-rose-500/20 text-rose-400">Vencido há ${Math.abs(diasRestantes)}d</span>`;
+        } else if (diasRestantes <= diasAviso) {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full font-bold bg-amber-500/20 text-amber-300">Vence em ${diasRestantes}d (Aviso!)</span>`;
+        }
+
+        container.innerHTML += `
+          <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-white text-sm">${info.nome || id}</strong>
+              ${statusBadge}
+            </div>
+            <div class="text-slate-400">
+              Plano: <strong class="text-[#1CC6FF] uppercase">${info.plano || "pro"}</strong>
+              ${pct > 0 ? ` • Comissão: <strong>${pct}%</strong>` : ""}
+              <br>Vencimento: <strong>${info.dataVencimento || "—"}</strong> • Último pgto: <strong>${info.ultimoPagamento || "—"}</strong>
+              <br>Estimativa atual: <strong class="text-emerald-400">R$ ${valorCobrar.toFixed(2)}</strong>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="registrarPagamentoLoja('${id}')" class="px-2.5 py-1.5 rounded-lg font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                ✓ Registrar Pgto (+30d)
+              </button>
+              <button onclick="dispararAvisoVencimentoAgora('${id}')" class="px-2.5 py-1.5 rounded-lg font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                ✉ Avisar Vencimento
+              </button>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function renovarMais30Dias(id) {
+      registrarPagamentoLoja(id);
     }
 
     function alternarBloqueioLoja(id, bloquear) {
@@ -1309,6 +1551,8 @@
           badgeLicenca = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300">Vence em ${diasRestantes}d</span>`;
         }
 
+        const planoLabel = (info.plano || "pro").toUpperCase() + (Number(info.porcentagemPedido || 0) > 0 ? ` (${info.porcentagemPedido}%)` : "");
+
         const logoAvatar = info.logoBase64
           ? `<img src="${info.logoBase64}" class="w-10 h-10 rounded-full object-cover border border-[#9D4EDD] shrink-0" />`
           : "";
@@ -1321,6 +1565,7 @@
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <h3 class="text-base font-extrabold text-white">${info.nome || id}</h3>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-500/20 text-purple-300">${planoLabel}</span>
                     ${badgeLicenca}
                   </div>
                   <p class="text-xs text-slate-400 mt-0.5">ID: <code class="text-[#1CC6FF]">${id}</code> • IA: ${info.nomeIA || "Méllani"} • Vence: ${info.dataVencimento || "—"}</p>
@@ -1461,9 +1706,6 @@ pause
       URL.revokeObjectURL(url);
     }
 
-    // =========================================================================
-    // ACESSO DO LOJISTA
-    // =========================================================================
     function localizarLojaDoUsuario(email) {
       db.ref("mom_clientes").once("value", (snap) => {
         const lojas = snap.val() || {};
@@ -1505,9 +1747,325 @@ pause
       document.getElementById("tela-bloqueio").classList.remove("hidden");
     }
 
-    // =========================================================================
-    // PAINEL OPERACIONAL DA LOJA + ABA WHATSAPP + ABA ATENDIMENTO HUMANO
-    // =========================================================================
+    function atualizarAlertasPendenciasPlano() {
+      const box = document.getElementById("alertas-pendencias-plano");
+      if (!box || !lojaAtualId) return;
+
+      const plano = (infoLojaAtual.plano || "pro").toLowerCase();
+      const alertas = [];
+
+      const temCatalogo =
+        (Array.isArray(produtosSincronizadosCache) && produtosSincronizadosCache.length > 0) ||
+        String(document.getElementById("view-whatsapp")?.value || "").trim().length > 0 ||
+        String(document.getElementById("view-deeliv")?.value || "").trim().length > 0;
+
+      if ((plano === "pro" || plano === "premium" || plano === "porcentagem") && !temCatalogo) {
+        alertas.push({
+          texto: "Falta subir o catálogo ou cadastrar itens em Produtos Sincronizados para o seu plano.",
+          aba: "cardapio",
+          acao: "Ir para Cardápio"
+        });
+      }
+
+      const temEntrega =
+        String(configAtual.entrega?.tabelaBairros || "").trim().length > 0 ||
+        String(configAtual.entrega?.faixasKm || "").trim().length > 0 ||
+        Number(configAtual.entrega?.pedidoMinimo || 0) > 0;
+
+      if ((plano === "pro" || plano === "premium" || plano === "porcentagem") && !temEntrega) {
+        alertas.push({
+          texto: "Falta definir as taxas de entrega (bairros, faixas por KM ou pedido mínimo) para o seu plano.",
+          aba: "entrega",
+          acao: "Configurar Entrega"
+        });
+      }
+
+      if (plano === "premium") {
+        const temPix = !!(configAtual.pagamentos?.apiToken || configAtual.pagamentos?.chaveManual);
+        if (!temPix) {
+          alertas.push({
+            texto: "Seu plano Premium suporta Pix automático/chave: configure seus dados de Pix para liberar o fluxo completo.",
+            aba: "pagamentos",
+            acao: "Configurar Pix"
+          });
+        }
+      }
+
+      if (alertas.length === 0) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+
+      box.classList.remove("hidden");
+      box.innerHTML = alertas.map((a) => `
+        <div class="bg-amber-500/15 border border-amber-400/50 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-amber-200">
+            <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[11px] uppercase">Pendência do Plano</span>
+            <span>${a.texto}</span>
+          </div>
+          <button type="button" onclick="mudarAba('${a.aba}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-950 hover:brightness-110">
+            ${a.acao} →
+          </button>
+        </div>
+      `).join("");
+    }
+
+    function calcularPrecoFinalItem(item) {
+      const preco = Math.max(0, Number(item.preco) || 0);
+      const rawDesc = String(item.desconto || "0").trim();
+      if (!rawDesc) return preco;
+
+      if (rawDesc.endsWith("%")) {
+        const pct = Math.min(100, Math.max(0, Number(rawDesc.replace("%", "").replace(",", ".")) || 0));
+        return Math.max(0, preco * (1 - pct / 100));
+      }
+      const valDesc = Math.max(0, Number(rawDesc.replace("R$", "").replace(",", ".")) || 0);
+      return Math.max(0, preco - valDesc);
+    }
+
+    function renderizarTabelaProdutosSincronizados() {
+      const tbody = document.getElementById("tabela-produtos-sincronizados");
+      if (!tbody) return;
+
+      if (!Array.isArray(produtosSincronizadosCache) || produtosSincronizadosCache.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="p-4 text-center text-slate-400">
+              Nenhum produto na tabela ainda. Clique em <strong>+ Novo Produto</strong> ou <strong>↻ Puxar do Cardápio</strong>.
+            </td>
+          </tr>
+        `;
+        atualizarAlertasPendenciasPlano();
+        return;
+      }
+
+      tbody.innerHTML = produtosSincronizadosCache.map((p, idx) => {
+        const ilimitado = p.estoqueIlimitado !== false;
+        const qtd = Math.max(0, Number(p.quantidade) || 0);
+        const esgotado = !!p.esgotado || (!ilimitado && qtd <= 0);
+        const precoFinal = calcularPrecoFinalItem(p);
+
+        return `
+          <tr class="${esgotado ? 'bg-rose-950/20' : ''}">
+            <td class="p-2">
+              <input type="text" value="${(p.nome || "").replace(/"/g, '&quot;')}" onchange="atualizarCampoProduto(${idx}, 'nome', this.value)" placeholder="Nome do produto" class="mom-input w-44 p-2 rounded-lg text-xs font-bold" />
+            </td>
+            <td class="p-2">
+              <input type="number" step="0.01" min="0" value="${Number(p.preco) || 0}" onchange="atualizarCampoProduto(${idx}, 'preco', this.value)" class="mom-input w-24 p-2 rounded-lg text-xs font-bold" />
+            </td>
+            <td class="p-2">
+              <input type="text" value="${(p.desconto || "0").replace(/"/g, '&quot;')}" onchange="atualizarCampoProduto(${idx}, 'desconto', this.value)" placeholder="0 ou 10% ou 5" class="mom-input w-24 p-2 rounded-lg text-xs font-bold text-[#1CC6FF]" />
+            </td>
+            <td class="p-2 font-extrabold text-emerald-400 whitespace-nowrap">
+              R$ ${precoFinal.toFixed(2)}
+            </td>
+            <td class="p-2 text-center">
+              <input type="checkbox" ${ilimitado ? "checked" : ""} onchange="atualizarCampoProduto(${idx}, 'estoqueIlimitado', this.checked)" class="w-4 h-4 accent-[#1CC6FF]" title="Marcar se o estoque for ilimitado" />
+            </td>
+            <td class="p-2">
+              <input type="number" min="0" value="${qtd}" ${ilimitado ? "disabled" : ""} onchange="atualizarCampoProduto(${idx}, 'quantidade', this.value)" class="mom-input w-20 p-2 rounded-lg text-xs font-bold ${ilimitado ? 'opacity-40 cursor-not-allowed' : ''}" />
+            </td>
+            <td class="p-2 text-center">
+              <button type="button" onclick="alternarEsgotadoProduto(${idx})" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold ${esgotado ? 'bg-rose-600 text-white' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'}">
+                ${esgotado ? '🚫 Esgotado' : '✓ Disponível'}
+              </button>
+            </td>
+            <td class="p-2 text-right">
+              <button type="button" onclick="removerLinhaProduto(${idx})" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-800 text-rose-300 hover:bg-rose-950">
+                Excluir
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      atualizarAlertasPendenciasPlano();
+    }
+
+    function adicionarLinhaProduto() {
+      produtosSincronizadosCache.push({
+        nome: "",
+        preco: 0,
+        desconto: "0",
+        estoqueIlimitado: true,
+        quantidade: 0,
+        esgotado: false
+      });
+      renderizarTabelaProdutosSincronizados();
+    }
+
+    function atualizarCampoProduto(idx, campo, valor) {
+      if (!produtosSincronizadosCache[idx]) return;
+      if (campo === "preco") {
+        produtosSincronizadosCache[idx].preco = Math.max(0, Number(valor) || 0);
+      } else if (campo === "estoqueIlimitado") {
+        produtosSincronizadosCache[idx].estoqueIlimitado = !!valor;
+      } else if (campo === "quantidade") {
+        const q = Math.max(0, Number(valor) || 0);
+        produtosSincronizadosCache[idx].quantidade = q;
+        if (q === 0 && !produtosSincronizadosCache[idx].estoqueIlimitado) {
+          produtosSincronizadosCache[idx].esgotado = true;
+        }
+      } else {
+        produtosSincronizadosCache[idx][campo] = valor;
+      }
+      renderizarTabelaProdutosSincronizados();
+    }
+
+    function alternarEsgotadoProduto(idx) {
+      if (!produtosSincronizadosCache[idx]) return;
+      const atual = !!produtosSincronizadosCache[idx].esgotado;
+      produtosSincronizadosCache[idx].esgotado = !atual;
+      if (!produtosSincronizadosCache[idx].esgotado && !produtosSincronizadosCache[idx].estoqueIlimitado && (Number(produtosSincronizadosCache[idx].quantidade) || 0) <= 0) {
+        produtosSincronizadosCache[idx].quantidade = 1;
+      }
+      renderizarTabelaProdutosSincronizados();
+    }
+
+    function removerLinhaProduto(idx) {
+      produtosSincronizadosCache.splice(idx, 1);
+      renderizarTabelaProdutosSincronizados();
+    }
+
+    function importarProdutosDoCardapioTexto() {
+      const txtLocal = document.getElementById("view-whatsapp")?.value || "";
+      const txtOnline = document.getElementById("view-deeliv")?.value || "";
+      const fonteTexto = (txtLocal + "\n" + txtOnline).trim();
+      if (!fonteTexto) {
+        alert("Não há itens no cardápio para importar.");
+        return;
+      }
+
+      const linhas = fonteTexto.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("==="));
+      const existentes = new Set(produtosSincronizadosCache.map((p) => (p.nome || "").toLowerCase().trim()));
+      let adicionados = 0;
+
+      linhas.forEach((linha) => {
+        const matchPreco = linha.match(/R\$\s*([\d.,]+)/i) || linha.match(/[-—|:]\s*([\d]+[.,][\d]{2})\s*$/);
+        const preco = matchPreco ? Number(matchPreco[1].replace(".", "").replace(",", ".")) || 0 : 0;
+        const nomeLimpo = linha
+          .replace(/R\$\s*[\d.,]+/gi, "")
+          .replace(/[-—|:]\s*[\d]+[.,][\d]{2}\s*$/, "")
+          .replace(/^[-•*]\s*/, "")
+          .trim();
+
+        if (nomeLimpo && !existentes.has(nomeLimpo.toLowerCase())) {
+          existentes.add(nomeLimpo.toLowerCase());
+          produtosSincronizadosCache.push({
+            nome: nomeLimpo,
+            preco,
+            desconto: "0",
+            estoqueIlimitado: true,
+            quantidade: 0,
+            esgotado: false
+          });
+          adicionados++;
+        }
+      });
+
+      renderizarTabelaProdutosSincronizados();
+      alert(`${adicionados} produto(s) importado(s) para a tabela! Lembre-se de clicar em Salvar Produtos.`);
+    }
+
+    function salvarProdutosSincronizados(notificar = false) {
+      if (!lojaAtualId) return;
+      const listaLimpa = produtosSincronizadosCache
+        .filter((p) => (p.nome || "").trim().length > 0)
+        .map((p) => {
+          const ilimitado = p.estoqueIlimitado !== false;
+          const qtd = Math.max(0, Number(p.quantidade) || 0);
+          const esgotado = !!p.esgotado || (!ilimitado && qtd <= 0);
+          return {
+            nome: p.nome.trim(),
+            preco: Math.max(0, Number(p.preco) || 0),
+            desconto: String(p.desconto || "0").trim(),
+            precoFinal: Number(calcularPrecoFinalItem(p).toFixed(2)),
+            estoqueIlimitado: ilimitado,
+            quantidade: ilimitado ? 0 : qtd,
+            esgotado
+          };
+        });
+
+      const esgotadosLista = listaLimpa.filter((p) => p.esgotado).map((p) => p.nome);
+      const atuaisEsgotados = (document.getElementById("itensEsgotadosHoje")?.value || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const combinadosEsgotados = Array.from(new Set([...atuaisEsgotados, ...esgotadosLista])).join(", ");
+
+      configAtual.itensEsgotados = combinadosEsgotados;
+      if (document.getElementById("itensEsgotadosHoje")) {
+        document.getElementById("itensEsgotadosHoje").value = combinadosEsgotados;
+      }
+
+      Promise.all([
+        db.ref(`mom_clientes/${lojaAtualId}/produtos_sincronizados`).set(listaLimpa),
+        db.ref(`mom_clientes/${lojaAtualId}/config/itensEsgotados`).set(combinadosEsgotados)
+      ]).then(() => {
+        produtosSincronizadosCache = listaLimpa;
+        renderizarTabelaProdutosSincronizados();
+        if (notificar) alert("Produtos sincronizados salvos com sucesso!");
+      });
+    }
+
+    function adicionarClienteAniversario() {
+      if (!lojaAtualId) return;
+      const nome = document.getElementById("cli-nome").value.trim();
+      const telefone = document.getElementById("cli-telefone").value.replace(/\D/g, "");
+      const aniversario = document.getElementById("cli-aniversario").value.trim();
+
+      if (!nome || telefone.length < 10 || !/^\d{2}\/\d{2}$/.test(aniversario)) {
+        alert("Preencha Nome, WhatsApp (DDD+Número) e Aniversário no formato DD/MM (ex: 25/08).");
+        return;
+      }
+
+      db.ref(`mom_clientes/${lojaAtualId}/clientes/${telefone}`).update({
+        nome,
+        telefone,
+        aniversario
+      }).then(() => {
+        document.getElementById("cli-nome").value = "";
+        document.getElementById("cli-telefone").value = "";
+        document.getElementById("cli-aniversario").value = "";
+      });
+    }
+
+    function salvarMensagemAniversario() {
+      if (!lojaAtualId) return;
+      const msg = document.getElementById("msg-aniversario-padrao").value.trim();
+      configAtual.msgAniversario = msg;
+      db.ref(`mom_clientes/${lojaAtualId}/config/msgAniversario`).set(msg)
+        .then(() => alert("Mensagem de aniversário salva!"));
+    }
+
+    function excluirClienteAniversario(tel) {
+      if (!lojaAtualId || !tel) return;
+      db.ref(`mom_clientes/${lojaAtualId}/clientes/${tel}`).remove();
+    }
+
+    function renderizarClientesAniversario() {
+      const container = document.getElementById("lista-clientes-aniversario");
+      if (!container) return;
+      const entries = Object.entries(clientesAniversarioCache || {});
+      if (entries.length === 0) {
+        container.innerHTML = `<p class="text-slate-500">Nenhum cliente cadastrado ainda.</p>`;
+        return;
+      }
+
+      container.innerHTML = entries.map(([tel, c]) => `
+        <div class="bg-[#0D131D] p-3.5 rounded-xl border border-[#25334D] flex items-center justify-between gap-2">
+          <div>
+            <div class="font-extrabold text-white">${c.nome || "Cliente"} • <span class="text-amber-300">🎂 ${c.aniversario || "—"}</span></div>
+            <div class="text-[11px] text-slate-400">Tel: ${c.telefone || tel} ${c.ultimoAniversarioEnviado ? `• Enviado: ${c.ultimoAniversarioEnviado}` : ""}</div>
+          </div>
+          <button type="button" onclick="excluirClienteAniversario('${tel}')" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-500/15 text-rose-300">
+            Remover
+          </button>
+        </div>
+      `).join("");
+    }
+
     let estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
     let ultimoQrDesenhado = "";
     let sireneInterval = null;
@@ -1624,6 +2182,11 @@ pause
         const info = snap.val() || {};
         infoLojaAtual = info;
         document.getElementById("header-badge-unidade").innerText = info.nome || id;
+        const badgePlano = document.getElementById("header-badge-plano");
+        if (badgePlano) {
+          badgePlano.classList.remove("hidden");
+          badgePlano.innerText = `Plano ${(info.plano || "pro").toUpperCase()}`;
+        }
         document.getElementById("header-subtitulo").innerText = `Atendente IA: ${info.nomeIA || "Méllani"} • Válido até ${info.dataVencimento || "—"}`;
         document.getElementById("input-nome-atendente").value = info.nomeIA || "Méllani";
 
@@ -1665,6 +2228,8 @@ pause
             bannerVenc.classList.add("hidden");
           }
         }
+
+        atualizarAlertasPendenciasPlano();
       });
 
       db.ref(`mom_clientes/${id}/qrCode`).on("value", (snap) => {
@@ -1713,10 +2278,16 @@ pause
         document.getElementById("pausaHumanaMin").value = configAtual.pausaHumanaMin || 20;
         document.getElementById("chk-followup").checked = configAtual.followUpAtivo !== false;
         document.getElementById("chk-agendamento").checked = configAtual.aceitarAgendamento !== false;
-        document.getElementById("itensEsgotadosHoje").value = configAtual.itensEsgotados || "";
-        document.getElementById("avisoExtra").value = configAtual.avisoExtra || "";
-        document.getElementById("infoEnderecoLoja").value = configAtual.infoEndereco || "";
-        document.getElementById("urlCardapioOnline").value = configAtual.urlCardapioOnline || "";
+        if (document.getElementById("msg-aniversario-padrao")) {
+          document.getElementById("msg-aniversario-padrao").value = configAtual.msgAniversario || "";
+        }
+
+        if (Date.now() > bloqueioSyncCardapioAte) {
+          document.getElementById("itensEsgotadosHoje").value = configAtual.itensEsgotados || "";
+          document.getElementById("avisoExtra").value = configAtual.avisoExtra || "";
+          document.getElementById("infoEnderecoLoja").value = configAtual.infoEndereco || "";
+          document.getElementById("urlCardapioOnline").value = configAtual.urlCardapioOnline || "";
+        }
 
         document.getElementById("chk-tem-atendente-whatsapp").checked = configAtual.atendimento.temAtendenteWhatsapp === true;
         document.getElementById("atend-pausa-min").value = configAtual.atendimento.pausaHumanaMin ?? configAtual.pausaHumanaMin ?? 20;
@@ -1758,14 +2329,32 @@ pause
         atualizarVisualPausaEmergencia();
         renderizarTabelaHorarios();
         atualizarStatusVisual();
+        atualizarAlertasPendenciasPlano();
       });
 
       db.ref(`mom_clientes/${id}/cardapio_online`).on("value", (snap) => {
-        document.getElementById("view-deeliv").value = snap.val() || "";
+        const el = document.getElementById("view-deeliv");
+        if (document.activeElement === el || Date.now() <= bloqueioSyncCardapioAte) return;
+        el.value = snap.val() || "";
+        atualizarAlertasPendenciasPlano();
       });
 
       db.ref(`mom_clientes/${id}/cardapio_local`).on("value", (snap) => {
-        document.getElementById("view-whatsapp").value = snap.val() || "";
+        const el = document.getElementById("view-whatsapp");
+        if (document.activeElement === el || Date.now() <= bloqueioSyncCardapioAte) return;
+        el.value = snap.val() || "";
+        atualizarAlertasPendenciasPlano();
+      });
+
+      db.ref(`mom_clientes/${id}/produtos_sincronizados`).on("value", (snap) => {
+        const val = snap.val();
+        produtosSincronizadosCache = Array.isArray(val) ? val : (val ? Object.values(val) : []);
+        renderizarTabelaProdutosSincronizados();
+      });
+
+      db.ref(`mom_clientes/${id}/clientes`).on("value", (snap) => {
+        clientesAniversarioCache = snap.val() || {};
+        renderizarClientesAniversario();
       });
 
       db.ref(`mom_clientes/${id}/metricas`).on("value", (snap) => {
@@ -1982,9 +2571,11 @@ pause
               textoFinal += "\n";
             }
           });
+          bloqueioSyncCardapioAte = Date.now() + 3000;
           document.getElementById("view-whatsapp").value = textoFinal.trim();
           db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(textoFinal.trim());
           statusEl.innerText = "✅ Planilha Excel importada com sucesso! Confira os itens no quadro abaixo.";
+          atualizarAlertasPendenciasPlano();
         };
         reader.readAsArrayBuffer(file);
         return;
@@ -1997,9 +2588,11 @@ pause
           mammoth.extractRawText({ arrayBuffer: e.target.result })
             .then((result) => {
               const texto = (result.value || "").trim();
+              bloqueioSyncCardapioAte = Date.now() + 3000;
               document.getElementById("view-whatsapp").value = texto;
               db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(texto);
               statusEl.innerText = "✅ Documento Word importado com sucesso! Confira os itens no quadro abaixo.";
+              atualizarAlertasPendenciasPlano();
             })
             .catch(() => {
               statusEl.innerText = "Erro ao ler arquivo Word. Tente salvar como PDF ou Foto.";
@@ -2247,8 +2840,72 @@ ${pedido.resumo || ""}
       }
     }
 
+    function salvarCardapioLoja() {
+      if (!lojaAtualId) return;
+      const statusEl = document.getElementById("status-salvar-cardapio");
+      const btn = document.getElementById("btn-salvar-cardapio");
+      bloqueioSyncCardapioAte = Date.now() + 4000;
+
+      const itensEsgotados = document.getElementById("itensEsgotadosHoje").value || "";
+      const urlCardapioOnline = document.getElementById("urlCardapioOnline").value || "";
+      const infoEndereco = document.getElementById("infoEnderecoLoja").value || "";
+      const avisoExtra = document.getElementById("avisoExtra").value || "";
+      const cardapioOnlineTxt = document.getElementById("view-deeliv").value ?? "";
+      const cardapioLocalTxt = document.getElementById("view-whatsapp").value ?? "";
+
+      configAtual.itensEsgotados = itensEsgotados;
+      configAtual.urlCardapioOnline = urlCardapioOnline;
+      configAtual.infoEndereco = infoEndereco;
+      configAtual.avisoExtra = avisoExtra;
+      configAtual.fontes = {
+        linkOnline: document.getElementById("chk-fonte-link").checked,
+        fotoImpresso: document.getElementById("chk-fonte-foto").checked,
+        catalogoWpp: document.getElementById("chk-fonte-wpp").checked,
+        precosDuplos: document.getElementById("chk-precos-duplos").checked,
+        fecharPedidoNoChat: document.getElementById("chk-fechar-no-chat").checked
+      };
+
+      if (btn) btn.disabled = true;
+      if (statusEl) {
+        statusEl.className = "text-xs font-bold text-amber-300";
+        statusEl.innerText = "Salvando...";
+      }
+
+      Promise.all([
+        db.ref(`mom_clientes/${lojaAtualId}/config`).update({
+          itensEsgotados,
+          urlCardapioOnline,
+          infoEndereco,
+          avisoExtra,
+          fontes: configAtual.fontes
+        }),
+        db.ref(`mom_clientes/${lojaAtualId}/cardapio_online`).set(cardapioOnlineTxt),
+        db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(cardapioLocalTxt)
+      ])
+        .then(() => {
+          if (statusEl) {
+            statusEl.className = "text-xs font-bold text-emerald-400";
+            statusEl.innerText = "✅ Cardápio salvo com sucesso!";
+          }
+          atualizarAlertasPendenciasPlano();
+          alert("Cardápio e dados salvos na nuvem MOM!");
+        })
+        .catch((err) => {
+          console.error("Erro ao salvar cardápio:", err);
+          if (statusEl) {
+            statusEl.className = "text-xs font-bold text-rose-400";
+            statusEl.innerText = "❌ Falha ao salvar no banco";
+          }
+          alert(`Não foi possível salvar o cardápio: ${err.message || err}`);
+        })
+        .finally(() => {
+          if (btn) btn.disabled = false;
+        });
+    }
+
     function salvarConfigLoja(notificar = false) {
       if (!lojaAtualId) return;
+      bloqueioSyncCardapioAte = Date.now() + 2500;
       configAtual.modoPresenca = document.getElementById("modoPresenca").checked;
       document.getElementById("labelModoPresenca").innerText = configAtual.modoPresenca ? "SIM" : "NÃO";
       configAtual.tempoPreparo = document.getElementById("tempoPreparo").value || "20 a 30 minutos";
@@ -2327,10 +2984,16 @@ ${pedido.resumo || ""}
         db.ref(`mom_clientes/${lojaAtualId}/config`).set(configAtual),
         db.ref(`mom_clientes/${lojaAtualId}/cardapio_online`).set(cardapioOnlineTxt),
         db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(cardapioLocalTxt)
-      ]).then(() => {
-        atualizarStatusVisual();
-        if (notificar) alert("Configurações salvas na nuvem MOM!");
-      });
+      ])
+        .then(() => {
+          atualizarStatusVisual();
+          atualizarAlertasPendenciasPlano();
+          if (notificar) alert("Configurações salvas na nuvem MOM!");
+        })
+        .catch((err) => {
+          console.error("Erro ao salvar configurações:", err);
+          if (notificar) alert(`Erro ao salvar: ${err.message || err}`);
+        });
     }
 
     function solicitarSync() {
@@ -2398,6 +3061,12 @@ ${pedido.resumo || ""}
       }
       if (nome === "atendimento") {
         atualizarEstadoAbaAtendimento();
+      }
+      if (nome === "produtos") {
+        renderizarTabelaProdutosSincronizados();
+      }
+      if (nome === "clientes") {
+        renderizarClientesAniversario();
       }
     }
 
