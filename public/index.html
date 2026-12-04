@@ -177,6 +177,10 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="ciclarTesteSons()" title="Testa os toques de cada evento" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#151D2B] text-[#1CC6FF] border border-[#1CC6FF]/30 hover:bg-[#1C2638]">
+            🔊 Testar Sons
+          </button>
+
           <button id="btn-voltar-master" onclick="abrirVisaoMaster()" class="hidden px-3.5 py-2 rounded-xl text-xs font-extrabold bg-purple-600/20 text-purple-300 border border-purple-500/40 hover:bg-purple-600/30">
             ← Torre Master MOM
           </button>
@@ -1156,6 +1160,72 @@
     let bloqueioSyncCardapioAte = 0;
     let progressoHideTimer = null;
 
+    // ========================================================================
+    // SISTEMA DE SONS DEDICADOS POR AÇÃO (SEM DEPENDÊNCIA DE ARQUIVO EXTERNO)
+    // ========================================================================
+    const TIPOS_SOM = ["novo_pedido", "pix_pago", "chamar_humano", "chamado_suporte", "aniversario_hoje"];
+    let indiceTesteSom = 0;
+
+    function agendarTom(ctx, { freq, tipo = "sine", inicio = 0, duracao = 0.25, volume = 0.2, slideTo = null }) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t0 = ctx.currentTime + inicio;
+
+      osc.type = tipo;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + duracao);
+      }
+
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duracao);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(t0);
+      osc.stop(t0 + duracao + 0.03);
+    }
+
+    function tocarSomEvento(tipo = "novo_pedido") {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+
+        if (tipo === "novo_pedido") {
+          // Campainha de cozinha / sino duplo brilhante
+          agendarTom(ctx, { freq: 1046.5, tipo: "triangle", inicio: 0.0, duracao: 0.22, volume: 0.24 });
+          agendarTom(ctx, { freq: 1318.5, tipo: "triangle", inicio: 0.18, duracao: 0.34, volume: 0.24 });
+        } else if (tipo === "pix_pago") {
+          // Som tipo caixa registradora ("cha-ching" ascendente)
+          agendarTom(ctx, { freq: 987.77, tipo: "sine", inicio: 0.0, duracao: 0.12, volume: 0.2 });
+          agendarTom(ctx, { freq: 1567.98, tipo: "sine", inicio: 0.11, duracao: 0.38, volume: 0.24, slideTo: 1760 });
+        } else if (tipo === "chamar_humano") {
+          // Campainha de aeroporto (ding-dong)
+          agendarTom(ctx, { freq: 783.99, tipo: "sine", inicio: 0.0, duracao: 0.4, volume: 0.22 });
+          agendarTom(ctx, { freq: 659.25, tipo: "sine", inicio: 0.34, duracao: 0.6, volume: 0.22 });
+        } else if (tipo === "chamado_suporte") {
+          // Aviso administrativo grave-agudo
+          agendarTom(ctx, { freq: 440, tipo: "sawtooth", inicio: 0.0, duracao: 0.18, volume: 0.1 });
+          agendarTom(ctx, { freq: 659.25, tipo: "triangle", inicio: 0.16, duracao: 0.28, volume: 0.18 });
+        } else if (tipo === "aniversario_hoje") {
+          // Acorde festivo curto de 3 notas subindo
+          agendarTom(ctx, { freq: 523.25, tipo: "sine", inicio: 0.0, duracao: 0.18, volume: 0.18 });
+          agendarTom(ctx, { freq: 659.25, tipo: "sine", inicio: 0.14, duracao: 0.18, volume: 0.18 });
+          agendarTom(ctx, { freq: 783.99, tipo: "sine", inicio: 0.28, duracao: 0.34, volume: 0.2 });
+        }
+      } catch (_) {}
+    }
+
+    function ciclarTesteSons() {
+      const atual = TIPOS_SOM[indiceTesteSom % TIPOS_SOM.length];
+      indiceTesteSom++;
+      tocarSomEvento(atual);
+      definirProgresso(100, `Som testado: ${atual}`, false);
+    }
+
     function definirProgresso(pct, label = "Atualizando...", manterVisivel = true) {
       const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
       const boxAba = document.getElementById("progresso-aba-box");
@@ -1387,11 +1457,26 @@
         renderizarAniversariosDonosMaster();
       });
 
+      let chamadosInicialCarregado = false;
+      const chamadosConhecidos = new Set();
+
       db.ref("mom_suporte/chamados").limitToLast(20).on("value", (snap) => {
         const val = snap.val() || {};
         const lista = document.getElementById("lista-chamados-master");
         const pendentes = Object.entries(val).filter(([, c]) => !c.resolvido).reverse();
         document.getElementById("badge-chamados-master").innerText = pendentes.length;
+
+        let chegouNovoChamado = false;
+        pendentes.forEach(([cid]) => {
+          if (!chamadosConhecidos.has(cid)) {
+            chamadosConhecidos.add(cid);
+            if (chamadosInicialCarregado) chegouNovoChamado = true;
+          }
+        });
+        chamadosInicialCarregado = true;
+        if (chegouNovoChamado) {
+          tocarSomEvento("chamado_suporte");
+        }
 
         if (pendentes.length === 0) {
           lista.innerHTML = `<p class="text-slate-500">Nenhum chamado pendente.</p>`;
@@ -1482,6 +1567,8 @@
       }
     }
 
+    let somAniversarioDonoTocadoNaSessao = false;
+
     function renderizarAniversariosDonosMaster() {
       const container = document.getElementById("lista-aniversarios-donos-master");
       const badgeHoje = document.getElementById("badge-aniversario-donos-hoje");
@@ -1534,6 +1621,10 @@
 
       if (badgeHoje) {
         badgeHoje.innerText = `${qtdHoje} aniversariando hoje (${hojeStr})`;
+      }
+      if (qtdHoje > 0 && !somAniversarioDonoTocadoNaSessao) {
+        somAniversarioDonoTocadoNaSessao = true;
+        tocarSomEvento("aniversario_hoje");
       }
     }
 
@@ -2299,6 +2390,8 @@ pause
       );
     }
 
+    let somAniversarioClienteTocadoNaSessao = false;
+
     function renderizarClientesAniversario() {
       const container = document.getElementById("lista-clientes-aniversario");
       if (!container) return;
@@ -2308,8 +2401,15 @@ pause
         return;
       }
 
+      const hojeDDMM = hojeDDMMFormatado();
+      const temAniversarianteHoje = entries.some(([, c]) => c && c.aniversario === hojeDDMM);
+      if (temAniversarianteHoje && !somAniversarioClienteTocadoNaSessao) {
+        somAniversarioClienteTocadoNaSessao = true;
+        tocarSomEvento("aniversario_hoje");
+      }
+
       container.innerHTML = entries.map(([tel, c]) => `
-        <div class="bg-[#0D131D] p-3.5 rounded-xl border border-[#25334D] flex items-center justify-between gap-2">
+        <div class="bg-[#0D131D] p-3.5 rounded-xl border ${c.aniversario === hojeDDMM ? 'border-amber-400' : 'border-[#25334D]'} flex items-center justify-between gap-2">
           <div>
             <div class="font-extrabold text-white">${c.nome || "Cliente"} • <span class="text-amber-300">🎂 ${c.aniversario || "—"}</span></div>
             <div class="text-[11px] text-slate-400">Tel: ${c.telefone || tel} ${c.ultimoAniversarioEnviado ? `• Enviado: ${c.ultimoAniversarioEnviado}` : ""}</div>
@@ -2326,25 +2426,10 @@ pause
     let sireneInterval = null;
     let ultimoLogIdAlertado = "";
 
-    function tocarBipeAlerta() {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(880, ctx.currentTime);
-        gain.gain.setValueAtTime(0.25, ctx.currentTime);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.35);
-      } catch (_) {}
-    }
-
     function iniciarSirene() {
       if (sireneInterval) return;
-      tocarBipeAlerta();
-      sireneInterval = setInterval(tocarBipeAlerta, 2500);
+      tocarSomEvento("chamar_humano");
+      sireneInterval = setInterval(() => tocarSomEvento("chamar_humano"), 2800);
     }
 
     function pararSirene() {
@@ -2418,6 +2503,7 @@ pause
       estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
       ultimoQrDesenhado = "";
       ultimoLogIdAlertado = "";
+      somAniversarioClienteTocadoNaSessao = false;
 
       document.getElementById("visao-master").classList.add("hidden");
       document.getElementById("tela-bloqueio").classList.add("hidden");
@@ -2620,10 +2706,15 @@ pause
         document.getElementById("met-ocorrencias").innerText = m.ocorrencias || 0;
       });
 
+      let pedidosInicialCarregado = false;
+      const pedidosConhecidos = new Set();
+      const pixPagosNotificados = new Set();
+
       db.ref(`mom_clientes/${id}/pedidos`).limitToLast(25).on("value", (snap) => {
         const container = document.getElementById("lista-pedidos-loja");
         const val = snap.val();
         if (!val) {
+          pedidosInicialCarregado = true;
           container.innerHTML = `<p class="text-slate-500 text-sm">Nenhum pedido estruturado recebido ainda.</p>`;
           return;
         }
@@ -2632,8 +2723,20 @@ pause
         document.getElementById("badge-pedidos").classList.remove("hidden");
         container.innerHTML = "";
 
+        let somPedidoNovo = false;
+        let somPixConfirmado = false;
+
         itens.forEach(([pid, p]) => {
           const statusPix = p.statusPagamento || "NAO_PIX";
+          if (!pedidosConhecidos.has(pid)) {
+            pedidosConhecidos.add(pid);
+            if (pedidosInicialCarregado) somPedidoNovo = true;
+          }
+          if (statusPix === "PAGO" && !pixPagosNotificados.has(pid)) {
+            pixPagosNotificados.add(pid);
+            if (pedidosInicialCarregado) somPixConfirmado = true;
+          }
+
           let badgeStatus = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#1CC6FF]/20 text-[#1CC6FF]">Pagar na Entrega/Balcão</span>`;
           let btnConfirmarManual = "";
 
@@ -2668,6 +2771,13 @@ pause
             </div>
           `;
         });
+
+        pedidosInicialCarregado = true;
+        if (somPixConfirmado) {
+          tocarSomEvento("pix_pago");
+        } else if (somPedidoNovo) {
+          tocarSomEvento("novo_pedido");
+        }
       });
 
       db.ref(`mom_clientes/${id}/logs`).limitToLast(40).on("value", (snap) => {
