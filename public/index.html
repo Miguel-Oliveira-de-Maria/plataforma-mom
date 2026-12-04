@@ -3512,18 +3512,34 @@ ${pedido.resumo || ""}
         pctSync.innerText = "10%";
         barSync.style.width = "10%";
       }
+      const inicioSyncTs = Date.now();
       executarComProgresso("Enviando link para o robô", "Aguardando leitura do robô...", () =>
         Promise.all([
           db.ref(`mom_clientes/${lojaAtualId}/config/urlCardapioOnline`).set(urlAtual),
           db.ref(`mom_clientes/${lojaAtualId}/status/ultimaSyncOnline`).set({
             status: "processando",
             progresso: 10,
-            mensagem: "Aguardando o robô abrir o link...",
-            atualizadoEm: Date.now()
+            mensagem: "Aguardando o robô no PC receber o comando...",
+            atualizadoEm: inicioSyncTs
           }),
-          db.ref(`mom_clientes/${lojaAtualId}/comandos/forcarSyncOnline`).set(Date.now())
+          db.ref(`mom_clientes/${lojaAtualId}/comandos/forcarSyncOnline`).set(inicioSyncTs)
         ])
       );
+
+      setTimeout(() => {
+        if (!lojaAtualId) return;
+        db.ref(`mom_clientes/${lojaAtualId}/status/ultimaSyncOnline`).once("value", (snap) => {
+          const st = snap.val() || {};
+          if (st.status === "processando" && Number(st.progresso || 0) <= 10 && Number(st.atualizadoEm || 0) === inicioSyncTs) {
+            db.ref(`mom_clientes/${lojaAtualId}/status/ultimaSyncOnline`).set({
+              status: "erro",
+              progresso: 0,
+              mensagem: "O robô no PC não respondeu em 25s (verifique se o novo bot.js foi substituído e reiniciado no computador da loja).",
+              atualizadoEm: Date.now()
+            });
+          }
+        });
+      }, 25000);
     }
 
     function solicitarRenovacaoRapida() {
