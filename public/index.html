@@ -753,13 +753,22 @@
                 </label>
                 <input type="url" id="urlCardapioOnline" onchange="salvarConfigLoja(false, 'Atualizando URL do cardápio online')" placeholder="https://menufire.com.br/r/rei-da-brasa" value="https://menufire.com.br/r/rei-da-brasa" class="mom-input w-full p-2.5 rounded-lg text-xs" />
                 <div class="flex items-center justify-between">
-                  <button type="button" onclick="solicitarSync()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">
+                  <button type="button" id="btn-sincronizar-link" onclick="solicitarSync()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30 hover:bg-[#1CC6FF]/10 transition">
                     Sincronizar Link Agora
                   </button>
                   <label class="flex items-center gap-1.5 text-xs text-slate-300">
                     <input type="checkbox" id="chk-fechar-no-chat" onchange="salvarConfigLoja(false, 'Atualizando fechamento no chat')" class="accent-[#9D4EDD]" />
                     Fechar pedido no WhatsApp (sem link)
                   </label>
+                </div>
+                <div id="box-status-sync-online" class="hidden bg-[#141D2E] border border-[#25334D] rounded-lg p-2.5 space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span id="status-sync-online-texto" class="font-bold text-[#1CC6FF]">Aguardando robô...</span>
+                    <span id="status-sync-online-pct" class="font-mono font-bold text-slate-300">0%</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-[#0A0F18] rounded-full overflow-hidden">
+                    <div id="status-sync-online-barra" class="h-full bg-gradient-to-r from-[#1CC6FF] to-[#9D4EDD] transition-all duration-300" style="width: 0%"></div>
+                  </div>
                 </div>
               </div>
 
@@ -2617,6 +2626,31 @@ pause
               statusExtEl.innerText = `❌ ${ext.mensagem || "Erro ao extrair cardápio."}`;
             }
           }
+          const syncOnline = stVal.ultimaSyncOnline;
+          const boxSync = document.getElementById("box-status-sync-online");
+          const txtSync = document.getElementById("status-sync-online-texto");
+          const pctSync = document.getElementById("status-sync-online-pct");
+          const barSync = document.getElementById("status-sync-online-barra");
+          const btnSync = document.getElementById("btn-sincronizar-link");
+          if (syncOnline && boxSync && txtSync && pctSync && barSync) {
+            boxSync.classList.remove("hidden");
+            const pct = Number(syncOnline.progresso || 0);
+            pctSync.innerText = `${pct}%`;
+            barSync.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+            if (syncOnline.status === "processando") {
+              txtSync.className = "font-bold text-[#1CC6FF]";
+              txtSync.innerText = `⏳ ${syncOnline.mensagem || "Robô lendo cardápio online..."}`;
+              if (btnSync) btnSync.disabled = true;
+            } else if (syncOnline.status === "sucesso") {
+              txtSync.className = "font-bold text-emerald-400";
+              txtSync.innerText = `✅ ${syncOnline.mensagem || "Cardápio sincronizado!"}`;
+              if (btnSync) btnSync.disabled = false;
+            } else if (syncOnline.status === "erro") {
+              txtSync.className = "font-bold text-rose-400";
+              txtSync.innerText = `❌ ${syncOnline.mensagem || "Erro ao sincronizar link."}`;
+              if (btnSync) btnSync.disabled = false;
+            }
+          }
         }
         renderizarEstadoWhatsappNoPainel();
       });
@@ -3462,11 +3496,34 @@ ${pedido.resumo || ""}
 
     function solicitarSync() {
       if (!lojaAtualId) return;
-      executarComProgresso("Solicitando sincronização do link online", "Sincronização solicitada!", () =>
-        db.ref(`mom_clientes/${lojaAtualId}/comandos/forcarSyncOnline`).set(Date.now())
-      ).then(() => {
-        alert("Solicitação enviada! O robô vai sincronizar o cardápio online em instantes.");
-      });
+      const urlAtual = (document.getElementById("urlCardapioOnline").value || "").trim();
+      if (!urlAtual) {
+        alert("Digite o link do cardápio online antes de sincronizar.");
+        return;
+      }
+      const boxSync = document.getElementById("box-status-sync-online");
+      const txtSync = document.getElementById("status-sync-online-texto");
+      const pctSync = document.getElementById("status-sync-online-pct");
+      const barSync = document.getElementById("status-sync-online-barra");
+      if (boxSync && txtSync && pctSync && barSync) {
+        boxSync.classList.remove("hidden");
+        txtSync.className = "font-bold text-[#1CC6FF]";
+        txtSync.innerText = "⏳ Enviando link para o robô iniciar a leitura...";
+        pctSync.innerText = "10%";
+        barSync.style.width = "10%";
+      }
+      executarComProgresso("Enviando link para o robô", "Aguardando leitura do robô...", () =>
+        Promise.all([
+          db.ref(`mom_clientes/${lojaAtualId}/config/urlCardapioOnline`).set(urlAtual),
+          db.ref(`mom_clientes/${lojaAtualId}/status/ultimaSyncOnline`).set({
+            status: "processando",
+            progresso: 10,
+            mensagem: "Aguardando o robô abrir o link...",
+            atualizadoEm: Date.now()
+          }),
+          db.ref(`mom_clientes/${lojaAtualId}/comandos/forcarSyncOnline`).set(Date.now())
+        ])
+      );
     }
 
     function solicitarRenovacaoRapida() {
