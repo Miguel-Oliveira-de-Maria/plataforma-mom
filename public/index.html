@@ -774,7 +774,7 @@
                     Importar Arquivo
                   </button>
                 </div>
-                <p id="status-extracao-foto" class="text-[11px] text-slate-400">Aceita Foto (.jpg/.png), PDF, Excel (.xlsx/.xls/.csv) ou Word (.docx).</p>
+                <p id="status-extracao-foto" class="text-[11px] text-slate-400">Formatos aceitos: PDF, imagem, planilha ou documento • Tamanho máximo: 8 MB</p>
               </div>
 
               <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2">
@@ -1765,23 +1765,28 @@
           statusBadge = `<span class="px-2 py-0.5 rounded-full font-bold bg-amber-500/20 text-amber-300">Vence em ${diasRestantes}d (Aviso!)</span>`;
         }
 
+        const idEscFin = escaparHtml(id);
+        const nomeEscFin = escaparHtml(info.nome || id);
+        const planoEscFin = escaparHtml(info.plano || "pro");
+        const vencEscFin = escaparHtml(info.dataVencimento || "—");
+        const ultPgtoEscFin = escaparHtml(info.ultimoPagamento || "—");
         container.innerHTML += `
           <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <strong class="text-white text-sm">${info.nome || id}</strong>
+              <strong class="text-white text-sm">${nomeEscFin}</strong>
               ${statusBadge}
             </div>
             <div class="text-slate-400">
-              Plano: <strong class="text-[#1CC6FF] uppercase">${info.plano || "pro"}</strong>
+              Plano: <strong class="text-[#1CC6FF] uppercase">${planoEscFin}</strong>
               ${pct > 0 ? ` • Comissão: <strong>${pct}%</strong>` : ""}
-              <br>Vencimento: <strong>${info.dataVencimento || "—"}</strong> • Último pgto: <strong>${info.ultimoPagamento || "—"}</strong>
+              <br>Vencimento: <strong>${vencEscFin}</strong> • Último pgto: <strong>${ultPgtoEscFin}</strong>
               <br>Estimativa atual: <strong class="text-emerald-400">R$ ${valorCobrar.toFixed(2)}</strong>
             </div>
             <div class="flex flex-wrap gap-2 pt-1">
-              <button onclick="registrarPagamentoLoja('${id}')" class="px-2.5 py-1.5 rounded-lg font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              <button onclick="registrarPagamentoLoja('${idEscFin}')" class="px-2.5 py-1.5 rounded-lg font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                 ✓ Registrar Pgto (+30d)
               </button>
-              <button onclick="dispararAvisoVencimentoAgora('${id}')" class="px-2.5 py-1.5 rounded-lg font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              <button onclick="dispararAvisoVencimentoAgora('${idEscFin}')" class="px-2.5 py-1.5 rounded-lg font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">
                 ✉ Avisar Vencimento
               </button>
             </div>
@@ -1817,6 +1822,15 @@
       executarComProgresso("Concluindo chamado", "Chamado concluído!", () =>
         db.ref(`mom_suporte/chamados/${id}/resolvido`).set(true)
       );
+    }
+
+    function escaparHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     function renderizarTorreControleMaster() {
@@ -1875,10 +1889,15 @@
           badgeLicenca = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300">Vence em ${diasRestantes}d</span>`;
         }
 
-        const planoLabel = (info.plano || "pro").toUpperCase() + (Number(info.porcentagemPedido || 0) > 0 ? ` (${info.porcentagemPedido}%)` : "");
+        const idEsc = escaparHtml(id);
+        const nomeEsc = escaparHtml(info.nome || id);
+        const nomeIAEsc = escaparHtml(info.nomeIA || "Méllani");
+        const vencEsc = escaparHtml(info.dataVencimento || "—");
+        const emailsEsc = escaparHtml((info.emailsAutorizados || []).join(", ") || "Nenhum");
+        const planoLabel = escaparHtml((info.plano || "pro").toUpperCase() + (Number(info.porcentagemPedido || 0) > 0 ? ` (${info.porcentagemPedido}%)` : ""));
 
         const logoAvatar = info.logoBase64
-          ? `<img src="${info.logoBase64}" class="w-10 h-10 rounded-full object-cover border border-[#9D4EDD] shrink-0" />`
+          ? `<img src="${escaparHtml(info.logoBase64)}" class="w-10 h-10 rounded-full object-cover border border-[#9D4EDD] shrink-0" />`
           : "";
 
         grid.innerHTML += `
@@ -1888,15 +1907,15 @@
                 ${logoAvatar}
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <h3 class="text-base font-extrabold text-white">${info.nome || id}</h3>
+                    <h3 class="text-base font-extrabold text-white">${nomeEsc}</h3>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-500/20 text-purple-300">${planoLabel}</span>
                     ${badgeLicenca}
                   </div>
-                  <p class="text-xs text-slate-400 mt-0.5">ID: <code class="text-[#1CC6FF]">${id}</code> • IA: ${info.nomeIA || "Méllani"} • Vence: ${info.dataVencimento || "—"}</p>
-                  <p class="text-[11px] text-slate-500 truncate">E-mails: ${(info.emailsAutorizados || []).join(", ") || "Nenhum"}</p>
+                  <p class="text-xs text-slate-400 mt-0.5">ID: <code class="text-[#1CC6FF]">${idEsc}</code> • IA: ${nomeIAEsc} • Vence: ${vencEsc}</p>
+                  <p class="text-[11px] text-slate-500 truncate">E-mails: ${emailsEsc}</p>
                 </div>
               </div>
-              <button onclick="abrirPainelDaLoja('${id}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#1CC6FF] text-slate-950 hover:brightness-110 shrink-0">
+              <button onclick="abrirPainelDaLoja('${idEsc}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#1CC6FF] text-slate-950 hover:brightness-110 shrink-0">
                 Abrir Painel
               </button>
             </div>
@@ -1926,11 +1945,11 @@
                 <span class="${pcOnline ? 'text-emerald-400' : 'text-slate-500'} font-bold">● PC ${pcOnline ? 'Ativo' : 'Parado'}</span>
               </div>
               <div class="flex flex-wrap gap-1.5">
-                <button onclick="renovarMais30Dias('${id}')" class="px-2 py-1 rounded-lg font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">+30d</button>
-                <button onclick="editarLojaNoForm('${id}')" class="px-2 py-1 rounded-lg font-bold bg-slate-800 text-slate-200">Editar</button>
-                <button onclick="baixarInstaladorBat('${id}')" class="px-2 py-1 rounded-lg font-bold bg-purple-600/20 text-purple-300 border border-purple-500/30">⬇ .BAT</button>
-                <button onclick="forcarAtualizacaoBot('${id}')" class="px-2 py-1 rounded-lg font-bold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/30">↻ Atualizar</button>
-                <button onclick="alternarBloqueioLoja('${id}', ${!info.bloqueadoManual})" class="px-2 py-1 rounded-lg font-bold bg-rose-500/15 text-rose-300">
+                <button onclick="renovarMais30Dias('${idEsc}')" class="px-2 py-1 rounded-lg font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">+30d</button>
+                <button onclick="editarLojaNoForm('${idEsc}')" class="px-2 py-1 rounded-lg font-bold bg-slate-800 text-slate-200">Editar</button>
+                <button onclick="baixarInstaladorBat('${idEsc}')" class="px-2 py-1 rounded-lg font-bold bg-purple-600/20 text-purple-300 border border-purple-500/30">⬇ .BAT</button>
+                <button onclick="forcarAtualizacaoBot('${idEsc}')" class="px-2 py-1 rounded-lg font-bold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/30">↻ Atualizar</button>
+                <button onclick="alternarBloqueioLoja('${idEsc}', ${!info.bloqueadoManual})" class="px-2 py-1 rounded-lg font-bold bg-rose-500/15 text-rose-300">
                   ${info.bloqueadoManual ? 'Liberar' : 'Bloquear'}
                 </button>
               </div>
@@ -2584,6 +2603,20 @@ pause
           estadoWppLoja.status = stVal;
         } else if (stVal && typeof stVal === "object") {
           estadoWppLoja.status = stVal.status || estadoWppLoja.status;
+          const ext = stVal.ultimaExtracaoCardapio;
+          const statusExtEl = document.getElementById("status-extracao-foto");
+          if (ext && statusExtEl) {
+            if (ext.status === "processando") {
+              statusExtEl.className = "text-[11px] font-bold text-[#1CC6FF]";
+              statusExtEl.innerText = `⏳ ${ext.mensagem || "Extraindo cardápio com IA..."}`;
+            } else if (ext.status === "sucesso") {
+              statusExtEl.className = "text-[11px] font-bold text-emerald-400";
+              statusExtEl.innerText = `✅ ${ext.mensagem || "Cardápio extraído com sucesso!"}`;
+            } else if (ext.status === "erro") {
+              statusExtEl.className = "text-[11px] font-bold text-rose-400";
+              statusExtEl.innerText = `❌ ${ext.mensagem || "Erro ao extrair cardápio."}`;
+            }
+          }
         }
         renderizarEstadoWhatsappNoPainel();
       });
@@ -2936,6 +2969,14 @@ pause
       }
 
       const file = fileInput.files[0];
+      const MAX_BYTES = 8 * 1024 * 1024;
+      if (file.size > MAX_BYTES) {
+        statusEl.className = "text-[11px] font-bold text-rose-400";
+        statusEl.innerText = "Arquivo excede o limite de 8 MB. Comprima o PDF ou envie uma planilha/documento mais leve.";
+        alert("O arquivo selecionado ultrapassa o limite máximo de 8 MB.\n\nPor favor, comprima o PDF ou envie uma planilha/documento mais leve antes de importar.");
+        fileInput.value = "";
+        return;
+      }
       const nomeLower = file.name.toLowerCase();
 
       if (nomeLower.endsWith(".xlsx") || nomeLower.endsWith(".xls") || nomeLower.endsWith(".csv")) {
