@@ -343,6 +343,23 @@
         </div>
       </div>
 
+      <!-- ANIVERSÁRIO DOS DONOS DOS ESTABELECIMENTOS (TORRE MASTER) -->
+      <div class="mom-card rounded-2xl p-6 space-y-4 border border-purple-500/30">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-white">🎂 Aniversário dos Donos dos Estabelecimentos</h2>
+            <p class="text-xs text-slate-400">Veja os aniversários dos donos das unidades para você felicitar na data certa e salve/atualize as informações de cada responsável.</p>
+          </div>
+          <span id="badge-aniversario-donos-hoje" class="px-3 py-1 rounded-full text-xs font-extrabold bg-purple-500/20 text-purple-300 border border-purple-500/40">
+            0 aniversariando hoje
+          </span>
+        </div>
+
+        <div id="lista-aniversarios-donos-master" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <p class="text-slate-500">Nenhuma unidade cadastrada.</p>
+        </div>
+      </div>
+
       <div class="mom-card rounded-2xl p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -1007,7 +1024,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
               <div>
                 <h2 class="text-lg font-extrabold text-white">🎂 Clientes & Mensagem Automática de Aniversário</h2>
-                <p class="text-xs text-slate-400">Cadastre a data de aniversário do cliente (DD/MM) para o robô enviar parabéns automaticamente no dia.</p>
+                <p class="text-xs text-slate-400">A atendente pode perguntar no fim da conversa ou sugerir no dia seguinte, guardando a data (DD/MM) para parabenizar na data certa.</p>
               </div>
             </div>
 
@@ -1367,6 +1384,7 @@
         todasLojasCache = snap.val() || {};
         renderizarTorreControleMaster();
         renderizarModuloFinanceiroMaster();
+        renderizarAniversariosDonosMaster();
       });
 
       db.ref("mom_suporte/chamados").limitToLast(20).on("value", (snap) => {
@@ -1407,6 +1425,116 @@
       document.getElementById("visao-master").classList.remove("hidden");
       document.getElementById("header-badge-unidade").innerText = "Torre Master Admin";
       document.getElementById("header-subtitulo").innerText = "Controle Global de Planos, Financeiro & Suporte";
+      renderizarAniversariosDonosMaster();
+    }
+
+    function formatarDataDDMM(dataStr = "") {
+      const limpo = String(dataStr || "").trim();
+      const matchBR = limpo.match(/^(\d{2})\/(\d{2})(?:\/\d{4})?$/);
+      if (matchBR) return `${matchBR[1]}/${matchBR[2]}`;
+      const matchISO = limpo.match(/^\d{4}-(\d{2})-(\d{2})$/);
+      if (matchISO) return `${matchISO[2]}/${matchISO[1]}`;
+      return "";
+    }
+
+    function hojeDDMMFormatado() {
+      const agora = new Date();
+      const dia = String(agora.getDate()).padStart(2, "0");
+      const mes = String(agora.getMonth() + 1).padStart(2, "0");
+      return `${dia}/${mes}`;
+    }
+
+    function salvarAniversarioDono(lojaId) {
+      const inputData = document.getElementById(`aniv-dono-data-${lojaId}`);
+      const inputWpp = document.getElementById(`aniv-dono-wpp-${lojaId}`);
+      const ddmm = formatarDataDDMM(inputData ? inputData.value : "");
+      const wpp = String(inputWpp ? inputWpp.value : "").replace(/\D/g, "");
+
+      if (inputData && inputData.value.trim() && !ddmm) {
+        alert("Use o formato DD/MM (ex: 25/08).");
+        return;
+      }
+
+      executarComProgresso("Salvando aniversário do dono", "Aniversário do dono salvo!", () =>
+        db.ref(`mom_clientes/${lojaId}/info`).update({
+          aniversarioDono: ddmm,
+          whatsappDono: wpp
+        })
+      ).then(() => {
+        alert(`Dados do dono salvos para a unidade ${lojaId}!`);
+      });
+    }
+
+    function felicitarDonoWhatsApp(lojaId) {
+      const loja = todasLojasCache[lojaId] || {};
+      const info = loja.info || {};
+      const nomeLoja = info.nome || lojaId;
+      const wpp = String(info.whatsappDono || "").replace(/\D/g, "");
+      const msg = encodeURIComponent(
+        `Parabéns pelo seu aniversário e por toda a dedicação à frente da *${nomeLoja}*! 🎂🎉 Muita saúde, paz e ainda mais sucesso!`
+      );
+
+      if (wpp.length >= 10) {
+        const numeroIntl = wpp.startsWith("55") ? wpp : `55${wpp}`;
+        window.open(`https://wa.me/${numeroIntl}?text=${msg}`, "_blank");
+      } else {
+        alert(`Cadastre o WhatsApp do dono da unidade "${nomeLoja}" antes de abrir o WhatsApp direto.`);
+      }
+    }
+
+    function renderizarAniversariosDonosMaster() {
+      const container = document.getElementById("lista-aniversarios-donos-master");
+      const badgeHoje = document.getElementById("badge-aniversario-donos-hoje");
+      if (!container) return;
+
+      const ids = Object.keys(todasLojasCache);
+      if (ids.length === 0) return;
+
+      const hojeStr = hojeDDMMFormatado();
+      let qtdHoje = 0;
+      container.innerHTML = "";
+
+      ids.forEach((id) => {
+        const info = (todasLojasCache[id] && todasLojasCache[id].info) || {};
+        const aniv = formatarDataDDMM(info.aniversarioDono || "");
+        const wpp = info.whatsappDono || "";
+        const ehHoje = aniv && aniv === hojeStr;
+        if (ehHoje) qtdHoje++;
+
+        container.innerHTML += `
+          <div class="bg-[#0D131D] p-4 rounded-xl border ${ehHoje ? 'border-amber-400 bg-amber-500/10' : 'border-[#25334D]'} space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="text-white text-sm">${info.nome || id}</strong>
+              ${ehHoje
+                ? `<span class="px-2 py-0.5 rounded-full font-extrabold bg-amber-400 text-slate-950 animate-pulse">🎉 HOJE!</span>`
+                : `<span class="px-2 py-0.5 rounded-full font-bold bg-[#151D2B] text-[#1CC6FF]">${aniv || "Sem data"}</span>`
+              }
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">Data (DD/MM)</label>
+                <input type="text" id="aniv-dono-data-${id}" value="${aniv}" placeholder="Ex: 14/05" maxlength="5" class="mom-input w-full p-2 rounded-lg text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">WhatsApp Dono</label>
+                <input type="text" id="aniv-dono-wpp-${id}" value="${wpp}" placeholder="19999998888" class="mom-input w-full p-2 rounded-lg text-xs" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button type="button" onclick="salvarAniversarioDono('${id}')" class="px-3 py-1.5 rounded-lg font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">
+                Salvar Data
+              </button>
+              <button type="button" onclick="felicitarDonoWhatsApp('${id}')" class="px-3 py-1.5 rounded-lg font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                🎂 Felicitar no WPP
+              </button>
+            </div>
+          </div>
+        `;
+      });
+
+      if (badgeHoje) {
+        badgeHoje.innerText = `${qtdHoje} aniversariando hoje (${hojeStr})`;
+      }
     }
 
     function atualizarCamposPlanoMaster() {
