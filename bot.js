@@ -500,6 +500,95 @@ Não invente preços que não estejam legíveis. Se algo estiver ilegível, indi
   return (res.response && typeof res.response.text === "function" ? res.response.text() : "").trim();
 }
 
+async function sincronizarCardapioOnlineComPuppeteer(url) {
+  let puppeteerLib = null;
+  try {
+    puppeteerLib = require("puppeteer");
+  } catch (_) {
+    try {
+      puppeteerLib = require("whatsapp-web.js/node_modules/puppeteer");
+    } catch (e2) {
+      throw new Error("Puppeteer não encontrado no ambiente para abrir o link dinâmico.");
+    }
+  }
+
+  let browser = null;
+  try {
+    browser = await puppeteerLib.launch({
+      headless: true,
+      args: [
+        "--no-sandbox",
+        "--disable-setuid-sandbox",
+        "--disable-dev-shm-usage",
+        "--disable-gpu"
+      ]
+    });
+    const page = await browser.newPage();
+    await page.setUserAgent(
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    );
+    await page.setViewport({ width: 1280, height: 900 });
+    await page.goto(url, { waitUntil: "networkidle2", timeout: 35000 });
+
+    // Aguarda renderização SPA (MenuFire, Deeliv, Anota AI, etc.) e rola a página para carregar lazy items
+    await new Promise((r) => setTimeout(r, 4000));
+    await page.evaluate(async () => {
+      for (let i = 0; i < 6; i++) {
+        window.scrollBy(0, 700);
+        await new Promise((r) => setTimeout(r, 350));
+      }
+      window.scrollTo(0, 0);
+    });
+    await new Promise((r) => setTimeout(r, 1500));
+
+    const textoBruto = await page.evaluate(() => {
+      return (document.body && document.body.innerText) ? document.body.innerText : "";
+    });
+
+    const limpo = String(textoBruto || "")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0)
+      .join("\n")
+      .slice(0, 18000);
+
+    if (!limpo || limpo.length < 40) {
+      throw new Error("A página abriu, mas não retornou itens visíveis (pode exigir interação ou estar bloqueada).");
+    }
+
+    if (genAI) {
+      try {
+        const modelo = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+        const promptOrganizar = `
+Abaixo está o texto extraído diretamente da página de um cardápio online (${url}).
+Organize APENAS os produtos, categorias, descrições e preços reais encontrados no texto, no formato limpo:
+[CATEGORIA]
+Item — R$ 00,00 (descrição/observação)
+
+Ignore menus de navegação, botões de login, horários de rodapé ou textos institucionais irrelevantes. Nunca invente preços ou itens que não estejam no texto.
+
+TEXTO DA PÁGINA:
+${limpo}
+`.trim();
+        const res = await modelo.generateContent(promptOrganizar);
+        await incrementarMetrica("chamadasGemini", 1);
+        const organizado = (res.response && typeof res.response.text === "function" ? res.response.text() : "").trim();
+        if (organizado && organizado.length > 20) {
+          return organizado;
+        }
+      } catch (aiErr) {
+        console.warn("[SYNC ONLINE] Falha ao organizar com Gemini, usando texto limpo direto:", aiErr.message);
+      }
+    }
+
+    return limpo.slice(0, 8000);
+  } finally {
+    if (browser) {
+      try { await browser.close(); } catch (_) {}
+    }
+  }
+}
+
 // ============================================================================
 // 6. REGISTRO DE PEDIDOS, FOLLOW-UP E ANIVERSÁRIOS (CLIENTES)
 // ============================================================================
@@ -960,28 +1049,57 @@ function iniciarListenersFirebase() {
         await db.ref(`${BASE_PATH}/comandos/forcarSyncOnline`).set(0);
         const url = (estadoLoja.config?.urlCardapioOnline || "").trim();
         console.log("[COMANDO] Sincronização de link solicitada:", url || "(sem URL)");
-        if (url && typeof fetch === "function") {
-          try {
-            const resp = await fetch(url, { signal: AbortSignal.timeout(10000) });
-            if (resp.ok) {
-              const htmlTxt = await resp.text();
-              const textoLimpo = htmlTxt
-                .replace(/<script[\s\S]*?<\/script>/gi, " ")
-                .replace(/<style[\s\S]*?<\/style>/gi, " ")
-                .replace(/<[^>]+>/g, " ")
-                .replace(/&nbsp;/gi, " ")
-                .replace(/\s+/g, " ")
-                .trim()
-                .slice(0, 6000);
-              if (textoLimpo) {
-                await db.ref(`${BASE_PATH}/cardapio_online`).set(textoLimpo);
-                console.log("[SYNC ONLINE] Conteúdo sincronizado de:", url);
-              }
-            }
-          } catch (netErr) {
-            console.warn("[SYNC ONLINE] Não foi possível baixar o HTML diretamente:", netErr.message);
-          }
+
+        if (!url) {
+          await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
+            status: "erro",
+            progresso: 0,
+            mensagem: "Informe o link do cardápio online antes de sincronizar.",
+            atualizadoEm: Date.now()
+          });
+          return;
         }
+
+        await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
+          status: "processando",
+          progresso: 25,
+          mensagem: "Robô abrindo o link no navegador...",
+          atualizadoEm: Date.now()
+        });
+
+        await new Promise((r) => setTimeout(r, 400));
+        await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
+          status: "processando",
+          progresso: 60,
+          mensagem: "Carregando itens e preços da página...",
+          atualizadoEm: Date.now()
+        });
+
+        const conteudoExtraido = await sincronizarCardapioOnlineComPuppeteer(url);
+
+        await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
+          status: "processando",
+          progresso: 90,
+          mensagem: "Salvando cardápio sincronizado...",
+          atualizadoEm: Date.now()
+        });
+
+        await db.ref(`${BASE_PATH}/cardapio_online`).set(conteudoExtraido);
+        await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
+          status: "sucesso",
+          progresso: 100,
+          mensagem: `Cardápio sincronizado com sucesso às ${new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}! Já pode clicar em "Salvar Cardápio & Dados".`,
+          atualizadoEm: Date.now()
+        });
+        console.log("[SYNC ONLINE] Cardápio extraído com sucesso de:", url);
+      } catch (err) {
+        console.error("[SYNC ONLINE] Erro ao sincronizar link:", err.message);
+        await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
+          status: "erro",
+          progresso: 0,
+          mensagem: `Não foi possível ler o link automaticamente (${err.message}). Cole o texto manualmente ou importe foto/PDF.`,
+          atualizadoEm: Date.now()
+        });
       } finally {
         processandoComando = false;
       }
