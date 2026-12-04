@@ -401,6 +401,7 @@ ${pag.cupons || "Nenhum"}
 
 ATENDIMENTO HUMANO:
 - Possui atendente no WhatsApp: ${at.temAtendenteWhatsapp ? "Sim" : "Não"}
+- Tempo de pausa humana (quando acionado): ${Number(at.pausaHumanaMin || cfg.pausaHumanaMin || 20)} minutos
 - Horário do atendente: ${at.modoHorarioHumano === "horario_especifico" ? at.horarioHumano : "Mesmo horário da loja"}
 - Telefone alternativo: ${at.telefoneContato || "Não informado"}
 - Endereço alternativo: ${at.enderecoContato || "Não informado"}
@@ -924,13 +925,28 @@ function iniciarListenersFirebase() {
       try {
         const { mimeType, base64 } = cmds.extrairCardapioArquivo;
         console.log("[COMANDO] Extraindo cardápio de arquivo via Gemini...");
+        await db.ref(`${BASE_PATH}/status/ultimaExtracaoCardapio`).set({
+          status: "processando",
+          mensagem: "Lendo cardápio com IA...",
+          atualizadoEm: Date.now()
+        });
         const extraido = await extrairCardapioComGemini(mimeType || "application/pdf", base64);
         const atual = estadoLoja.cardapioLocal ? `${estadoLoja.cardapioLocal}\n\n${extraido}` : extraido;
         await db.ref(`${BASE_PATH}/cardapio_local`).set(atual.trim());
+        await db.ref(`${BASE_PATH}/status/ultimaExtracaoCardapio`).set({
+          status: "sucesso",
+          mensagem: "Cardápio extraído e salvo no cardápio local!",
+          atualizadoEm: Date.now()
+        });
         await db.ref(`${BASE_PATH}/comandos/extrairCardapioArquivo`).remove();
         console.log("[COMANDO] Cardápio extraído e salvo em cardapio_local.");
       } catch (err) {
         console.error("[COMANDO] Falha ao extrair cardápio:", err.message);
+        await db.ref(`${BASE_PATH}/status/ultimaExtracaoCardapio`).set({
+          status: "erro",
+          mensagem: err.message || "Falha ao extrair cardápio.",
+          atualizadoEm: Date.now()
+        });
         await db.ref(`${BASE_PATH}/comandos/extrairCardapioArquivo`).remove();
       } finally {
         processandoComando = false;
@@ -942,8 +958,52 @@ function iniciarListenersFirebase() {
       processandoComando = true;
       try {
         await db.ref(`${BASE_PATH}/comandos/forcarSyncOnline`).set(0);
-        const url = estadoLoja.config?.urlCardapioOnline || "";
+        const url = (estadoLoja.config?.urlCardapioOnline || "").trim();
         console.log("[COMANDO] Sincronização de link solicitada:", url || "(sem URL)");
+        if (url && typeof fetch === "function") {
+          try {
+            const resp = await fetch(url, { signal: AbortSignal.timeout(10000) });
+            if (resp.ok) {
+              const htmlTxt = await resp.text();
+              const textoLimpo = htmlTxt
+                .replace(/<script[\s\S]*?<\/script>/gi, " ")
+                .replace(/<style[\s\S]*?<\/style>/gi, " ")
+                .replace(/<[^>]+>/g, " ")
+                .replace(/&nbsp;/gi, " ")
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, 6000);
+              if (textoLimpo) {
+                await db.ref(`${BASE_PATH}/cardapio_online`).set(textoLimpo);
+                console.log("[SYNC ONLINE] Conteúdo sincronizado de:", url);
+              }
+            }
+          } catch (netErr) {
+            console.warn("[SYNC ONLINE] Não foi possível baixar o HTML diretamente:", netErr.message);
+          }
+        }
+      } finally {
+        processandoComando = false;
+      }
+      return;
+    }
+
+    if (cmds.dispararAvisoVencimento) {
+      processandoComando = true;
+      try {
+        await db.ref(`${BASE_PATH}/comandos/dispararAvisoVencimento`).set(0);
+        const destinoRaw = estadoLoja.info?.whatsappDono || estadoLoja.config?.atendimento?.telefoneContato || wppNumero || "";
+        const destinoLimpo = limparTelefone(destinoRaw);
+        const nomeLoja = estadoLoja.info?.nome || LOJA_ID;
+        const venc = estadoLoja.info?.dataVencimento || "em breve";
+        if (wppConectado && wppClient && destinoLimpo.length >= 10) {
+          const jid = destinoLimpo.startsWith("55") ? `${destinoLimpo}@c.us` : `55${destinoLimpo}@c.us`;
+          const msgAviso = `⚠️ Olá! Passando para lembrar que a assinatura MOM da unidade *${nomeLoja}* vence em *${venc}*. Fale com o suporte para renovar sem interrupção no atendimento.`;
+          await wppClient.sendMessage(jid, msgAviso);
+          console.log("[VENCIMENTO] Aviso enviado para:", destinoLimpo);
+        } else {
+          console.log("[VENCIMENTO] Comando processado (sem número válido ou WPP desconectado para envio direto).");
+        }
       } finally {
         processandoComando = false;
       }
