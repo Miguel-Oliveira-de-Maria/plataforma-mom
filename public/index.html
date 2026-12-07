@@ -234,7 +234,7 @@
         <div class="mom-card rounded-2xl p-5">
           <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Chamadas IA (Custo Técnico)</div>
           <div id="master-kpi-gemini" class="text-3xl font-black text-[#9D4EDD] mt-1">0</div>
-          <div id="master-kpi-gemini-sub" class="text-xs text-slate-400 mt-1">Requisições Gemini acumuladas</div>
+          <div id="master-kpi-gemini-sub" class="text-xs text-slate-400 mt-1">Requisições IA centralizadas</div>
         </div>
       </div>
 
@@ -307,7 +307,7 @@
         </div>
 
         <div class="mom-card rounded-2xl p-6 space-y-4">
-          <h2 class="text-lg font-extrabold text-white">Suporte & Relatórios MOM</h2>
+          <h2 class="text-lg font-extrabold text-white">Suporte & Backend Centralizado</h2>
           <div>
             <label class="block text-xs font-bold text-slate-300 mb-1">Seu WhatsApp de Suporte (DDI+DDD+Número)</label>
             <div class="flex gap-2">
@@ -316,12 +316,22 @@
             </div>
           </div>
 
+          <div class="space-y-2">
+            <label class="block text-xs font-bold text-slate-300">URL Backend IA Centralizado (.BAT)</label>
+            <input type="url" id="master-backend-url" placeholder="https://seu-backend-mom.onrender.com" class="mom-input w-full p-2.5 rounded-xl text-xs font-mono" />
+            <label class="block text-xs font-bold text-slate-300">Token do Backend (opcional)</label>
+            <input type="text" id="master-backend-token" placeholder="token-interno-mom" class="mom-input w-full p-2.5 rounded-xl text-xs font-mono" />
+            <button onclick="salvarConfigGlobalMaster()" class="w-full py-2 rounded-xl text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">
+              Salvar Endpoint do Servidor
+            </button>
+          </div>
+
           <div class="pt-2">
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Chamados Recebidos</span>
               <span id="badge-chamados-master" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300">0</span>
             </div>
-            <div id="lista-chamados-master" class="space-y-2 max-h-48 overflow-y-auto text-xs">
+            <div id="lista-chamados-master" class="space-y-2 max-h-40 overflow-y-auto text-xs">
               <p class="text-slate-500">Nenhum chamado pendente.</p>
             </div>
           </div>
@@ -1169,9 +1179,6 @@
     let bloqueioSyncCardapioAte = 0;
     let progressoHideTimer = null;
 
-    // ========================================================================
-    // SISTEMA DE SONS DEDICADOS POR AÇÃO (SEM DEPENDÊNCIA DE ARQUIVO EXTERNO)
-    // ========================================================================
     const TIPOS_SOM = ["novo_pedido", "pix_pago", "chamar_humano", "chamado_suporte", "aniversario_hoje"];
     let indiceTesteSom = 0;
 
@@ -1204,23 +1211,18 @@
         const ctx = new AudioCtx();
 
         if (tipo === "novo_pedido") {
-          // Campainha de cozinha / sino duplo brilhante
           agendarTom(ctx, { freq: 1046.5, tipo: "triangle", inicio: 0.0, duracao: 0.22, volume: 0.24 });
           agendarTom(ctx, { freq: 1318.5, tipo: "triangle", inicio: 0.18, duracao: 0.34, volume: 0.24 });
         } else if (tipo === "pix_pago") {
-          // Som tipo caixa registradora ("cha-ching" ascendente)
           agendarTom(ctx, { freq: 987.77, tipo: "sine", inicio: 0.0, duracao: 0.12, volume: 0.2 });
           agendarTom(ctx, { freq: 1567.98, tipo: "sine", inicio: 0.11, duracao: 0.38, volume: 0.24, slideTo: 1760 });
         } else if (tipo === "chamar_humano") {
-          // Campainha de aeroporto (ding-dong)
           agendarTom(ctx, { freq: 783.99, tipo: "sine", inicio: 0.0, duracao: 0.4, volume: 0.22 });
           agendarTom(ctx, { freq: 659.25, tipo: "sine", inicio: 0.34, duracao: 0.6, volume: 0.22 });
         } else if (tipo === "chamado_suporte") {
-          // Aviso administrativo grave-agudo
           agendarTom(ctx, { freq: 440, tipo: "sawtooth", inicio: 0.0, duracao: 0.18, volume: 0.1 });
           agendarTom(ctx, { freq: 659.25, tipo: "triangle", inicio: 0.16, duracao: 0.28, volume: 0.18 });
         } else if (tipo === "aniversario_hoje") {
-          // Acorde festivo curto de 3 notas subindo
           agendarTom(ctx, { freq: 523.25, tipo: "sine", inicio: 0.0, duracao: 0.18, volume: 0.18 });
           agendarTom(ctx, { freq: 659.25, tipo: "sine", inicio: 0.14, duracao: 0.18, volume: 0.18 });
           agendarTom(ctx, { freq: 783.99, tipo: "sine", inicio: 0.28, duracao: 0.34, volume: 0.2 });
@@ -1453,6 +1455,18 @@
 
       db.ref("mom_global/suporteWhatsapp").on("value", (snap) => {
         if (snap.exists()) document.getElementById("master-wpp-suporte").value = snap.val();
+      });
+
+      db.ref("mom_global/backendUrl").on("value", (snap) => {
+        if (snap.exists() && document.getElementById("master-backend-url")) {
+          document.getElementById("master-backend-url").value = snap.val();
+        }
+      });
+
+      db.ref("mom_global/backendToken").on("value", (snap) => {
+        if (snap.exists() && document.getElementById("master-backend-token")) {
+          document.getElementById("master-backend-token").value = snap.val();
+        }
       });
 
       db.ref("mom_global/diasAvisoVencimento").on("value", (snap) => {
@@ -1822,9 +1836,16 @@
 
     function salvarConfigGlobalMaster() {
       const wpp = document.getElementById("master-wpp-suporte").value.replace(/\D/g, "");
-      executarComProgresso("Salvando WhatsApp de suporte", "Suporte atualizado!", () =>
-        db.ref("mom_global/suporteWhatsapp").set(wpp)
-      ).then(() => alert("Número de suporte atualizado!"));
+      const backendUrl = (document.getElementById("master-backend-url")?.value || "").trim().replace(/\/+$/, "");
+      const backendToken = (document.getElementById("master-backend-token")?.value || "").trim();
+
+      executarComProgresso("Salvando configurações globais MOM", "Configurações globais salvas!", () =>
+        Promise.all([
+          db.ref("mom_global/suporteWhatsapp").set(wpp),
+          db.ref("mom_global/backendUrl").set(backendUrl),
+          db.ref("mom_global/backendToken").set(backendToken)
+        ])
+      ).then(() => alert("Configurações globais atualizadas!"));
     }
 
     function resolverChamado(id) {
@@ -1982,8 +2003,11 @@
       const nomeLoja = (loja.info && loja.info.nome) || lojaId;
       const nomeAtalhoLimpo = (`Painel MOM - ${nomeLoja}`).replace(/[<>:"/\\|?*]/g, "");
       const repoRaw = "https://raw.githubusercontent.com/Miguel-Oliveira-de-Maria/plataforma-mom/main";
+      const backendUrl = (document.getElementById("master-backend-url")?.value || "").trim().replace(/\/+$/, "");
+      const backendToken = (document.getElementById("master-backend-token")?.value || "").trim();
 
       const conteudoBat = `@echo off
+chcp 65001 >nul
 title Instalador Automatico MOM - ${nomeLoja}
 color 0B
 echo ========================================================
@@ -2017,7 +2041,9 @@ call npm install --omit=dev
 echo [5/5] Configurando inicializacao automatica e atalho do painel...
 set STARTUP=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup
 echo Set WshShell = CreateObject("WScript.Shell") > "%STARTUP%\\iniciar_mom.vbs"
-echo WshShell.Run "cmd /c cd /d C:\\MOM_Bot && node bot.js", 0, False >> "%STARTUP%\\iniciar_mom.vbs"
+echo WshShell.Environment("Process")("MOM_BACKEND_URL") = "${backendUrl}" >> "%STARTUP%\\iniciar_mom.vbs"
+echo WshShell.Environment("Process")("MOM_BACKEND_TOKEN") = "${backendToken}" >> "%STARTUP%\\iniciar_mom.vbs"
+echo WshShell.Run "cmd /c cd /d C:\\MOM_Bot && set MOM_BACKEND_URL=${backendUrl} && set MOM_BACKEND_TOKEN=${backendToken} && node bot.js", 0, False >> "%STARTUP%\\iniciar_mom.vbs"
 
 set "PAINEL_URL=https://plataforma-mom.web.app"
 set "NOME_ATALHO=${nomeAtalhoLimpo}"
@@ -2042,6 +2068,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
 
 echo.
 echo Iniciando atendimento MOM em segundo plano e abrindo painel...
+set "MOM_BACKEND_URL=${backendUrl}"
+set "MOM_BACKEND_TOKEN=${backendToken}"
 wscript.exe "%STARTUP%\\iniciar_mom.vbs"
 start "" "https://plataforma-mom.web.app"
 
