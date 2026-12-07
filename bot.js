@@ -7,9 +7,57 @@ const admin = require("firebase-admin");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
 // ============================================================================
+// 0. AUTO-CONFIGURAÇÃO LOCAL (.env E NAVEGADOR CHROME/EDGE NO WINDOWS)
+// ============================================================================
+function carregarEnvLocal(pastaBase) {
+  const envPath = path.join(pastaBase, ".env");
+  if (!fs.existsSync(envPath)) return;
+
+  try {
+    const linhas = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+    for (const linha of linhas) {
+      const limpa = linha.trim();
+      if (!limpa || limpa.startsWith("#")) continue;
+      const idx = limpa.indexOf("=");
+      if (idx === -1) continue;
+      const chave = limpa.slice(0, idx).trim();
+      const valor = limpa.slice(idx + 1).trim().replace(/^["']|["']$/g, "");
+      if (chave && !process.env[chave]) {
+        process.env[chave] = valor;
+      }
+    }
+  } catch (err) {
+    console.error("[AUTO-CONFIG] Falha ao ler .env:", err.message);
+  }
+}
+
+function resolverExecutavelNavegador() {
+  if (process.env.PUPPETEER_EXECUTABLE_PATH && fs.existsSync(process.env.PUPPETEER_EXECUTABLE_PATH)) {
+    return process.env.PUPPETEER_EXECUTABLE_PATH;
+  }
+
+  const candidatos = [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe") : "",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"
+  ].filter(Boolean);
+
+  const encontrado = candidatos.find((caminho) => fs.existsSync(caminho));
+  if (encontrado) {
+    process.env.PUPPETEER_EXECUTABLE_PATH = encontrado;
+    return encontrado;
+  }
+  return "";
+}
+
+// ============================================================================
 // 1. CONFIGURAÇÃO INICIAL (LOJA, FIREBASE E GEMINI)
 // ============================================================================
 const PASTA_BASE = __dirname;
+carregarEnvLocal(PASTA_BASE);
+const NAVEGADOR_DETECTADO = resolverExecutavelNavegador();
 
 function carregarLojaId() {
   const argIdx = process.argv.indexOf("--loja");
@@ -28,7 +76,7 @@ function carregarLojaId() {
       console.error("[ERRO] Falha ao ler loja.json:", err.message);
     }
   }
-  return "rei_da_brasa";
+  return "unidade_nao_configurada";
 }
 
 const LOJA_ID = carregarLojaId();
@@ -354,8 +402,8 @@ REGRAS DE ATENDIMENTO E VENDAS:
 2. Se um item constar como ESGOTADO ou estiver listado em "ITENS ESGOTADOS HOJE", avise com simpatia que acabou hoje e sugira alternativas disponíveis.
 3. Faça upsell leve e natural quando fizer sentido (ex.: bebida gelada ou acompanhamento), sem forçar.
 4. Quando o cliente quiser fechar pedido:
-   - Se "fecharPedidoNoChat" estiver ativo (ou se ele pedir para fechar direto no chat), colete: Nome, Itens e quantidades, Modalidade (Entrega ou Retirada/Balcão), Endereço/Bairro ou CEP (se for entrega), Forma de pagamento (${formasPag || "Pix, Cartão, Dinheiro"}) e Troco (se dinheiro).
-   - Quando todos os dados essenciais do pedido estiverem confirmados, inclua no final da resposta um bloco exatamente neste formato para o sistema registrar a comanda:
+  - Se "fecharPedidoNoChat" estiver ativo (ou se ele pedir para fechar direto no chat), colete: Nome, Itens e quantidades, Modalidade (Entrega ou Retirada/Balcão), Endereço/Bairro ou CEP (se for entrega), Forma de pagamento (${formasPag || "Pix, Cartão, Dinheiro"}) e Troco (se dinheiro).
+  - Quando todos os dados essenciais do pedido estiverem confirmados, inclua no final da resposta um bloco exatamente neste formato para o sistema registrar a comanda:
 [PEDIDO_ESTRUTURADO]
 Cliente: ...
 Telefone: ...
@@ -366,11 +414,11 @@ Troco: ...
 Endereco: ...
 TotalEstimado: 0.00
 [/PEDIDO_ESTRUTURADO]
-   - Se o cardápio online por link estiver ativo e "fecharPedidoNoChat" estiver desativado, você pode informar os itens/valores e compartilhar o link (${cfg.urlCardapioOnline || "não informado"}) quando ajudar o cliente a finalizar.
+- Se o cardápio online por link estiver ativo e "fecharPedidoNoChat" estiver desativado, você pode informar os itens/valores e compartilhar o link (${cfg.urlCardapioOnline || "não informado"}) quando ajudar o cliente a finalizar.
 5. Se o cliente pedir para falar com humano, fizer reclamação grave, tiver problema com pedido ou perguntar algo que você não sabe com certeza:
-   - Inclua no final da resposta a tag [CHAMAR_HUMANO]
-   - Se "temAtendenteWhatsapp" for verdadeiro, diga que vai chamar um atendente no WhatsApp e que a resposta pode levar alguns instantes.
-   - Se "temAtendenteWhatsapp" for falso, informe o telefone (${at.telefoneContato || cfg.infoEndereco || "telefone da loja"}) e o endereço (${at.enderecoContato || cfg.infoEndereco || "endereço da loja"}) para contato direto.
+- Inclua no final da resposta a tag [CHAMAR_HUMANO]
+  - Se "temAtendenteWhatsapp" for verdadeiro, diga que vai chamar um atendente no WhatsApp e que a resposta pode levar alguns instantes.
+  - Se "temAtendenteWhatsapp" for falso, informe o telefone (${at.telefoneContato || cfg.infoEndereco || "telefone da loja"}) e o endereço (${at.enderecoContato || cfg.infoEndereco || "endereço da loja"}) para contato direto.
 
 DADOS DA LOJA:
 - Nome da loja: ${nomeLoja}
@@ -514,9 +562,10 @@ async function sincronizarCardapioOnlineComPuppeteer(url) {
 
   let browser = null;
   const payloadsJsonCapturados = [];
+  const execPath = resolverExecutavelNavegador();
 
   const executarExtracaoLeve = async () => {
-    browser = await puppeteerLib.launch({
+    const launchOpts = {
       headless: true,
       args: [
         "--no-sandbox",
@@ -526,10 +575,14 @@ async function sincronizarCardapioOnlineComPuppeteer(url) {
         "--no-zygote",
         "--single-process"
       ]
-    });
+    };
+    if (execPath) {
+      launchOpts.executablePath = execPath;
+    }
+
+    browser = await puppeteerLib.launch(launchOpts);
     const page = await browser.newPage();
 
-    // Modo leve: bloqueia imagens, CSS, fontes e mídia para carregar em ~2-3s e poupar RAM
     await page.setRequestInterception(true);
     page.on("request", (req) => {
       const tipo = req.resourceType();
@@ -540,7 +593,6 @@ async function sincronizarCardapioOnlineComPuppeteer(url) {
       }
     });
 
-    // Intercepta chamadas XHR/Fetch internas do MenuFire que retornam JSON com produtos/preços
     page.on("response", async (resp) => {
       try {
         const ct = (resp.headers()["content-type"] || "").toLowerCase();
@@ -560,7 +612,6 @@ async function sincronizarCardapioOnlineComPuppeteer(url) {
     await page.setViewport({ width: 1280, height: 900 });
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 12000 });
 
-    // Aguarda renderização SPA/XHR e faz rolagem rápida
     await new Promise((r) => setTimeout(r, 2500));
     await page.evaluate(async () => {
       for (let i = 0; i < 4; i++) {
@@ -619,11 +670,10 @@ ${fonteBruta.slice(0, 18000)}
     return textoLimpo.slice(0, 8000);
   };
 
-  // Timeout rígido de 20 segundos para nunca travar o processo nem a fila do WhatsApp
   let timeoutId = null;
   const timeoutPromise = new Promise((_, reject) => {
     timeoutId = setTimeout(() => {
-      reject(new Error("Tempo limite excedido (20s) ao carregar o MenuFire. Mantido último cardápio salvo."));
+      reject(new Error("Tempo limite excedido (20s) ao carregar o cardápio online. Mantido último cardápio salvo."));
     }, 20000);
   });
 
@@ -698,7 +748,6 @@ function agendarSugestaoAniversarioDiaSeguinte(chatId, phone, contactName) {
   const jaTem = estadoLoja.clientes && estadoLoja.clientes[phone] && estadoLoja.clientes[phone].aniversario;
   if (jaTem) return;
 
-  // Sugere no dia seguinte (+24h) caso o cliente ainda não tenha deixado a data salva
   const timer = setTimeout(async () => {
     sugestaoAniversarioTimerPorChat.delete(chatId);
     if (!wppConectado || !wppClient) return;
@@ -1092,7 +1141,6 @@ function iniciarListenersFirebase() {
     }
 
     if (cmds.forcarSyncOnline) {
-      // Isolado: zera a flag imediatamente e executa em paralelo sem travar o loop de comandos nem o WhatsApp
       db.ref(`${BASE_PATH}/comandos/forcarSyncOnline`).set(0).catch(() => {});
       (async () => {
         try {
@@ -1112,7 +1160,7 @@ function iniciarListenersFirebase() {
           await db.ref(`${BASE_PATH}/status/ultimaSyncOnline`).set({
             status: "processando",
             progresso: 30,
-            mensagem: "Robô abrindo MenuFire em modo leve (sem imagens/CSS)...",
+            mensagem: "Robô abrindo cardápio online em modo leve (sem imagens/CSS)...",
             atualizadoEm: Date.now()
           });
 
@@ -1194,21 +1242,27 @@ function iniciarListenersFirebase() {
 function iniciarWhatsApp() {
   wppConectado = false;
   wppQrAtual = "";
+  const execPath = resolverExecutavelNavegador();
+
+  const puppeteerConfig = {
+    headless: true,
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-gpu"
+    ]
+  };
+  if (execPath) {
+    puppeteerConfig.executablePath = execPath;
+  }
 
   wppClient = new Client({
     authStrategy: new LocalAuth({
       clientId: `mom-${LOJA_ID}`,
       dataPath: path.join(PASTA_BASE, ".wwebjs_auth")
     }),
-    puppeteer: {
-      headless: true,
-      args: [
-        "--no-sandbox",
-        "--disable-setuid-sandbox",
-        "--disable-dev-shm-usage",
-        "--disable-gpu"
-      ]
-    }
+    puppeteer: puppeteerConfig
   });
 
   wppClient.on("qr", async (qr) => {
@@ -1283,6 +1337,7 @@ function iniciarLoopsBackground() {
 console.log(`====================================================`);
 console.log(`  MOM BOT INICIANDO | Unidade: ${LOJA_ID}`);
 console.log(`  Gemini configurado: ${GEMINI_API_KEY ? "SIM" : "NÃO (defina GEMINI_API_KEY)"}`);
+console.log(`  Navegador Puppeteer: ${NAVEGADOR_DETECTADO || "Padrão do Puppeteer"}`);
 console.log(`====================================================`);
 
 iniciarListenersFirebase();
