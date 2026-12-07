@@ -470,8 +470,9 @@ ${catalogo || "Cardápio ainda não cadastrado."}
 async function gerarRespostaIA(chatId, textoUsuario, midiaAnexo = null) {
   if (!genAI) {
     return {
-      texto: "No momento estou sem a chave da inteligência artificial configurada no servidor. Vou encaminhar sua mensagem para a loja! [CHAMAR_HUMANO]",
-      chamarHumano: true
+      texto: "",
+      chamarHumano: true,
+      semChave: true
     };
   }
 
@@ -530,7 +531,8 @@ async function gerarRespostaIA(chatId, textoUsuario, midiaAnexo = null) {
   return {
     texto: respostaBruta || "Oi! Como posso te ajudar hoje?",
     chamarHumano,
-    pedidoExtraido
+    pedidoExtraido,
+    semChave: false
   };
 }
 
@@ -876,6 +878,8 @@ function enfileirarMensagemCliente(msg) {
 async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
   if (!wppClient || !wppConectado) return;
 
+  const nomeCliente = (contactName && String(contactName).trim()) || "Cliente";
+  const saudacaoNome = nomeCliente !== "Cliente" ? `${nomeCliente}, ` : "";
   const lojaStatus = verificarLojaAberta();
   const textos = [];
   let midiaAnexo = null;
@@ -900,13 +904,13 @@ async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
   }
 
   const perguntaConsolidada = textos.join(" | ") || (midiaAnexo ? "[Enviou áudio/mídia]" : "");
-  const dataSalvaAgora = await salvarAniversarioClienteSeInformado(phone, contactName, perguntaConsolidada);
+  const dataSalvaAgora = await salvarAniversarioClienteSeInformado(phone, nomeCliente, perguntaConsolidada);
 
   if (dataSalvaAgora && !lojaStatus.aberta) {
-    const confirmAniv = `Anotado direitinho! 🎂 Salvei seu aniversário no dia *${dataSalvaAgora}* para te mandar um parabéns especial quando chegar a data.`;
+    const confirmAniv = `Anotado direitinho, ${nomeCliente}! 🎂 Salvei seu aniversário no dia *${dataSalvaAgora}* para te mandar um parabéns especial quando chegar a data.`;
     await wppClient.sendMessage(chatId, confirmAniv);
     await registrarLog({
-      cliente: contactName,
+      cliente: nomeCliente,
       telefone: phone,
       pergunta: perguntaConsolidada,
       resposta: confirmAniv,
@@ -925,11 +929,11 @@ async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
       ? `Nosso horário previsto para hoje é das ${grade.inicio || "18:00"} às ${grade.fim || "23:00"}.`
       : "Hoje não temos atendimento aberto neste horário.";
 
-    const msgFechada = `Oi! Aqui é a ${nomeIA} da *${nomeLoja}*. 😊\nNo momento estamos fechados (${lojaStatus.motivo.replace(/_/g, " ")}). ${infoHora}\nAssim que abrirmos, você pode chamar por aqui!`;
+    const msgFechada = `Oi, ${nomeCliente}! Aqui é a ${nomeIA} da *${nomeLoja}*. 😊\nNo momento estamos fechados (${lojaStatus.motivo.replace(/_/g, " ")}). ${infoHora}\nAssim que abrirmos, você pode chamar por aqui!`;
 
     await wppClient.sendMessage(chatId, msgFechada);
     await registrarLog({
-      cliente: contactName,
+      cliente: nomeCliente,
       telefone: phone,
       pergunta: perguntaConsolidada,
       resposta: msgFechada,
@@ -941,15 +945,35 @@ async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
 
   try {
     const iaRes = await gerarRespostaIA(chatId, perguntaConsolidada, midiaAnexo);
+
+    const atCfg = estadoLoja.config?.atendimento || {};
+    const temHumanoWpp = atCfg.temAtendenteWhatsapp === true;
+    const pausaMin = Number(atCfg.pausaHumanaMin || estadoLoja.config?.pausaHumanaMin || 20);
+
+    if (iaRes.semChave) {
+      if (temHumanoWpp && atCfg.chamarHumanoAoFalhar !== false) {
+        pausaHumanaAtePorChat.set(chatId, Date.now() + pausaMin * 60000);
+      }
+      await registrarLog({
+        cliente: nomeCliente,
+        telefone: phone,
+        pergunta: perguntaConsolidada,
+        resposta: "[Encaminhado para atendimento humano — resposta automática ao cliente suprimida]",
+        ocorrencia: true,
+        alertaSonoro: atCfg.alertaSonoroHumano !== false
+      });
+      return;
+    }
+
     await incrementarMetrica("chamadasGemini", 1);
 
     let textoFinal = iaRes.texto;
     if (dataSalvaAgora) {
-      textoFinal += `\n\n🎂 Anotei seu aniversário (*${dataSalvaAgora}*) para te mandar um parabéns especial na data!`;
+      textoFinal += `\n\n🎂 Anotei seu aniversário (*${dataSalvaAgora}*), ${nomeCliente}, para te mandar um parabéns especial na data!`;
     }
 
     if (iaRes.pedidoExtraido) {
-      const pedidoObj = parsePedidoEstruturado(iaRes.pedidoExtraido, contactName, phone);
+      const pedidoObj = parsePedidoEstruturado(iaRes.pedidoExtraido, nomeCliente, phone);
       await db.ref(`${BASE_PATH}/pedidos`).push(pedidoObj);
       await incrementarMetrica("linksEnviados", 1);
       if (followUpTimerPorChat.has(chatId)) {
@@ -963,7 +987,7 @@ async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
       );
       if (!jaTemAniv) {
         textoFinal += `\n\nAh, e se quiser me contar seu aniversário (dia e mês, ex: 25/08) para eu te mandar um parabéns especial na data, é só responder por aqui! 🎂`;
-        agendarSugestaoAniversarioDiaSeguinte(chatId, phone, contactName);
+        agendarSugestaoAniversarioDiaSeguinte(chatId, phone, nomeCliente);
       }
     } else if (!dataSalvaAgora) {
       agendarFollowUpCarrinho(chatId, phone);
@@ -971,16 +995,12 @@ async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
 
     await wppClient.sendMessage(chatId, textoFinal);
 
-    const atCfg = estadoLoja.config?.atendimento || {};
-    const temHumanoWpp = atCfg.temAtendenteWhatsapp === true;
-    const pausaMin = Number(atCfg.pausaHumanaMin || estadoLoja.config?.pausaHumanaMin || 20);
-
     if (iaRes.chamarHumano && temHumanoWpp && atCfg.chamarHumanoAoFalhar !== false) {
       pausaHumanaAtePorChat.set(chatId, Date.now() + pausaMin * 60000);
     }
 
     await registrarLog({
-      cliente: contactName,
+      cliente: nomeCliente,
       telefone: phone,
       pergunta: perguntaConsolidada,
       resposta: textoFinal,
@@ -989,10 +1009,13 @@ async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
     });
   } catch (err) {
     console.error("[GEMINI] Erro:", err.message);
-    const fallbackMsg = "Desculpe, tive uma instabilidade agora. Vou registrar para nossa equipe te atender!";
+    const telLoja = estadoLoja.config?.atendimento?.telefoneContato || estadoLoja.config?.infoEndereco || "";
+    const fallbackMsg = telLoja
+      ? `${saudacaoNome.charAt(0).toUpperCase() + saudacaoNome.slice(1)}no momento estamos indisponíveis por aqui. Para falar com a gente, entre em contato pelo telefone ou chamada: ${telLoja}.`
+      : `${saudacaoNome.charAt(0).toUpperCase() + saudacaoNome.slice(1)}no momento estamos indisponíveis por aqui. Por favor, entre em contato conosco por telefone ou chamada.`;
     await wppClient.sendMessage(chatId, fallbackMsg);
     await registrarLog({
-      cliente: contactName,
+      cliente: nomeCliente,
       telefone: phone,
       pergunta: perguntaConsolidada,
       resposta: fallbackMsg,
