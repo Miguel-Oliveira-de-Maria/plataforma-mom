@@ -62,7 +62,8 @@ const NAVEGADOR_DETECTADO = resolverExecutavelNavegador();
 function carregarLojaId() {
   const argIdx = process.argv.indexOf("--loja");
   if (argIdx !== -1 && process.argv[argIdx + 1]) {
-    return String(process.argv[argIdx + 1]).trim();
+    const idArg = String(process.argv[argIdx + 1]).trim();
+    if (idArg) return idArg;
   }
   if (process.env.MOM_LOJA_ID && String(process.env.MOM_LOJA_ID).trim()) {
     return String(process.env.MOM_LOJA_ID).trim();
@@ -71,12 +72,16 @@ function carregarLojaId() {
   if (fs.existsSync(lojaJsonPath)) {
     try {
       const raw = JSON.parse(fs.readFileSync(lojaJsonPath, "utf8"));
-      if (raw && raw.lojaId) return String(raw.lojaId).trim();
+      if (raw && raw.lojaId && String(raw.lojaId).trim()) {
+        return String(raw.lojaId).trim();
+      }
     } catch (err) {
-      console.error("[ERRO] Falha ao ler loja.json:", err.message);
+      throw new Error(`Falha ao ler loja.json em ${lojaJsonPath}: ${err.message}`);
     }
   }
-  return "unidade_nao_configurada";
+  throw new Error(
+    "Unidade (lojaId) não informada. Configure loja.json na pasta do bot, passe --loja <id> ou defina MOM_LOJA_ID."
+  );
 }
 
 const LOJA_ID = carregarLojaId();
