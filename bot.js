@@ -4,32 +4,13 @@ const { exec } = require("child_process");
 const { Client, LocalAuth } = require("whatsapp-web.js");
 const qrcodeTerminal = require("qrcode-terminal");
 const admin = require("firebase-admin");
-const { GoogleGenerativeAI } = require("@google/generative-ai");
 
 // ============================================================================
-// 0. AUTO-CONFIGURAÇÃO LOCAL (.env E NAVEGADOR CHROME/EDGE NO WINDOWS)
+// 0. CONFIGURAÇÃO DO BACKEND CENTRALIZADO E NAVEGADOR LOCAL
 // ============================================================================
-function carregarEnvLocal(pastaBase) {
-  const envPath = path.join(pastaBase, ".env");
-  if (!fs.existsSync(envPath)) return;
-
-  try {
-    const linhas = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
-    for (const linha of linhas) {
-      const limpa = linha.trim();
-      if (!limpa || limpa.startsWith("#")) continue;
-      const idx = limpa.indexOf("=");
-      if (idx === -1) continue;
-      const chave = limpa.slice(0, idx).trim();
-      const valor = limpa.slice(idx + 1).trim().replace(/^["']|["']$/g, "");
-      if (chave && !process.env[chave]) {
-        process.env[chave] = valor;
-      }
-    }
-  } catch (err) {
-    console.error("[AUTO-CONFIG] Falha ao ler .env:", err.message);
-  }
-}
+const PASTA_BASE = __dirname;
+const BACKEND_API_URL = (process.env.MOM_BACKEND_URL || "").trim().replace(/\/+$/, "");
+const BACKEND_TOKEN = (process.env.MOM_BACKEND_TOKEN || "").trim();
 
 function resolverExecutavelNavegador() {
   if (process.env.PUPPETEER_EXECUTABLE_PATH && fs.existsSync(process.env.PUPPETEER_EXECUTABLE_PATH)) {
@@ -52,13 +33,11 @@ function resolverExecutavelNavegador() {
   return "";
 }
 
-// ============================================================================
-// 1. CONFIGURAÇÃO INICIAL (LOJA, FIREBASE E GEMINI)
-// ============================================================================
-const PASTA_BASE = __dirname;
-carregarEnvLocal(PASTA_BASE);
 const NAVEGADOR_DETECTADO = resolverExecutavelNavegador();
 
+// ============================================================================
+// 1. IDENTIFICAÇÃO OBRIGATÓRIA DA UNIDADE (SEM FALLBACK DE OUTRA LOJA)
+// ============================================================================
 function carregarLojaId() {
   const argIdx = process.argv.indexOf("--loja");
   if (argIdx !== -1 && process.argv[argIdx + 1]) {
@@ -87,31 +66,14 @@ function carregarLojaId() {
 const LOJA_ID = carregarLojaId();
 const BASE_PATH = `mom_clientes/${LOJA_ID}`;
 
-const serviceAccountPath = path.join(PASTA_BASE, "serviceAccountKey.json");
 if (!admin.apps.length) {
-  if (fs.existsSync(serviceAccountPath)) {
-    const serviceAccount = require(serviceAccountPath);
-    admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
-      databaseURL: process.env.FIREBASE_DB_URL || "https://plataforma-mom-default-rtdb.firebaseio.com"
-    });
-  } else if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
-    const parsed = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
-    admin.initializeApp({
-      credential: admin.credential.cert(parsed),
-      databaseURL: process.env.FIREBASE_DB_URL || "https://plataforma-mom-default-rtdb.firebaseio.com"
-    });
-  } else {
-    admin.initializeApp({
-      credential: admin.credential.applicationDefault(),
-      databaseURL: process.env.FIREBASE_DB_URL || "https://plataforma-mom-default-rtdb.firebaseio.com"
-    });
-  }
+  admin.initializeApp({
+    credential: admin.credential.applicationDefault(),
+    databaseURL: process.env.FIREBASE_DB_URL || "https://plataforma-mom-default-rtdb.firebaseio.com"
+  });
 }
 
 const db = admin.database();
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
-const genAI = GEMINI_API_KEY ? new GoogleGenerativeAI(GEMINI_API_KEY) : null;
 
 // ============================================================================
 // 2. ESTADO EM MEMÓRIA DA UNIDADE
@@ -347,7 +309,7 @@ async function registrarLog(dados) {
 }
 
 // ============================================================================
-// 4. MONTAGEM DO CONTEXTO DE CARDÁPIO, PRODUTOS, ENTREGA E PAGAMENTOS
+// 4. MONTAGEM DO CONTEXTO E CHAMADA CENTRALIZADA AO BACKEND (SEM CHAVE LOCAL)
 // ============================================================================
 function montarCatalogoTexto() {
   const partes = [];
@@ -464,11 +426,33 @@ ${catalogo || "Cardápio ainda não cadastrado."}
 `.trim();
 }
 
+async function chamarBackendMom(rota, payload) {
+  if (!BACKEND_API_URL) {
+    throw new Error("MOM_BACKEND_URL não configurado.");
+  }
+  const headers = { "Content-Type": "application/json" };
+  if (BACKEND_TOKEN) {
+    headers["x-mom-token"] = BACKEND_TOKEN;
+  }
+
+  const res = await fetch(`${BACKEND_API_URL}/${rota}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ lojaId: LOJA_ID, ...payload })
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Backend respondeu ${res.status}: ${errText || res.statusText}`);
+  }
+  return res.json();
+}
+
 // ============================================================================
-// 5. CHAMADA AO GEMINI (TEXTO, ÁUDIO E ARQUIVOS/PDF/IMAGEM)
+// 5. GERAÇÃO DE RESPOSTA VIA SERVIDOR E EXTRAÇÃO DE CARDÁPIO
 // ============================================================================
 async function gerarRespostaIA(chatId, textoUsuario, midiaAnexo = null) {
-  if (!genAI) {
+  if (!BACKEND_API_URL) {
     return {
       texto: "",
       chamarHumano: true,
@@ -476,42 +460,25 @@ async function gerarRespostaIA(chatId, textoUsuario, midiaAnexo = null) {
     };
   }
 
-  const modelo = genAI.getGenerativeModel({
-    model: "gemini-2.5-flash",
-    systemInstruction: montarSystemPrompt()
+  const historico = (historicoConversaPorChat.get(chatId) || []).slice(-8);
+  const data = await chamarBackendMom("chat", {
+    chatId,
+    systemInstruction: montarSystemPrompt(),
+    historico,
+    textoUsuario,
+    midiaAnexo
   });
 
-  const historico = historicoConversaPorChat.get(chatId) || [];
-  const contents = [];
-
-  for (const h of historico.slice(-8)) {
-    contents.push({
-      role: h.role === "model" ? "model" : "user",
-      parts: [{ text: h.text }]
-    });
+  if (data && data.semChave) {
+    return {
+      texto: "",
+      chamarHumano: true,
+      semChave: true
+    };
   }
 
-  const userParts = [];
-  if (midiaAnexo && midiaAnexo.base64 && midiaAnexo.mimeType) {
-    userParts.push({
-      inlineData: {
-        data: midiaAnexo.base64,
-        mimeType: midiaAnexo.mimeType
-      }
-    });
-  }
-  userParts.push({
-    text: textoUsuario || (midiaAnexo ? "O cliente enviou uma mídia/áudio. Entenda e responda de acordo com as regras da loja." : "Olá")
-  });
-
-  contents.push({ role: "user", parts: userParts });
-
-  const result = await modelo.generateContent({ contents });
-  let respostaBruta = (result.response && typeof result.response.text === "function"
-    ? result.response.text()
-    : "") || "";
-
-  const chamarHumano = respostaBruta.includes("[CHAMAR_HUMANO]");
+  let respostaBruta = String((data && data.resposta) || "").trim();
+  const chamarHumano = respostaBruta.includes("[CHAMAR_HUMANO]") || !!(data && data.chamarHumano);
   respostaBruta = respostaBruta.replace(/\[CHAMAR_HUMANO\]/g, "").trim();
 
   const matchPedido = respostaBruta.match(/\[PEDIDO_ESTRUTURADO\]([\s\S]*?)\[\/PEDIDO_ESTRUTURADO\]/i);
@@ -536,23 +503,10 @@ async function gerarRespostaIA(chatId, textoUsuario, midiaAnexo = null) {
   };
 }
 
-async function extrairCardapioComGemini(mimeType, base64) {
-  if (!genAI) {
-    throw new Error("GEMINI_API_KEY não configurada no ambiente do bot.");
-  }
-  const modelo = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-  const prompt = `
-Extraia todos os produtos, descrições, tamanhos e preços deste cardápio de forma clara e organizada, uma linha por item, no formato:
-Item — R$ 00,00 (observação se houver)
-Não invente preços que não estejam legíveis. Se algo estiver ilegível, indique [ilegível].
-`.trim();
-
-  const res = await modelo.generateContent([
-    { inlineData: { mimeType, data: base64 } },
-    { text: prompt }
-  ]);
+async function extrairCardapioComBackend(mimeType, base64) {
+  const data = await chamarBackendMom("extrair-cardapio", { mimeType, base64 });
   await incrementarMetrica("chamadasGemini", 1);
-  return (res.response && typeof res.response.text === "function" ? res.response.text() : "").trim();
+  return String((data && data.texto) || "").trim();
 }
 
 async function sincronizarCardapioOnlineComPuppeteer(url) {
@@ -649,28 +603,19 @@ async function sincronizarCardapioOnlineComPuppeteer(url) {
       throw new Error("A página abriu, mas não retornou itens visíveis.");
     }
 
-    if (genAI) {
+    if (BACKEND_API_URL) {
       try {
-        const modelo = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-        const promptOrganizar = `
-Abaixo estão os dados capturados diretamente do cardápio online (${url}).
-Organize APENAS os produtos, categorias, descrições e preços reais encontrados, no formato limpo:
-[CATEGORIA]
-Item — R$ 00,00 (descrição/observação)
-
-Ignore menus de navegação, botões de login, horários de rodapé, IDs técnicos ou campos internos. Nunca invente preços ou itens que não estejam nos dados.
-
-DADOS CAPTURADOS:
-${fonteBruta.slice(0, 18000)}
-`.trim();
-        const res = await modelo.generateContent(promptOrganizar);
+        const resOrganizar = await chamarBackendMom("organizar-cardapio", {
+          url,
+          fonteBruta: fonteBruta.slice(0, 18000)
+        });
         await incrementarMetrica("chamadasGemini", 1);
-        const organizado = (res.response && typeof res.response.text === "function" ? res.response.text() : "").trim();
+        const organizado = String((resOrganizar && resOrganizar.texto) || "").trim();
         if (organizado && organizado.length > 20) {
           return organizado;
         }
       } catch (aiErr) {
-        console.warn("[SYNC ONLINE] Falha ao organizar com Gemini, usando texto limpo direto:", aiErr.message);
+        console.warn("[SYNC ONLINE] Falha ao organizar no servidor, usando texto limpo direto:", aiErr.message);
       }
     }
 
@@ -1008,7 +953,7 @@ async function processarLoteMensagens(chatId, contactName, phone, mensagens) {
       alertaSonoro: iaRes.chamarHumano && temHumanoWpp && (atCfg.alertaSonoroHumano !== false)
     });
   } catch (err) {
-    console.error("[GEMINI] Erro:", err.message);
+    console.error("[IA SERVIDOR] Erro:", err.message);
     const telLoja = estadoLoja.config?.atendimento?.telefoneContato || estadoLoja.config?.infoEndereco || "";
     const fallbackMsg = telLoja
       ? `${saudacaoNome.charAt(0).toUpperCase() + saudacaoNome.slice(1)}no momento estamos indisponíveis por aqui. Para falar com a gente, entre em contato pelo telefone ou chamada: ${telLoja}.`
@@ -1138,13 +1083,13 @@ function iniciarListenersFirebase() {
       processandoComando = true;
       try {
         const { mimeType, base64 } = cmds.extrairCardapioArquivo;
-        console.log("[COMANDO] Extraindo cardápio de arquivo via Gemini...");
+        console.log("[COMANDO] Extraindo cardápio de arquivo via servidor...");
         await db.ref(`${BASE_PATH}/status/ultimaExtracaoCardapio`).set({
           status: "processando",
           mensagem: "Lendo cardápio com IA...",
           atualizadoEm: Date.now()
         });
-        const extraido = await extrairCardapioComGemini(mimeType || "application/pdf", base64);
+        const extraido = await extrairCardapioComBackend(mimeType || "application/pdf", base64);
         const atual = estadoLoja.cardapioLocal ? `${estadoLoja.cardapioLocal}\n\n${extraido}` : extraido;
         await db.ref(`${BASE_PATH}/cardapio_local`).set(atual.trim());
         await db.ref(`${BASE_PATH}/status/ultimaExtracaoCardapio`).set({
@@ -1364,7 +1309,7 @@ function iniciarLoopsBackground() {
 // ============================================================================
 console.log(`====================================================`);
 console.log(`  MOM BOT INICIANDO | Unidade: ${LOJA_ID}`);
-console.log(`  Gemini configurado: ${GEMINI_API_KEY ? "SIM" : "NÃO (defina GEMINI_API_KEY)"}`);
+console.log(`  Backend IA centralizado: ${BACKEND_API_URL ? "SIM" : "NÃO (configure MOM_BACKEND_URL)"}`);
 console.log(`  Navegador Puppeteer: ${NAVEGADOR_DETECTADO || "Padrão do Puppeteer"}`);
 console.log(`====================================================`);
 
