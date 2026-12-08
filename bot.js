@@ -5,12 +5,21 @@ const { Client, LocalAuth } = require("whatsapp-web.js");
 const qrcodeTerminal = require("qrcode-terminal");
 const admin = require("firebase-admin");
 
+// Carrega .env se o pacote dotenv estiver disponível na pasta do bot
+try {
+  require("dotenv").config();
+} catch (_) {}
+
 // ============================================================================
 // 0. CONFIGURAÇÃO DO BACKEND CENTRALIZADO E NAVEGADOR LOCAL
 // ============================================================================
 const PASTA_BASE = __dirname;
-const BACKEND_API_URL = (process.env.MOM_BACKEND_URL || "").trim().replace(/\/+$/, "");
+const DEFAULT_BACKEND_URL = "https://mom-backend-01af.onrender.com";
+const BACKEND_API_URL = (process.env.MOM_BACKEND_URL || DEFAULT_BACKEND_URL)
+  .trim()
+  .replace(/\/+$/, "");
 const BACKEND_TOKEN = (process.env.MOM_BACKEND_TOKEN || "").trim();
+const INTERVALO_KEEPALIVE_MS = 12 * 60 * 1000; // 12 minutos
 
 function resolverExecutavelNavegador() {
   if (process.env.PUPPETEER_EXECUTABLE_PATH && fs.existsSync(process.env.PUPPETEER_EXECUTABLE_PATH)) {
@@ -20,7 +29,9 @@ function resolverExecutavelNavegador() {
   const candidatos = [
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
     "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-    process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe") : "",
+    process.env.LOCALAPPDATA
+      ? path.join(process.env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe")
+      : "",
     "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
     "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"
   ].filter(Boolean);
@@ -66,9 +77,30 @@ function carregarLojaId() {
 const LOJA_ID = carregarLojaId();
 const BASE_PATH = `mom_clientes/${LOJA_ID}`;
 
+function resolverCredencialFirebase() {
+  if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    try {
+      const parsed = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+      return admin.credential.cert(parsed);
+    } catch (err) {
+      console.warn("[FIREBASE] FIREBASE_SERVICE_ACCOUNT_JSON inválido, tentando fallback:", err.message);
+    }
+  }
+  const keyPath = path.join(PASTA_BASE, "serviceAccountKey.json");
+  if (fs.existsSync(keyPath)) {
+    try {
+      const serviceAccount = require(keyPath);
+      return admin.credential.cert(serviceAccount);
+    } catch (err) {
+      console.warn("[FIREBASE] Falha ao ler serviceAccountKey.json local, usando applicationDefault:", err.message);
+    }
+  }
+  return admin.credential.applicationDefault();
+}
+
 if (!admin.apps.length) {
   admin.initializeApp({
-    credential: admin.credential.applicationDefault(),
+    credential: resolverCredencialFirebase(),
     databaseURL: process.env.FIREBASE_DB_URL || "https://plataforma-mom-default-rtdb.firebaseio.com"
   });
 }
@@ -162,9 +194,11 @@ let wppConectado = false;
 let wppNumero = "";
 let wppQrAtual = "";
 let processandoComando = false;
+let ultimoEstadoLojaAberta = null;
+let keepAliveIntervalId = null;
 
 // ============================================================================
-// 3. UTILITÁRIOS DE TEMPO, HORÁRIO, ANIVERSÁRIO E REGISTRO
+// 3. UTILITÁRIOS DE TEMPO, HORÁRIO, ANIVERSÁRIO E KEEP-ALIVE DO RENDER
 // ============================================================================
 function horaFormatadaBR(date = new Date()) {
   return date.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
@@ -268,6 +302,70 @@ function verificarLojaAberta() {
     return { aberta: true, motivo: "grade_ativa" };
   }
   return { aberta: false, motivo: `fora_do_horario (${grade.inicio} às ${grade.fim})` };
+}
+
+async function pingarBackendHealth(motivo = "rotina") {
+  if (!BACKEND_API_URL) return;
+  const headers = {};
+  if (BACKEND_TOKEN) {
+    headers["x-mom-token"] = BACKEND_TOKEN;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const res = await fetch(`${BACKEND_API_URL}/health`, {
+      method: "GET",
+      headers,
+      signal: controller.signal
+    });
+    if (res.ok) {
+      console.log(`[KEEP-ALIVE] Backend acordado (${motivo}) -> ${BACKEND_API_URL}/health`);
+    } else {
+      console.warn(`[KEEP-ALIVE] Status ${res.status} (${motivo}) em ${BACKEND_API_URL}/health`);
+    }
+  } catch (err) {
+    console.log(`[KEEP-ALIVE] Acordando backend (${motivo})... (${err.message})`);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function avaliarEstadoLojaParaKeepAlive(origem = "atualizacao") {
+  const statusLoja = verificarLojaAberta();
+  const abertaAgora = Boolean(statusLoja.aberta);
+
+  if (ultimoEstadoLojaAberta === null) {
+    ultimoEstadoLojaAberta = abertaAgora;
+    if (abertaAgora) {
+      pingarBackendHealth(`inicio (${statusLoja.motivo})`);
+    } else {
+      console.log(`[KEEP-ALIVE] Loja fechada (${statusLoja.motivo}). Sem ping ativo para poupar horas.`);
+    }
+    return;
+  }
+
+  if (abertaAgora && !ultimoEstadoLojaAberta) {
+    pingarBackendHealth(`abertura da loja (${origem} / ${statusLoja.motivo})`);
+  } else if (!abertaAgora && ultimoEstadoLojaAberta) {
+    console.log(`[KEEP-ALIVE] Loja fechou (${statusLoja.motivo}). Pings automáticos pausados.`);
+  }
+
+  ultimoEstadoLojaAberta = abertaAgora;
+}
+
+function iniciarKeepAliveCondicional() {
+  if (keepAliveIntervalId) clearInterval(keepAliveIntervalId);
+  avaliarEstadoLojaParaKeepAlive("inicializacao");
+
+  keepAliveIntervalId = setInterval(() => {
+    const statusLoja = verificarLojaAberta();
+    ultimoEstadoLojaAberta = Boolean(statusLoja.aberta);
+    if (statusLoja.aberta) {
+      pingarBackendHealth(`intervalo 12min (${statusLoja.motivo})`);
+    }
+  }, INTERVALO_KEEPALIVE_MS);
 }
 
 function obterPrazosComDemanda() {
@@ -992,6 +1090,7 @@ function iniciarListenersFirebase() {
         pagamentos: { ...estadoLoja.config.pagamentos, ...(v.pagamentos || {}) },
         horarios: v.horarios || estadoLoja.config.horarios
       };
+      avaliarEstadoLojaParaKeepAlive("config");
     }
   });
 
@@ -1014,6 +1113,7 @@ function iniciarListenersFirebase() {
 
   db.ref(`${BASE_PATH}/status/dashboardHeartbeat`).on("value", (snap) => {
     estadoLoja.status.dashboardHeartbeat = Number(snap.val() || 0);
+    avaliarEstadoLojaParaKeepAlive("heartbeat");
   });
 
   db.ref(`${BASE_PATH}/pedidos`).on("child_changed", async (snap) => {
@@ -1273,6 +1373,7 @@ function iniciarWhatsApp() {
       numero: wppNumero
     });
 
+    avaliarEstadoLojaParaKeepAlive("whatsapp_ready");
     verificarAniversariantesDoDia().catch(() => {});
   });
 
@@ -1309,10 +1410,11 @@ function iniciarLoopsBackground() {
 // ============================================================================
 console.log(`====================================================`);
 console.log(`  MOM BOT INICIANDO | Unidade: ${LOJA_ID}`);
-console.log(`  Backend IA centralizado: ${BACKEND_API_URL ? "SIM" : "NÃO (configure MOM_BACKEND_URL)"}`);
+console.log(`  Backend IA centralizado: ${BACKEND_API_URL || "NÃO CONFIGURADO"}`);
 console.log(`  Navegador Puppeteer: ${NAVEGADOR_DETECTADO || "Padrão do Puppeteer"}`);
 console.log(`====================================================`);
 
 iniciarListenersFirebase();
+iniciarKeepAliveCondicional();
 iniciarWhatsApp();
 iniciarLoopsBackground();
