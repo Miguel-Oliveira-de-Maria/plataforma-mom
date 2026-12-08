@@ -559,9 +559,24 @@ async function gerarRespostaIA(chatId, textoUsuario, midiaAnexo = null) {
   }
 
   const historico = (historicoConversaPorChat.get(chatId) || []).slice(-8);
+  const systemPrompt = montarSystemPrompt();
+
+  const historicoFormatado = historico
+    .map((item) => `${item.role === "model" ? "Assistente" : "Cliente"}: ${item.text}`)
+    .join("\n");
+
+  const promptConsolidado = [
+    systemPrompt,
+    historicoFormatado ? `=== HISTÓRICO RECENTE ===\n${historicoFormatado}` : "",
+    `=== MENSAGEM ATUAL DO CLIENTE ===\n${textoUsuario || "[Mídia enviada]"}`
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
   const data = await chamarBackendMom("chat", {
     chatId,
-    systemInstruction: montarSystemPrompt(),
+    prompt: promptConsolidado,
+    systemInstruction: systemPrompt,
     historico,
     textoUsuario,
     midiaAnexo
@@ -574,6 +589,34 @@ async function gerarRespostaIA(chatId, textoUsuario, midiaAnexo = null) {
       semChave: true
     };
   }
+
+  const respostaRecebida =
+    (data && (data.resposta || data.reply || data.text || data.mensagem)) || "";
+  let respostaBruta = String(respostaRecebida).trim();
+  const chamarHumano = respostaBruta.includes("[CHAMAR_HUMANO]") || !!(data && data.chamarHumano);
+  respostaBruta = respostaBruta.replace(/\[CHAMAR_HUMANO\]/g, "").trim();
+
+  const matchPedido = respostaBruta.match(/\[PEDIDO_ESTRUTURADO\]([\s\S]*?)\[\/PEDIDO_ESTRUTURADO\]/i);
+  let pedidoExtraido = null;
+  if (matchPedido && matchPedido[1]) {
+    pedidoExtraido = matchPedido[1].trim();
+    respostaBruta = respostaBruta.replace(/\[PEDIDO_ESTRUTURADO\][\s\S]*?\[\/PEDIDO_ESTRUTURADO\]/gi, "").trim();
+  }
+
+  const novoHistorico = [
+    ...historico.slice(-10),
+    { role: "user", text: textoUsuario || "[Mídia enviada]" },
+    { role: "model", text: respostaBruta }
+  ];
+  historicoConversaPorChat.set(chatId, novoHistorico);
+
+  return {
+    texto: respostaBruta || "Oi! Como posso te ajudar hoje?",
+    chamarHumano,
+    pedidoExtraido,
+    semChave: false
+  };
+}
 
   let respostaBruta = String((data && data.resposta) || "").trim();
   const chamarHumano = respostaBruta.includes("[CHAMAR_HUMANO]") || !!(data && data.chamarHumano);
