@@ -44,7 +44,7 @@ app.post(["/api/chat", "/api/gerar", "/gerar", "/chat"], validarToken, async (re
       contents
     } = req.body || {};
 
-    const modelName = requestedModel || "gemini-2.5-flash";
+    const modelName = requestedModel || "gemini-3.5-flash-lite";
     const model = genAI.getGenerativeModel({
       model: modelName,
       ...(systemInstruction ? { systemInstruction } : {})
