@@ -446,17 +446,76 @@
         <!-- ALERTAS AMARELOS DINÂMICOS POR PLANO NO DASHBOARD INICIAL -->
         <div id="alertas-pendencias-plano" class="hidden space-y-2.5"></div>
 
-        <!-- ABA 1: PEDIDOS FECHADOS VIA IA & COMANDAS -->
-        <section id="sec-pedidos" class="aba-sec space-y-6">
-          <div class="mom-card rounded-2xl p-6 space-y-4">
-            <div class="flex items-center justify-between">
-              <div>
-                <h2 class="text-lg font-extrabold text-white">Pedidos Fechados no WhatsApp & Impressão Térmica</h2>
-                <p class="text-xs text-slate-400">Acompanhe status do Pix, observação de maquininha/troco e avise o cliente com 1 clique quando sair para entrega.</p>
+        <!-- ABA 1: PEDIDOS FECHADOS VIA IA & COMANDAS (3 QUADRANTES ESTILO IFOOD) -->
+        <section id="sec-pedidos" class="aba-sec space-y-5">
+          <div class="mom-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-white">Gestão de Pedidos & Comandas (Estilo iFood)</h2>
+              <p class="text-xs text-slate-400">Acompanhe o fluxo da cozinha, avise retirada/entrega no WhatsApp com 1 clique e imprima etiquetas térmicas a qualquer momento.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs font-extrabold">
+              <span class="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/40">
+                🔥 Em Preparo: <span id="qtd-col-preparo">0</span>
+              </span>
+              <span class="px-3 py-1.5 rounded-xl bg-purple-500/15 text-purple-300 border border-purple-500/40">
+                📦 Prontos / Saiu: <span id="qtd-col-prontos">0</span>
+              </span>
+              <span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+                ✅ Entregues: <span id="qtd-col-entregues">0</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+            <!-- QUADRANTE 1: EM PREPARO / NOVOS -->
+            <div class="mom-card rounded-2xl p-4 space-y-3 border-t-4 border-t-amber-400">
+              <div class="flex items-center justify-between border-b border-[#25334D] pb-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="text-base">🔥</span>
+                  <div>
+                    <h3 class="text-sm font-extrabold text-white">1. Em Preparo (Novos)</h3>
+                    <p class="text-[11px] text-slate-400">Pedidos recém-fechados na cozinha</p>
+                  </div>
+                </div>
+                <span id="badge-col-preparo" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-300">0</span>
+              </div>
+              <div id="col-pedidos-preparo" class="space-y-3 min-h-[220px]">
+                <p class="text-slate-500 text-xs text-center py-6">Nenhum pedido em preparo.</p>
               </div>
             </div>
-            <div id="lista-pedidos-loja" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <p class="text-slate-500 text-sm">Nenhum pedido estruturado recebido ainda.</p>
+
+            <!-- QUADRANTE 2: PRONTOS / SAIU P/ ENTREGA -->
+            <div class="mom-card rounded-2xl p-4 space-y-3 border-t-4 border-t-[#9D4EDD]">
+              <div class="flex items-center justify-between border-b border-[#25334D] pb-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="text-base">🛵</span>
+                  <div>
+                    <h3 class="text-sm font-extrabold text-white">2. Prontos / Saiu p/ Entrega</h3>
+                    <p class="text-[11px] text-slate-400">Aguardando retirada ou em rota</p>
+                  </div>
+                </div>
+                <span id="badge-col-prontos" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-purple-500/20 text-purple-300">0</span>
+              </div>
+              <div id="col-pedidos-prontos" class="space-y-3 min-h-[220px]">
+                <p class="text-slate-500 text-xs text-center py-6">Nenhum pedido aguardando retirada ou em rota.</p>
+              </div>
+            </div>
+
+            <!-- QUADRANTE 3: ENTREGUES / FINALIZADOS -->
+            <div class="mom-card rounded-2xl p-4 space-y-3 border-t-4 border-t-emerald-400">
+              <div class="flex items-center justify-between border-b border-[#25334D] pb-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="text-base">✅</span>
+                  <div>
+                    <h3 class="text-sm font-extrabold text-white">3. Entregues / Finalizados</h3>
+                    <p class="text-[11px] text-slate-400">Concluídos no balcão ou entregues</p>
+                  </div>
+                </div>
+                <span id="badge-col-entregues" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-300">0</span>
+              </div>
+              <div id="col-pedidos-entregues" class="space-y-3 min-h-[220px]">
+                <p class="text-slate-500 text-xs text-center py-6">Nenhum pedido finalizado ainda.</p>
+              </div>
             </div>
           </div>
         </section>
@@ -1175,6 +1234,7 @@
     let todasLojasCache = {};
     let produtosSincronizadosCache = [];
     let clientesAniversarioCache = {};
+    let pedidosLojaCache = {};
     let heartbeatTimer = null;
     let bloqueioSyncCardapioAte = 0;
     let progressoHideTimer = null;
@@ -2554,12 +2614,286 @@ pause
       }
     }
 
+    function ehPedidoRetirada(p) {
+      const texto = `${p.tipo || ""} ${p.modalidade || ""} ${p.resumo || ""}`.toLowerCase();
+      return texto.includes("retirada") || texto.includes("balcao") || texto.includes("balcão") || texto.includes("buscar");
+    }
+
+    function obterEtapaPedido(p) {
+      const st = String(p.statusPedido || p.etapa || "").toUpperCase();
+      if (st === "ENTREGUE" || st === "FINALIZADO" || p.entregue === true || p.finalizado === true) return "entregue";
+      if (st === "PRONTO" || st === "SAIU_ENTREGA" || p.pedidoProntoNotificado === true || p.saiuEntregaNotificado === true || p.dispararSaiuEntrega === true || p.dispararPedidoPronto === true) return "pronto";
+      return "preparo";
+    }
+
+    function calcularMinutosDecorridos(p) {
+      const ts = Number(p.atualizadoEm || p.timestamp || p.criadoEm || 0);
+      if (ts > 1000000000000) {
+        const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+        return diffMin === 0 ? "agora" : `há ${diffMin} min`;
+      }
+      return "";
+    }
+
+    function extrairTotalPedido(p) {
+      if (Number(p.valorTotal) > 0) return Number(p.valorTotal);
+      const m = String(p.resumo || "").match(/Total(?:Estimado)?:\s*R?\$?\s*([\d.,]+)/i);
+      if (m) {
+        const n = Number(m[1].replace(/\./g, "").replace(",", "."));
+        if (n > 0) return n;
+      }
+      return 0;
+    }
+
+    function renderizarCardPedidoQuadrante(pid, p, etapa) {
+      const retirada = ehPedidoRetirada(p);
+      const statusPix = p.statusPagamento || "NAO_PIX";
+      const tempoDecorrido = calcularMinutosDecorridos(p);
+      const totalVal = extrairTotalPedido(p);
+      const nomeCli = escaparHtml(p.cliente || "Cliente");
+      const telCli = escaparHtml(p.telefone || p.chatId?.replace("@c.us", "") || "Sem telefone");
+      const horaStr = escaparHtml(p.hora || "");
+      const resumoEsc = escaparHtml(p.resumo || "");
+
+      const badgeTipo = retirada
+        ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-[#1CC6FF]/20 text-[#1CC6FF] border border-[#1CC6FF]/40">🏪 RETIRADA</span>`
+        : `<span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-purple-500/20 text-purple-300 border border-purple-500/40">🛵 ENTREGA</span>`;
+
+      let badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300">Pagar na Entrega/Balcão</span>`;
+      let btnConfirmarPix = "";
+      if (statusPix === "AGUARDANDO_PIX") {
+        badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 animate-pulse">⏳ Aguardando Pix</span>`;
+        btnConfirmarPix = `<button type="button" onclick="confirmarPixManualmente('${pid}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Confirmar Pix</button>`;
+      } else if (statusPix === "PAGO") {
+        badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400">💰 PIX PAGO</span>`;
+      } else if (statusPix === "EXPIRADO") {
+        badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400">Pix Expirado</span>`;
+      }
+
+      let statusWppHtml = "";
+      if (p.erroNotificacaoWpp) {
+        statusWppHtml = `<div class="text-[11px] text-rose-300 bg-rose-950/50 border border-rose-500/40 px-2.5 py-1 rounded-lg flex items-center justify-between gap-2">
+          <span>⚠️ Falha no aviso WPP</span>
+          <button type="button" onclick="reenviarAvisoWhatsappPedido('${pid}', ${retirada})" class="underline font-bold">Reenviar</button>
+        </div>`;
+      } else if (p.pedidoProntoNotificado || p.saiuEntregaNotificado) {
+        statusWppHtml = `<div class="text-[11px] text-emerald-400 font-bold">✓ Cliente avisado no WhatsApp</div>`;
+      } else if (p.dispararPedidoPronto || p.dispararSaiuEntrega) {
+        statusWppHtml = `<div class="text-[11px] text-amber-300 font-bold animate-pulse">⏳ Enviando aviso no WhatsApp...</div>`;
+      }
+
+      let botoesFluxo = "";
+      if (etapa === "preparo") {
+        botoesFluxo = retirada
+          ? `<button type="button" onclick="avancarPedidoParaPronto('${pid}', true)" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 text-slate-950 hover:brightness-110">
+               💬 Pedido Pronto (Avisar WPP)
+             </button>`
+          : `<button type="button" onclick="avancarPedidoParaPronto('${pid}', false)" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-purple-500 text-white hover:brightness-110">
+               🛵 Saiu p/ Entrega (Avisar WPP)
+             </button>`;
+      } else if (etapa === "pronto") {
+        const btnReavisarWpp = retirada
+          ? `<button type="button" onclick="reenviarAvisoWhatsappPedido('${pid}', true)" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/40" title="Enviar aviso de pedido pronto no WhatsApp">
+               💬 Avisar Pronto WPP
+             </button>`
+          : `<button type="button" onclick="reenviarAvisoWhatsappPedido('${pid}', false)" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-purple-500/15 text-purple-300 border border-purple-500/40" title="Reenviar aviso de saída para entrega no WhatsApp">
+               💬 Reavisar Entrega
+             </button>`;
+
+        botoesFluxo = `
+          ${btnReavisarWpp}
+          <button type="button" onclick="finalizarPedidoEntregue('${pid}')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 text-slate-950 hover:brightness-110">
+            🏁 ${retirada ? "Retirado / Finalizar" : "Entregue / Finalizar"}
+          </button>
+          <button type="button" onclick="voltarEtapaPedido('${pid}', 'preparo')" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 hover:text-white" title="Voltar para Em Preparo">
+            ↩
+          </button>
+        `;
+      } else {
+        botoesFluxo = `
+          <button type="button" onclick="voltarEtapaPedido('${pid}', 'pronto')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 hover:text-white" title="Reabrir pedido">
+            ↩ Reabrir
+          </button>
+        `;
+      }
+
+      return `
+        <div class="bg-[#0D131D] p-3.5 rounded-xl border border-[#25334D] space-y-2.5 shadow">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${badgeTipo}
+                <span class="font-extrabold text-sm text-white truncate">${nomeCli}</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5">
+                📱 ${telCli} ${horaStr ? `• ${horaStr}` : ""} ${tempoDecorrido ? `• <span class="text-amber-300 font-bold">${tempoDecorrido}</span>` : ""}
+              </div>
+            </div>
+            ${totalVal > 0 ? `<span class="text-xs font-black text-emerald-400 shrink-0">R$ ${totalVal.toFixed(2)}</span>` : ""}
+          </div>
+
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            ${badgePagamento}
+            ${etapa !== "entregue" ? `<button type="button" onclick="cancelarPedidoPainel('${pid}')" class="text-[10px] font-bold text-rose-400/80 hover:text-rose-300">Cancelar</button>` : ""}
+          </div>
+
+          <pre class="text-xs text-slate-200 whitespace-pre-wrap font-sans bg-[#151D2B] p-2.5 rounded-lg border border-[#25334D]/60">${resumoEsc}</pre>
+
+          ${statusWppHtml}
+
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <button type="button" onclick="imprimirComandaPorId('${pid}')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40 hover:bg-[#1CC6FF]/15" title="Imprimir etiqueta térmica 80mm">
+              🖨️ Etiqueta
+            </button>
+            ${botoesFluxo}
+            ${btnConfirmarPix}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderizarQuadrantesPedidos() {
+      const colPreparo = document.getElementById("col-pedidos-preparo");
+      const colProntos = document.getElementById("col-pedidos-prontos");
+      const colEntregues = document.getElementById("col-pedidos-entregues");
+      if (!colPreparo || !colProntos || !colEntregues) return;
+
+      const entries = Object.entries(pedidosLojaCache || {})
+        .filter(([, p]) => p && String(p.statusPedido || "").toUpperCase() !== "CANCELADO")
+        .reverse();
+
+      const listaPreparo = [];
+      const listaProntos = [];
+      const listaEntregues = [];
+
+      entries.forEach(([pid, p]) => {
+        const etapa = obterEtapaPedido(p);
+        if (etapa === "entregue") listaEntregues.push([pid, p]);
+        else if (etapa === "pronto") listaProntos.push([pid, p]);
+        else listaPreparo.push([pid, p]);
+      });
+
+      const ativos = listaPreparo.length + listaProntos.length;
+      const badgePedidos = document.getElementById("badge-pedidos");
+      if (badgePedidos) {
+        badgePedidos.innerText = ativos;
+        if (ativos > 0) badgePedidos.classList.remove("hidden");
+        else badgePedidos.classList.add("hidden");
+      }
+
+      document.getElementById("qtd-col-preparo").innerText = listaPreparo.length;
+      document.getElementById("qtd-col-prontos").innerText = listaProntos.length;
+      document.getElementById("qtd-col-entregues").innerText = listaEntregues.length;
+      document.getElementById("badge-col-preparo").innerText = listaPreparo.length;
+      document.getElementById("badge-col-prontos").innerText = listaProntos.length;
+      document.getElementById("badge-col-entregues").innerText = listaEntregues.length;
+
+      colPreparo.innerHTML = listaPreparo.length
+        ? listaPreparo.map(([pid, p]) => renderizarCardPedidoQuadrante(pid, p, "preparo")).join("")
+        : `<p class="text-slate-500 text-xs text-center py-6">Nenhum pedido em preparo.</p>`;
+
+      colProntos.innerHTML = listaProntos.length
+        ? listaProntos.map(([pid, p]) => renderizarCardPedidoQuadrante(pid, p, "pronto")).join("")
+        : `<p class="text-slate-500 text-xs text-center py-6">Nenhum pedido aguardando retirada ou em rota.</p>`;
+
+      colEntregues.innerHTML = listaEntregues.length
+        ? listaEntregues.map(([pid, p]) => renderizarCardPedidoQuadrante(pid, p, "entregue")).join("")
+        : `<p class="text-slate-500 text-xs text-center py-6">Nenhum pedido finalizado ainda.</p>`;
+    }
+
+    function imprimirComandaPorId(pid) {
+      const pedido = pedidosLojaCache[pid];
+      if (!pedido) return;
+      imprimirComanda(pedido);
+    }
+
+    function avancarPedidoParaPronto(pid, ehRetirada) {
+      if (!lojaAtualId) return;
+      const updates = ehRetirada
+        ? {
+            statusPedido: "PRONTO",
+            dispararPedidoPronto: true,
+            erroNotificacaoWpp: null,
+            atualizadoEm: Date.now()
+          }
+        : {
+            statusPedido: "SAIU_ENTREGA",
+            dispararSaiuEntrega: true,
+            erroNotificacaoWpp: null,
+            atualizadoEm: Date.now()
+          };
+
+      executarComProgresso(
+        ehRetirada ? "Marcando pedido pronto e avisando cliente no WhatsApp" : "Despachando para entrega e avisando cliente",
+        "Status atualizado e aviso enfileirado!",
+        () => db.ref(`mom_clientes/${lojaAtualId}/pedidos/${pid}`).update(updates)
+      );
+    }
+
+    function reenviarAvisoWhatsappPedido(pid, ehRetirada) {
+      if (!lojaAtualId) return;
+      const updates = ehRetirada
+        ? { dispararPedidoPronto: true, pedidoProntoNotificado: false, erroNotificacaoWpp: null }
+        : { dispararSaiuEntrega: true, saiuEntregaNotificado: false, erroNotificacaoWpp: null };
+
+      executarComProgresso("Reenviando aviso no WhatsApp do cliente", "Aviso reenviado!", () =>
+        db.ref(`mom_clientes/${lojaAtualId}/pedidos/${pid}`).update(updates)
+      );
+    }
+
+    function finalizarPedidoEntregue(pid) {
+      if (!lojaAtualId) return;
+      executarComProgresso("Finalizando pedido como entregue/retirado", "Pedido finalizado!", () =>
+        db.ref(`mom_clientes/${lojaAtualId}/pedidos/${pid}`).update({
+          statusPedido: "ENTREGUE",
+          entregue: true,
+          finalizadoEm: Date.now(),
+          atualizadoEm: Date.now()
+        })
+      );
+    }
+
+    function voltarEtapaPedido(pid, destino) {
+      if (!lojaAtualId) return;
+      const updates = destino === "preparo"
+        ? {
+            statusPedido: "EM_PREPARO",
+            pedidoProntoNotificado: false,
+            saiuEntregaNotificado: false,
+            dispararPedidoPronto: false,
+            dispararSaiuEntrega: false,
+            entregue: false,
+            atualizadoEm: Date.now()
+          }
+        : {
+            statusPedido: "PRONTO",
+            entregue: false,
+            atualizadoEm: Date.now()
+          };
+
+      executarComProgresso("Voltando etapa do pedido", "Etapa atualizada!", () =>
+        db.ref(`mom_clientes/${lojaAtualId}/pedidos/${pid}`).update(updates)
+      );
+    }
+
+    function cancelarPedidoPainel(pid) {
+      if (!lojaAtualId) return;
+      if (!confirm("Deseja realmente cancelar e remover este pedido da fila?")) return;
+      executarComProgresso("Cancelando pedido", "Pedido cancelado!", () =>
+        db.ref(`mom_clientes/${lojaAtualId}/pedidos/${pid}`).update({
+          statusPedido: "CANCELADO",
+          atualizadoEm: Date.now()
+        })
+      );
+    }
+
     function abrirPainelDaLoja(id) {
       lojaAtualId = id;
       estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
       ultimoQrDesenhado = "";
       ultimoLogIdAlertado = "";
       somAniversarioClienteTocadoNaSessao = false;
+      pedidosLojaCache = {};
 
       document.getElementById("visao-master").classList.add("hidden");
       document.getElementById("tela-bloqueio").classList.add("hidden");
@@ -2805,23 +3139,15 @@ pause
       const pedidosConhecidos = new Set();
       const pixPagosNotificados = new Set();
 
-      db.ref(`mom_clientes/${id}/pedidos`).limitToLast(25).on("value", (snap) => {
-        const container = document.getElementById("lista-pedidos-loja");
-        const val = snap.val();
-        if (!val) {
-          pedidosInicialCarregado = true;
-          container.innerHTML = `<p class="text-slate-500 text-sm">Nenhum pedido estruturado recebido ainda.</p>`;
-          return;
-        }
-        const itens = Object.entries(val).reverse();
-        document.getElementById("badge-pedidos").innerText = itens.length;
-        document.getElementById("badge-pedidos").classList.remove("hidden");
-        container.innerHTML = "";
+      db.ref(`mom_clientes/${id}/pedidos`).limitToLast(40).on("value", (snap) => {
+        const val = snap.val() || {};
+        pedidosLojaCache = val;
 
         let somPedidoNovo = false;
         let somPixConfirmado = false;
 
-        itens.forEach(([pid, p]) => {
+        Object.entries(val).forEach(([pid, p]) => {
+          if (!p) return;
           const statusPix = p.statusPagamento || "NAO_PIX";
           if (!pedidosConhecidos.has(pid)) {
             pedidosConhecidos.add(pid);
@@ -2831,43 +3157,11 @@ pause
             pixPagosNotificados.add(pid);
             if (pedidosInicialCarregado) somPixConfirmado = true;
           }
-
-          let badgeStatus = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#1CC6FF]/20 text-[#1CC6FF]">Pagar na Entrega/Balcão</span>`;
-          let btnConfirmarManual = "";
-
-          if (statusPix === "AGUARDANDO_PIX") {
-            badgeStatus = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 animate-pulse">⏳ Aguardando Pix</span>`;
-            btnConfirmarManual = `<button onclick="confirmarPixManualmente('${pid}')" class="px-3 py-2 rounded-lg text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Confirmar Pix</button>`;
-          } else if (statusPix === "PAGO") {
-            badgeStatus = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-400">💰 PIX PAGO (LIBERADO)</span>`;
-          } else if (statusPix === "EXPIRADO") {
-            badgeStatus = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-400">Pix Expirado</span>`;
-          }
-
-          const btnSaiu = p.saiuEntregaNotificado
-            ? `<span class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-800 text-emerald-400">🛵 Cliente Avisado</span>`
-            : `<button onclick="notificarSaiuEntrega('${pid}')" class="px-3 py-2 rounded-lg text-xs font-extrabold bg-purple-600/25 text-purple-200 border border-purple-500/40 hover:bg-purple-600/35">🛵 Saiu p/ Entrega</button>`;
-
-          container.innerHTML += `
-            <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2.5">
-              <div class="flex flex-wrap justify-between items-center gap-2">
-                <span class="font-extrabold text-sm text-white">${p.cliente || "Cliente"} • ${p.telefone || ""}</span>
-                ${badgeStatus}
-              </div>
-              <div class="text-[11px] text-slate-400">${p.hora || ""} ${p.valorTotal ? `• Total: <strong>R$ ${Number(p.valorTotal).toFixed(2)}</strong>` : ""}</div>
-              <pre class="text-xs text-slate-200 whitespace-pre-wrap font-sans bg-[#151D2B] p-3 rounded-lg">${p.resumo || ""}</pre>
-              <div class="flex flex-wrap gap-2">
-                <button onclick='imprimirComanda(${JSON.stringify(p)})' class="mom-gradient-btn px-3.5 py-2 rounded-lg text-xs">
-                  🖨️ Imprimir (80mm)
-                </button>
-                ${btnSaiu}
-                ${btnConfirmarManual}
-              </div>
-            </div>
-          `;
         });
 
+        renderizarQuadrantesPedidos();
         pedidosInicialCarregado = true;
+
         if (somPixConfirmado) {
           tocarSomEvento("pix_pago");
         } else if (somPedidoNovo) {
@@ -2956,12 +3250,7 @@ pause
     }
 
     function notificarSaiuEntrega(pid) {
-      if (!lojaAtualId) return;
-      executarComProgresso("Avisando cliente que o pedido saiu para entrega", "Cliente avisado!", () =>
-        db.ref(`mom_clientes/${lojaAtualId}/pedidos/${pid}`).update({
-          dispararSaiuEntrega: true
-        })
-      );
+      avancarPedidoParaPronto(pid, false);
     }
 
     function confirmarPixManualmente(pid) {
@@ -3640,11 +3929,17 @@ ${pedido.resumo || ""}
       if (nome === "clientes") {
         renderizarClientesAniversario();
       }
+      if (nome === "pedidos") {
+        renderizarQuadrantesPedidos();
+      }
     }
 
     setInterval(() => {
       atualizarVisualPausaEmergencia();
       atualizarStatusVisual();
+      if (lojaAtualId && !document.getElementById("sec-pedidos")?.classList.contains("hidden")) {
+        renderizarQuadrantesPedidos();
+      }
     }, 15000);
   </script>
 </body>
