@@ -1006,7 +1006,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 class="text-lg font-extrabold text-white">Pagamentos, Pix Automático, Maquininha & Cupons</h2>
-                <p class="text-xs text-slate-400">Configure o Pix automático, regras de cartão/aproximação, troco e cupons promocionais.</p>
+                <p class="text-xs text-slate-400">Configure o Pix (Chave/QR Code ou Maquininha), regras de cartão/aproximação, troco e cupons promocionais.</p>
               </div>
               <button onclick="salvarConfigLoja(true, 'Salvando pagamentos, Pix e cupons')" class="mom-gradient-btn px-5 py-2.5 rounded-xl text-sm shadow">
                 Salvar Pagamentos & Cupons
@@ -1014,21 +1014,39 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" id="pag-aceita-pix" checked onchange="salvarConfigLoja(false, 'Atualizando opção de pagamento Pix')" class="w-5 h-5 accent-[#1CC6FF]" />
-                <div>
-                  <div class="text-sm font-extrabold text-white">Pix (Automático / Chave)</div>
-                  <div class="text-[11px] text-slate-400">Libera para cozinha após pago</div>
+              <div class="bg-[#151D2B]/60 p-3 rounded-xl border border-[#25334D]">
+                <label class="flex items-center gap-3 cursor-pointer">
+                  <input type="checkbox" id="pag-aceita-pix" checked onchange="atualizarModalidadesPix(); salvarConfigLoja(false, 'Atualizando opção de pagamento Pix')" class="w-5 h-5 accent-[#1CC6FF]" />
+                  <div>
+                    <div class="text-sm font-extrabold text-white">Pix</div>
+                    <div class="text-[11px] text-slate-400">Escolha abaixo como receber</div>
+                  </div>
+                </label>
+
+                <div id="box-modalidades-pix" class="mt-3 pt-2.5 border-t border-[#25334D] space-y-2">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#1CC6FF]">
+                    Modalidades Pix (marque 1 ou ambas)
+                  </div>
+                  <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-200">
+                    <input type="checkbox" id="pag-pix-chave-qr" checked onchange="atualizarModalidadesPix(); salvarConfigLoja(false, 'Atualizando Pix Chave/QR Code')" class="w-4 h-4 accent-[#1CC6FF]" />
+                    <span>Pix / Chave Pix (QR Code)</span>
+                  </label>
+                  <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-200">
+                    <input type="checkbox" id="pag-pix-maquininha" onchange="atualizarModalidadesPix(); salvarConfigLoja(false, 'Atualizando Pix Maquininha')" class="w-4 h-4 accent-[#9D4EDD]" />
+                    <span>Pix Maquininha</span>
+                  </label>
                 </div>
-              </label>
-              <label class="flex items-center gap-3 cursor-pointer">
+              </div>
+
+              <label class="flex items-center gap-3 cursor-pointer self-start">
                 <input type="checkbox" id="pag-aceita-cartao" checked onchange="salvarConfigLoja(false, 'Atualizando opção de cartão/aproximação')" class="w-5 h-5 accent-[#1CC6FF]" />
                 <div>
                   <div class="text-sm font-extrabold text-white">Cartão / Aproximação</div>
                   <div class="text-[11px] text-slate-400">Carimba "ENVIAR MAQUININHA"</div>
                 </div>
               </label>
-              <label class="flex items-center gap-3 cursor-pointer">
+
+              <label class="flex items-center gap-3 cursor-pointer self-start">
                 <input type="checkbox" id="pag-aceita-dinheiro" checked onchange="salvarConfigLoja(false, 'Atualizando opção de dinheiro/troco')" class="w-5 h-5 accent-[#1CC6FF]" />
                 <div>
                   <div class="text-sm font-extrabold text-white">Dinheiro (com Troco)</div>
@@ -1409,6 +1427,8 @@
       },
       pagamentos: {
         aceitaPix: true,
+        pixChaveQr: true,
+        pixMaquininha: false,
         aceitaCartao: true,
         aceitaDinheiro: true,
         provedorPix: "mercadopago",
@@ -1429,6 +1449,21 @@
         "6": { ativo: true, inicio: "18:00", fim: "23:00" }
       }
     };
+
+    function atualizarModalidadesPix() {
+      const pixAtivo = document.getElementById("pag-aceita-pix")?.checked !== false;
+      const chkChave = document.getElementById("pag-pix-chave-qr");
+      const chkMaq = document.getElementById("pag-pix-maquininha");
+      const box = document.getElementById("box-modalidades-pix");
+
+      if (box) box.style.opacity = pixAtivo ? "1" : "0.45";
+      if (chkChave) chkChave.disabled = !pixAtivo;
+      if (chkMaq) chkMaq.disabled = !pixAtivo;
+
+      if (pixAtivo && chkChave && chkMaq && !chkChave.checked && !chkMaq.checked) {
+        chkChave.checked = true;
+      }
+    }
 
     function atualizarEstadoAbaAtendimento() {
       const temHumano = document.getElementById("chk-tem-atendente-whatsapp").checked;
@@ -2645,9 +2680,22 @@ pause
       return 0;
     }
 
+    function obterRotuloPagamentoPedido(p) {
+      const statusPix = p.statusPagamento || "NAO_PIX";
+      const detalhe = String(p.formaPagamentoDetalhe || p.pagamento || "").toUpperCase();
+      if (statusPix === "AGUARDANDO_PIX") return { texto: "⏳ Aguardando Pix", classe: "bg-amber-500/20 text-amber-300 animate-pulse", comanda: "AGUARDANDO PIX" };
+      if (statusPix === "PAGO") return { texto: "💰 PIX PAGO", classe: "bg-emerald-500/20 text-emerald-400", comanda: "PIX PAGO" };
+      if (statusPix === "EXPIRADO") return { texto: "Pix Expirado", classe: "bg-rose-500/20 text-rose-400", comanda: "PIX EXPIRADO" };
+      if (detalhe.includes("PIX_MAQUININHA") || detalhe.includes("PIX MAQUININHA")) {
+        return { texto: "💳 PIX MAQUININHA", classe: "bg-purple-500/20 text-purple-300 border border-purple-500/40", comanda: "PIX MAQUININHA" };
+      }
+      return { texto: "Pagar na Entrega/Balcão", classe: "bg-slate-800 text-slate-300", comanda: "PAGAR NA ENTREGA/BALCAO" };
+    }
+
     function renderizarCardPedidoQuadrante(pid, p, etapa) {
       const retirada = ehPedidoRetirada(p);
       const statusPix = p.statusPagamento || "NAO_PIX";
+      const pgtoInfo = obterRotuloPagamentoPedido(p);
       const tempoDecorrido = calcularMinutosDecorridos(p);
       const totalVal = extrairTotalPedido(p);
       const nomeCli = escaparHtml(p.cliente || "Cliente");
@@ -2659,16 +2707,10 @@ pause
         ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-[#1CC6FF]/20 text-[#1CC6FF] border border-[#1CC6FF]/40">🏪 RETIRADA</span>`
         : `<span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-purple-500/20 text-purple-300 border border-purple-500/40">🛵 ENTREGA</span>`;
 
-      let badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300">Pagar na Entrega/Balcão</span>`;
-      let btnConfirmarPix = "";
-      if (statusPix === "AGUARDANDO_PIX") {
-        badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 animate-pulse">⏳ Aguardando Pix</span>`;
-        btnConfirmarPix = `<button type="button" onclick="confirmarPixManualmente('${pid}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Confirmar Pix</button>`;
-      } else if (statusPix === "PAGO") {
-        badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400">💰 PIX PAGO</span>`;
-      } else if (statusPix === "EXPIRADO") {
-        badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400">Pix Expirado</span>`;
-      }
+      const badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pgtoInfo.classe}">${pgtoInfo.texto}</span>`;
+      const btnConfirmarPix = statusPix === "AGUARDANDO_PIX"
+        ? `<button type="button" onclick="confirmarPixManualmente('${pid}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Confirmar Pix</button>`
+        : "";
 
       let statusWppHtml = "";
       if (p.erroNotificacaoWpp) {
@@ -3085,6 +3127,9 @@ pause
         selecionarModoEntregaVisual(configAtual.entrega.modo || "bairro");
 
         document.getElementById("pag-aceita-pix").checked = configAtual.pagamentos.aceitaPix !== false;
+        document.getElementById("pag-pix-chave-qr").checked = configAtual.pagamentos.pixChaveQr !== false;
+        document.getElementById("pag-pix-maquininha").checked = !!configAtual.pagamentos.pixMaquininha;
+        atualizarModalidadesPix();
         document.getElementById("pag-aceita-cartao").checked = configAtual.pagamentos.aceitaCartao !== false;
         document.getElementById("pag-aceita-dinheiro").checked = configAtual.pagamentos.aceitaDinheiro !== false;
         document.getElementById("pix-api-token").value = configAtual.pagamentos.apiToken || "";
@@ -3503,6 +3548,7 @@ pause
       definirProgresso(60, "Preparando comanda térmica 80mm...", true);
       const area = document.getElementById("area-impressao-comanda");
       area.classList.remove("hidden");
+      const pgtoInfo = obterRotuloPagamentoPedido(pedido);
       const logoImg = infoLojaAtual.logoBase64
         ? `<img src="${infoLojaAtual.logoBase64}" style="width:48px; height:48px; border-radius:50%; margin:0 auto 4px auto; display:block;" />`
         : "";
@@ -3514,7 +3560,7 @@ pause
         <div style="margin:6px 0;">
           <strong>Cliente:</strong> ${pedido.cliente || ""}<br>
           <strong>Tel:</strong> ${pedido.telefone || ""}<br>
-          <strong>Status:</strong> ${pedido.statusPagamento === "PAGO" ? "PIX PAGO" : "PAGAR NA ENTREGA/BALCAO"}
+          <strong>Status:</strong> ${pgtoInfo.comanda}
         </div>
         <div style="border-top:1px dashed #000; border-bottom:1px dashed #000; padding:6px 0; white-space:pre-wrap;">
 ${pedido.resumo || ""}
@@ -3772,6 +3818,8 @@ ${pedido.resumo || ""}
       configAtual.pagamentos = {
         ...configAtual.pagamentos,
         aceitaPix: document.getElementById("pag-aceita-pix").checked,
+        pixChaveQr: document.getElementById("pag-pix-chave-qr").checked,
+        pixMaquininha: document.getElementById("pag-pix-maquininha").checked,
         aceitaCartao: document.getElementById("pag-aceita-cartao").checked,
         aceitaDinheiro: document.getElementById("pag-aceita-dinheiro").checked,
         apiToken: document.getElementById("pix-api-token").value.trim(),
@@ -3922,6 +3970,9 @@ ${pedido.resumo || ""}
       }
       if (nome === "atendimento") {
         atualizarEstadoAbaAtendimento();
+      }
+      if (nome === "pagamentos") {
+        atualizarModalidadesPix();
       }
       if (nome === "produtos") {
         renderizarTabelaProdutosSincronizados();
