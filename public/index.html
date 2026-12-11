@@ -4185,20 +4185,14 @@ ${escaparHtml(pedido.resumo || "")}
         contagemPagamentos.set(pgto, (contagemPagamentos.get(pgto) || 0) + 1);
 
         const resumo = String(p.resumo || "");
-        const matchBairro = resumo.match(/Bairro:\s*([^
-
-•]+)/i);
+        const matchBairro = resumo.match(/Bairro:\s*([^\r\n•]+)/i);
         if (matchBairro && matchBairro[1].trim()) {
           const b = matchBairro[1].trim();
           contagemBairros.set(b, (contagemBairros.get(b) || 0) + 1);
         }
 
-        resumo.split(/
-?
-/).forEach((linha) => {
-          const mItem = linha.trim().match(/^(\d+)x\s+([^—\-
-
-(]+)/i);
+        resumo.split(/\r?\n/).forEach((linha) => {
+          const mItem = linha.trim().match(/^(\d+)x\s+([^—\-\r\n(]+)/i);
           if (mItem) {
             const qtd = Number(mItem[1]) || 1;
             const nomeItem = mItem[2].trim();
@@ -4228,9 +4222,7 @@ ${escaparHtml(pedido.resumo || "")}
         if (p.cliente && p.cliente !== "Cliente") reg.nome = p.cliente;
         if (ts >= reg.ultimoTs) {
           reg.ultimoTs = ts;
-          reg.ultimoResumo = resumo.split(/
-?
-/)[0] || "";
+          reg.ultimoResumo = resumo.split(/\r?\n/)[0] || "";
         }
       });
 
@@ -4394,8 +4386,7 @@ ${escaparHtml(pedido.resumo || "")}
           c.aniversario || ""
         ].join(";"));
       });
-      const blob = new Blob(["﻿" + linhas.join("
-")], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob(["\uFEFF" + linhas.join("\r\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
