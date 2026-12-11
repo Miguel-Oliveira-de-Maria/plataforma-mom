@@ -213,178 +213,348 @@
       </div>
     </header>
 
-    <!-- MÓDULO A: PAINEL MASTER ADMIN -->
-    <div id="visao-master" class="hidden max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="mom-card rounded-2xl p-5">
-          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Lojas Ativas / Total</div>
-          <div id="master-kpi-lojas" class="text-3xl font-black text-[#1CC6FF] mt-1">0 / 0</div>
-          <div id="master-kpi-vencendo" class="text-xs text-amber-400 mt-1">0 vencendo em breve</div>
-        </div>
-        <div class="mom-card rounded-2xl p-5">
-          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Atendimentos & Recuperações</div>
-          <div id="master-kpi-atendimentos" class="text-3xl font-black text-white mt-1">0</div>
-          <div id="master-kpi-horas" class="text-xs text-emerald-400 mt-1">0 recuperados • ~0h economizadas</div>
-        </div>
-        <div class="mom-card rounded-2xl p-5">
-          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Faturamento Estimado / Comissões</div>
-          <div id="master-kpi-faturamento" class="text-3xl font-black text-emerald-400 mt-1">R$ 0,00</div>
-          <div id="master-kpi-links" class="text-xs text-slate-400 mt-1">0 links/pedidos convertidos</div>
-        </div>
-        <div class="mom-card rounded-2xl p-5">
-          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Chamadas IA (Custo Técnico)</div>
-          <div id="master-kpi-gemini" class="text-3xl font-black text-[#9D4EDD] mt-1">0</div>
-          <div id="master-kpi-gemini-sub" class="text-xs text-slate-400 mt-1">Requisições IA centralizadas</div>
-        </div>
-      </div>
+    <!-- MÓDULO A: PAINEL MASTER ADMIN (5 ABAS DA TORRE) -->
+    <div id="visao-master" class="hidden flex-1 flex flex-col">
 
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="mom-card rounded-2xl p-6 lg:col-span-2 space-y-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="text-lg font-extrabold text-white">Cadastrar Nova Loja / Configurar Plano & Licença</h2>
-              <p class="text-xs text-slate-400">Escolha entre planos em degraus (Essencial / Pro / Premium) ou comissão em porcentagem (%).</p>
-            </div>
-            <button onclick="limparFormLoja()" class="text-xs font-bold text-[#1CC6FF] hover:underline">+ Limpar Formulário</button>
+      <!-- BARRA DE NAVEGAÇÃO DA TORRE MASTER -->
+      <nav class="bg-[#151D2B] border-b border-[#25334D]">
+        <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="mudarAbaMaster('home')" id="master-tab-home" class="master-aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn">
+              Home
+            </button>
+            <button onclick="mudarAbaMaster('insights')" id="master-tab-insights" class="master-aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Insights
+            </button>
+            <button onclick="mudarAbaMaster('cadastrar')" id="master-tab-cadastrar" class="master-aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Cadastrar Loja
+            </button>
+            <button onclick="mudarAbaMaster('financeiro')" id="master-tab-financeiro" class="master-aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Financeiro
+            </button>
+            <button onclick="mudarAbaMaster('global')" id="master-tab-global" class="master-aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Global / Chaves
+            </button>
           </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-slate-300 mb-1">ID Único da Loja (sem espaços)</label>
-              <input type="text" id="form-loja-id" placeholder="ex: rei_da_brasa" class="mom-input w-full p-2.5 rounded-xl text-sm" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-300 mb-1">Nome do Estabelecimento</label>
-              <input type="text" id="form-loja-nome" placeholder="ex: Rei da Brasa" class="mom-input w-full p-2.5 rounded-xl text-sm" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-300 mb-1">Nome Padrão da Atendente IA</label>
-              <input type="text" id="form-loja-ia" value="Méllani" class="mom-input w-full p-2.5 rounded-xl text-sm" />
-            </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span id="master-badge-status-global" class="px-2.5 py-1 rounded-full font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              Sistema Global Ativo
+            </span>
           </div>
+        </div>
+      </nav>
 
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div class="md:col-span-2">
-              <label class="block text-xs font-bold text-slate-300 mb-1">E-mails Autorizados da Loja (separados por vírgula)</label>
-              <input type="text" id="form-loja-emails" placeholder="reidabrasa@gmail.com, caixa@loja.com" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+      <!-- CONTEÚDO DAS 5 ABAS DA TORRE -->
+      <div class="max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+        <!-- ABA MASTER 1: HOME -->
+        <section id="master-aba-home" class="master-aba-conteudo space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="mom-card rounded-2xl p-5">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Lojas Ativas / Total</div>
+              <div id="master-kpi-lojas" class="text-3xl font-black text-[#1CC6FF] mt-1">0 / 0</div>
+              <div id="master-kpi-vencendo" class="text-xs text-amber-400 mt-1">0 vencendo em breve</div>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-300 mb-1">Modelo / Plano</label>
-              <select id="form-loja-plano" onchange="atualizarCamposPlanoMaster()" class="mom-input w-full p-2.5 rounded-xl text-sm font-bold">
-                <option value="essencial">Degrau: Essencial</option>
-                <option value="pro" selected>Degrau: Pro</option>
-                <option value="premium">Degrau: Premium</option>
-                <option value="porcentagem">Comissão: Porcentagem (%)</option>
-              </select>
+            <div class="mom-card rounded-2xl p-5">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Atendimentos & Recuperações</div>
+              <div id="master-kpi-atendimentos" class="text-3xl font-black text-white mt-1">0</div>
+              <div id="master-kpi-horas" class="text-xs text-emerald-400 mt-1">0 recuperados • ~0h economizadas</div>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-300 mb-1">Ticket Médio Estimado (R$)</label>
-              <input type="number" id="form-loja-ticket" value="45" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+            <div class="mom-card rounded-2xl p-5">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Faturamento Estimado / Comissões</div>
+              <div id="master-kpi-faturamento" class="text-3xl font-black text-emerald-400 mt-1">R$ 0,00</div>
+              <div id="master-kpi-links" class="text-xs text-slate-400 mt-1">0 links/pedidos convertidos</div>
+            </div>
+            <div class="mom-card rounded-2xl p-5">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Chamadas IA (Custo Técnico)</div>
+              <div id="master-kpi-gemini" class="text-3xl font-black text-[#9D4EDD] mt-1">0</div>
+              <div id="master-kpi-gemini-sub" class="text-xs text-slate-400 mt-1">Requisições IA centralizadas</div>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-            <div>
-              <label class="block text-xs font-bold text-slate-300 mb-1">Mensalidade (R$) / Comissão (%)</label>
-              <div class="grid grid-cols-2 gap-2">
-                <input type="number" id="form-loja-mensalidade" value="99" placeholder="R$ mês" class="mom-input w-full p-2.5 rounded-xl text-sm" title="Valor mensal em R$" />
-                <input type="number" id="form-loja-porcentagem" value="0" step="0.5" placeholder="% pedido" class="mom-input w-full p-2.5 rounded-xl text-sm" title="Porcentagem por pedido" />
+          <!-- TORRE DE CONTROLE: ESTABELECIMENTOS CONECTADOS -->
+          <div class="mom-card rounded-2xl p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Torre de Controle • Estabelecimentos Conectados</h2>
+                <p class="text-xs text-slate-400">Acompanhe saúde do PC, WhatsApp, faturamento estimado, vencimento, atualização remota e instalador de 1 clique.</p>
+              </div>
+              <button type="button" onclick="limparFormLoja(); mudarAbaMaster('cadastrar');" class="mom-gradient-btn px-3.5 py-2 rounded-xl text-xs shadow">
+                + Nova Loja
+              </button>
+            </div>
+
+            <div id="grid-lojas-master" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <p class="text-slate-400 text-sm">Nenhuma loja cadastrada ainda. Use a aba "Cadastrar Loja" para cadastrar as unidades.</p>
+            </div>
+          </div>
+
+          <!-- SUPORTE / CHAMADOS & ANIVERSÁRIO DOS DONOS -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="mom-card rounded-2xl p-6 space-y-4">
+              <div class="flex items-center justify-between">
+                <h2 class="text-lg font-extrabold text-white">Chamados de Suporte</h2>
+                <span id="badge-chamados-master" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300">0</span>
+              </div>
+              <p class="text-xs text-slate-400">Solicitações abertas pelos estabelecimentos direto no painel.</p>
+              <div id="lista-chamados-master" class="space-y-2 max-h-64 overflow-y-auto text-xs">
+                <p class="text-slate-500">Nenhum chamado pendente.</p>
               </div>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-slate-300 mb-1">Data Limite de Uso (Vencimento)</label>
-              <input type="date" id="form-loja-vencimento" class="mom-input w-full p-2.5 rounded-xl text-sm" />
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="definirDiasVencimento(30)" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">+30d</button>
-              <button type="button" onclick="definirDiasVencimento(90)" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">+90d</button>
-              <button type="button" onclick="definirDiasVencimento(3650)" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-[#1C2638] text-purple-300 border border-purple-500/30">Vitalício</button>
-            </div>
-            <button type="button" onclick="salvarLojaMaster()" class="mom-gradient-btn py-2.5 px-4 rounded-xl text-sm shadow">
-              Salvar Loja & Licença
-            </button>
-          </div>
-        </div>
 
-        <div class="mom-card rounded-2xl p-6 space-y-4">
-          <h2 class="text-lg font-extrabold text-white">Suporte & Backend Centralizado</h2>
-          <div>
-            <label class="block text-xs font-bold text-slate-300 mb-1">Seu WhatsApp de Suporte (DDI+DDD+Número)</label>
-            <div class="flex gap-2">
-              <input type="text" id="master-wpp-suporte" value="5519994489707" class="mom-input w-full p-2.5 rounded-xl text-sm" />
-              <button onclick="salvarConfigGlobalMaster()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-[#1CC6FF] text-slate-950">Salvar</button>
+            <div class="mom-card rounded-2xl p-6 space-y-4 border border-purple-500/30 lg:col-span-2">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-lg font-extrabold text-white">🎂 Aniversário dos Donos dos Estabelecimentos</h2>
+                  <p class="text-xs text-slate-400">Veja os aniversários dos donos das unidades para felicitar na data certa e salve as informações de cada responsável.</p>
+                </div>
+                <span id="badge-aniversario-donos-hoje" class="px-3 py-1 rounded-full text-xs font-extrabold bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                  0 aniversariando hoje
+                </span>
+              </div>
+
+              <div id="lista-aniversarios-donos-master" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <p class="text-slate-500">Nenhuma unidade cadastrada.</p>
+              </div>
             </div>
           </div>
+        </section>
 
-          <div class="space-y-2">
-            <label class="block text-xs font-bold text-slate-300">URL Backend IA Centralizado (.BAT)</label>
-            <input type="url" id="master-backend-url" placeholder="https://seu-backend-mom.onrender.com" class="mom-input w-full p-2.5 rounded-xl text-xs font-mono" />
-            <label class="block text-xs font-bold text-slate-300">Token do Backend (opcional)</label>
-            <input type="text" id="master-backend-token" placeholder="token-interno-mom" class="mom-input w-full p-2.5 rounded-xl text-xs font-mono" />
-            <button onclick="salvarConfigGlobalMaster()" class="w-full py-2 rounded-xl text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">
-              Salvar Endpoint do Servidor
-            </button>
-          </div>
-
-          <div class="pt-2">
-            <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Chamados Recebidos</span>
-              <span id="badge-chamados-master" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-300">0</span>
+        <!-- ABA MASTER 2: INSIGHTS -->
+        <section id="master-aba-insights" class="master-aba-conteudo hidden space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="mom-card rounded-2xl p-5">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Taxa Média de Recuperação</div>
+              <div id="insight-master-taxa-recup" class="text-3xl font-black text-purple-300 mt-1">0%</div>
+              <div id="insight-master-taxa-recup-sub" class="text-xs text-slate-400 mt-1">0 carrinhos recuperados</div>
             </div>
-            <div id="lista-chamados-master" class="space-y-2 max-h-40 overflow-y-auto text-xs">
-              <p class="text-slate-500">Nenhum chamado pendente.</p>
+            <div class="mom-card rounded-2xl p-5">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Conversão por Atendimento</div>
+              <div id="insight-master-conv" class="text-3xl font-black text-[#1CC6FF] mt-1">0%</div>
+              <div id="insight-master-conv-sub" class="text-xs text-slate-400 mt-1">Pedidos / links enviados</div>
+            </div>
+            <div class="mom-card rounded-2xl p-5">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Receita Mensal Recorrente (MRR)</div>
+              <div id="insight-master-mrr" class="text-3xl font-black text-emerald-400 mt-1">R$ 0,00</div>
+              <div id="insight-master-mrr-sub" class="text-xs text-slate-400 mt-1">Mensalidades + comissões est.</div>
+            </div>
+            <div class="mom-card rounded-2xl p-5">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Unidade Líder em Vendas</div>
+              <div id="insight-master-lider" class="text-xl font-black text-amber-300 mt-1 truncate">—</div>
+              <div id="insight-master-lider-sub" class="text-xs text-slate-400 mt-1">Maior faturamento estimado</div>
             </div>
           </div>
-        </div>
-      </div>
 
-      <!-- MÓDULO FINANCEIRO & VENCIMENTOS AUTOMÁTICOS -->
-      <div class="mom-card rounded-2xl p-6 space-y-4 border border-emerald-500/30">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-extrabold text-white">💰 Módulo Financeiro, Vencimentos & Aviso Automático</h2>
-            <p class="text-xs text-slate-400">Acompanhe pagamentos, receba/dispare aviso dias antes do vencimento e registre pagamentos com 1 clique.</p>
+          <div class="mom-card rounded-2xl p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">📊 Desempenho Comparativo por Unidade (Rede MOM)</h2>
+                <p class="text-xs text-slate-400">Ranking consolidado de atendimentos, recuperação de carrinho, conversões, chamadas IA, base de clientes e ocorrências abertas.</p>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-[#25334D] text-slate-400 uppercase text-[11px]">
+                    <th class="py-3 px-3">Unidade</th>
+                    <th class="py-3 px-3">Plano</th>
+                    <th class="py-3 px-3 text-right">Atendimentos</th>
+                    <th class="py-3 px-3 text-right">Recuperados</th>
+                    <th class="py-3 px-3 text-right">Pedidos/Links</th>
+                    <th class="py-3 px-3 text-right">Chamadas IA</th>
+                    <th class="py-3 px-3 text-right">Clientes CRM</th>
+                    <th class="py-3 px-3 text-right">Ocorrências</th>
+                    <th class="py-3 px-3 text-right">Fat. Estimado</th>
+                    <th class="py-3 px-3 text-right">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-insights-master" class="divide-y divide-[#25334D]/60">
+                  <tr>
+                    <td colspan="10" class="py-6 text-center text-slate-500">Nenhuma loja cadastrada para gerar insights.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-          <div class="flex items-center gap-2 bg-[#0D131D] px-3 py-2 rounded-xl border border-[#25334D]">
-            <label class="text-xs font-bold text-slate-300">Avisar quantos dias antes?</label>
-            <input type="number" id="financeiro-dias-aviso" value="3" min="1" max="30" onchange="salvarFinanceiroConfig()" class="mom-input w-16 p-1.5 rounded-lg text-xs font-extrabold text-center text-[#1CC6FF]" />
-            <span class="text-xs text-slate-400">dias</span>
+        </section>
+
+        <!-- ABA MASTER 3: CADASTRAR LOJA -->
+        <section id="master-aba-cadastrar" class="master-aba-conteudo hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Cadastrar Nova Loja / Configurar Plano & Licença</h2>
+                <p class="text-xs text-slate-400">Escolha entre planos em degraus (Essencial / Pro / Premium) ou comissão em porcentagem (%).</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <button type="button" onclick="baixarLojaJsonDoForm()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30 hover:brightness-110">
+                  ⬇ Baixar loja.json
+                </button>
+                <button type="button" onclick="limparFormLoja()" class="text-xs font-bold text-[#1CC6FF] hover:underline">+ Limpar Formulário</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">ID Único da Loja (sem espaços)</label>
+                <input type="text" id="form-loja-id" placeholder="ex: rei_da_brasa" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Nome do Estabelecimento</label>
+                <input type="text" id="form-loja-nome" placeholder="ex: Rei da Brasa" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Nome Padrão da Atendente IA</label>
+                <input type="text" id="form-loja-ia" value="Méllani" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-slate-300 mb-1">E-mails Autorizados da Loja (separados por vírgula)</label>
+                <input type="text" id="form-loja-emails" placeholder="reidabrasa@gmail.com, caixa@loja.com" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Modelo / Plano</label>
+                <select id="form-loja-plano" onchange="atualizarCamposPlanoMaster()" class="mom-input w-full p-2.5 rounded-xl text-sm font-bold">
+                  <option value="essencial">Degrau: Essencial</option>
+                  <option value="pro" selected>Degrau: Pro</option>
+                  <option value="premium">Degrau: Premium</option>
+                  <option value="porcentagem">Comissão: Porcentagem (%)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Ticket Médio Estimado (R$)</label>
+                <input type="number" id="form-loja-ticket" value="45" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Mensalidade (R$) / Comissão (%)</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <input type="number" id="form-loja-mensalidade" value="99" placeholder="R$ mês" class="mom-input w-full p-2.5 rounded-xl text-sm" title="Valor mensal em R$" />
+                  <input type="number" id="form-loja-porcentagem" value="0" step="0.5" placeholder="% pedido" class="mom-input w-full p-2.5 rounded-xl text-sm" title="Porcentagem por pedido" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Data Limite de Uso (Vencimento)</label>
+                <input type="date" id="form-loja-vencimento" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="definirDiasVencimento(30)" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">+30d</button>
+                <button type="button" onclick="definirDiasVencimento(90)" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">+90d</button>
+                <button type="button" onclick="definirDiasVencimento(3650)" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-[#1C2638] text-purple-300 border border-purple-500/30">Vitalício</button>
+              </div>
+              <button type="button" onclick="salvarLojaMaster()" class="mom-gradient-btn py-2.5 px-4 rounded-xl text-sm shadow">
+                Salvar Loja & Licença
+              </button>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div id="lista-financeiro-master" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-          <p class="text-slate-500">Nenhuma loja para exibir no financeiro.</p>
-        </div>
-      </div>
+        <!-- ABA MASTER 4: FINANCEIRO -->
+        <section id="master-aba-financeiro" class="master-aba-conteudo hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-4 border border-emerald-500/30">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">💰 Módulo Financeiro, Vencimentos & Aviso Automático</h2>
+                <p class="text-xs text-slate-400">Acompanhe pagamentos, receba/dispare aviso dias antes do vencimento e registre pagamentos com 1 clique.</p>
+              </div>
+              <div class="flex items-center gap-2 bg-[#0D131D] px-3 py-2 rounded-xl border border-[#25334D]">
+                <label class="text-xs font-bold text-slate-300">Avisar quantos dias antes?</label>
+                <input type="number" id="financeiro-dias-aviso" value="3" min="1" max="30" onchange="salvarFinanceiroConfig()" class="mom-input w-16 p-1.5 rounded-lg text-xs font-extrabold text-center text-[#1CC6FF]" />
+                <span class="text-xs text-slate-400">dias</span>
+              </div>
+            </div>
 
-      <!-- ANIVERSÁRIO DOS DONOS DOS ESTABELECIMENTOS (TORRE MASTER) -->
-      <div class="mom-card rounded-2xl p-6 space-y-4 border border-purple-500/30">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-extrabold text-white">🎂 Aniversário dos Donos dos Estabelecimentos</h2>
-            <p class="text-xs text-slate-400">Veja os aniversários dos donos das unidades para você felicitar na data certa e salve/atualize as informações de cada responsável.</p>
+            <div id="lista-financeiro-master" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+              <p class="text-slate-500">Nenhuma loja para exibir no financeiro.</p>
+            </div>
           </div>
-          <span id="badge-aniversario-donos-hoje" class="px-3 py-1 rounded-full text-xs font-extrabold bg-purple-500/20 text-purple-300 border border-purple-500/40">
-            0 aniversariando hoje
-          </span>
-        </div>
+        </section>
 
-        <div id="lista-aniversarios-donos-master" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-          <p class="text-slate-500">Nenhuma unidade cadastrada.</p>
-        </div>
-      </div>
+        <!-- ABA MASTER 5: GLOBAL / CHAVES -->
+        <section id="master-aba-global" class="master-aba-conteudo hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- CHAVES DE IA CENTRALIZADAS (mom_global) -->
+            <div class="mom-card rounded-2xl p-6 space-y-4 border border-[#1CC6FF]/30">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-lg font-extrabold text-white">🔑 Chaves de IA & Chave Geral (`mom_global`)</h2>
+                  <p class="text-xs text-slate-400">Configure as chaves compartilhadas com os robôs locais e ative ou pause toda a rede globalmente.</p>
+                </div>
+              </div>
 
-      <div class="mom-card rounded-2xl p-6 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-lg font-extrabold text-white">Torre de Controle • Estabelecimentos Conectados</h2>
-            <p class="text-xs text-slate-400">Acompanhe saúde do PC, WhatsApp, faturamento estimado, vencimento, atualização remota e instalador de 1 clique.</p>
+              <div class="flex items-center justify-between bg-[#0D131D] p-3.5 rounded-xl border border-[#25334D]">
+                <div>
+                  <div class="text-sm font-extrabold text-white">Status Global da Plataforma (`mom_global/ativo`)</div>
+                  <div class="text-xs text-slate-400">Desative apenas em manutenção emergencial de toda a rede.</div>
+                </div>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="master-global-ativo" checked class="w-5 h-5 accent-[#1CC6FF]" />
+                  <span id="master-global-ativo-label" class="text-xs font-extrabold text-emerald-400">ATIVO</span>
+                </label>
+              </div>
+
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Gemini API Key (`mom_global/geminiApiKey`)</label>
+                  <div class="flex gap-2">
+                    <input type="password" id="master-global-gemini-key" placeholder="AIzaSy..." class="mom-input w-full p-2.5 rounded-xl text-xs font-mono" />
+                    <button type="button" onclick="alternarVisibilidadeInput('master-global-gemini-key')" class="px-3 py-2 rounded-xl text-xs font-bold bg-[#1C2638] text-slate-300 border border-[#25334D]">👁</button>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Groq API Key (`mom_global/groqApiKey`)</label>
+                  <div class="flex gap-2">
+                    <input type="password" id="master-global-groq-key" placeholder="gsk_..." class="mom-input w-full p-2.5 rounded-xl text-xs font-mono" />
+                    <button type="button" onclick="alternarVisibilidadeInput('master-global-groq-key')" class="px-3 py-2 rounded-xl text-xs font-bold bg-[#1C2638] text-slate-300 border border-[#25334D]">👁</button>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">OpenRouter API Key (`mom_global/openrouterApiKey`)</label>
+                  <div class="flex gap-2">
+                    <input type="password" id="master-global-openrouter-key" placeholder="sk-or-v1-..." class="mom-input w-full p-2.5 rounded-xl text-xs font-mono" />
+                    <button type="button" onclick="alternarVisibilidadeInput('master-global-openrouter-key')" class="px-3 py-2 rounded-xl text-xs font-bold bg-[#1C2638] text-slate-300 border border-[#25334D]">👁</button>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" onclick="salvarConfigGlobalMaster()" class="mom-gradient-btn w-full py-2.5 px-4 rounded-xl text-sm shadow">
+                Salvar Chaves & Status Global
+              </button>
+            </div>
+
+            <!-- SUPORTE & BACKEND CENTRALIZADO -->
+            <div class="mom-card rounded-2xl p-6 space-y-4">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Suporte & Backend Centralizado</h2>
+                <p class="text-xs text-slate-400">WhatsApp oficial de suporte exibido aos lojistas e endpoint opcional do servidor central.</p>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Seu WhatsApp de Suporte (DDI+DDD+Número)</label>
+                <input type="text" id="master-wpp-suporte" value="5519994489707" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+
+              <div class="space-y-2">
+                <label class="block text-xs font-bold text-slate-300">URL Backend IA Centralizado (.BAT)</label>
+                <input type="url" id="master-backend-url" placeholder="https://seu-backend-mom.onrender.com" class="mom-input w-full p-2.5 rounded-xl text-xs font-mono" />
+                <label class="block text-xs font-bold text-slate-300">Token do Backend (opcional)</label>
+                <input type="text" id="master-backend-token" placeholder="token-interno-mom" class="mom-input w-full p-2.5 rounded-xl text-xs font-mono" />
+              </div>
+
+              <button type="button" onclick="salvarConfigGlobalMaster()" class="w-full py-2.5 rounded-xl text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30 hover:brightness-110">
+                Salvar Suporte & Endpoint do Servidor
+              </button>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div id="grid-lojas-master" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <p class="text-slate-400 text-sm">Nenhuma loja cadastrada ainda. Use o formulário acima para cadastrar as unidades.</p>
-        </div>
       </div>
     </div>
 
@@ -1682,11 +1852,45 @@
         if (snap.exists()) document.getElementById("financeiro-dias-aviso").value = snap.val();
       });
 
+      db.ref("mom_global/ativo").on("value", (snap) => {
+        const ativo = snap.exists() ? snap.val() !== false : true;
+        const chk = document.getElementById("master-global-ativo");
+        const lbl = document.getElementById("master-global-ativo-label");
+        const badge = document.getElementById("master-badge-status-global");
+        if (chk) chk.checked = ativo;
+        if (lbl) {
+          lbl.innerText = ativo ? "ATIVO" : "PAUSADO";
+          lbl.className = ativo ? "text-xs font-extrabold text-emerald-400" : "text-xs font-extrabold text-rose-400";
+        }
+        if (badge) {
+          badge.innerText = ativo ? "Sistema Global Ativo" : "Sistema Global Pausado";
+          badge.className = ativo
+            ? "px-2.5 py-1 rounded-full font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+            : "px-2.5 py-1 rounded-full font-extrabold bg-rose-500/20 text-rose-400 border border-rose-500/30";
+        }
+      });
+
+      db.ref("mom_global/geminiApiKey").on("value", (snap) => {
+        const el = document.getElementById("master-global-gemini-key");
+        if (el) el.value = snap.exists() ? (snap.val() || "") : "";
+      });
+
+      db.ref("mom_global/groqApiKey").on("value", (snap) => {
+        const el = document.getElementById("master-global-groq-key");
+        if (el) el.value = snap.exists() ? (snap.val() || "") : "";
+      });
+
+      db.ref("mom_global/openrouterApiKey").on("value", (snap) => {
+        const el = document.getElementById("master-global-openrouter-key");
+        if (el) el.value = snap.exists() ? (snap.val() || "") : "";
+      });
+
       db.ref("mom_clientes").on("value", (snap) => {
         todasLojasCache = snap.val() || {};
         renderizarTorreControleMaster();
         renderizarModuloFinanceiroMaster();
         renderizarAniversariosDonosMaster();
+        renderizarInsightsMaster();
       });
 
       let chamadosInicialCarregado = false;
@@ -1752,7 +1956,153 @@
       document.getElementById("visao-master").classList.remove("hidden");
       document.getElementById("header-badge-unidade").innerText = "Torre Master Admin";
       document.getElementById("header-subtitulo").innerText = "Controle Global de Planos, Financeiro & Suporte";
+      mudarAbaMaster("home");
       renderizarAniversariosDonosMaster();
+      renderizarInsightsMaster();
+    }
+
+    function mudarAbaMaster(aba) {
+      document.querySelectorAll(".master-aba-conteudo").forEach((el) => el.classList.add("hidden"));
+      document.querySelectorAll(".master-aba-btn").forEach((btn) => {
+        btn.classList.remove("mom-gradient-btn");
+        btn.classList.add("bg-[#0D131D]", "text-slate-300");
+      });
+
+      const painel = document.getElementById(`master-aba-${aba}`);
+      const botao = document.getElementById(`master-tab-${aba}`);
+      if (painel) painel.classList.remove("hidden");
+      if (botao) {
+        botao.classList.remove("bg-[#0D131D]", "text-slate-300");
+        botao.classList.add("mom-gradient-btn");
+      }
+    }
+
+    function alternarVisibilidadeInput(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.type = el.type === "password" ? "text" : "password";
+    }
+
+    function baixarLojaJsonDoForm() {
+      const id = (document.getElementById("form-loja-id")?.value || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+      if (!id) {
+        alert("Informe o ID Único da Loja antes de baixar o loja.json.");
+        return;
+      }
+      const conteudo = JSON.stringify({ lojaId: id }, null, 2);
+      const blob = new Blob([conteudo], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "loja.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function renderizarInsightsMaster() {
+      const tbody = document.getElementById("tabela-insights-master");
+      if (!tbody) return;
+
+      const ids = Object.keys(todasLojasCache);
+      if (ids.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-500">Nenhuma loja cadastrada para gerar insights.</td></tr>`;
+        return;
+      }
+
+      let totalAtend = 0;
+      let totalRecup = 0;
+      let totalLinks = 0;
+      let totalMrr = 0;
+      let liderNome = "—";
+      let liderFat = -1;
+
+      const linhas = ids.map((id) => {
+        const loja = todasLojasCache[id] || {};
+        const info = loja.info || {};
+        const met = loja.metricas || {};
+        const atend = Number(met.atendimentos || 0);
+        const recup = Number(met.carrinhosRecuperados || 0);
+        const links = Number(met.linksEnviados || 0);
+        const iaCalls = Number(met.chamadasGemini || 0);
+        const ticket = Number(info.ticketMedio || 45);
+        const pct = Number(info.porcentagemPedido || 0);
+        const mensal = Number(info.valorMensal || 0);
+        const fatEst = links * ticket * 0.65;
+        const receitaMaster = info.plano === "porcentagem" ? (fatEst * (pct / 100)) : (mensal + fatEst * (pct / 100));
+        const qtdClientes = loja.clientes ? Object.keys(loja.clientes).length : 0;
+        const ocorrenciasAbertas = loja.ocorrencias
+          ? Object.values(loja.ocorrencias).filter((o) => o && !o.resolvido).length
+          : 0;
+
+        totalAtend += atend;
+        totalRecup += recup;
+        totalLinks += links;
+        totalMrr += receitaMaster;
+
+        if (fatEst > liderFat) {
+          liderFat = fatEst;
+          liderNome = info.nome || id;
+        }
+
+        return {
+          id,
+          nome: info.nome || id,
+          plano: (info.plano || "pro").toUpperCase(),
+          atend,
+          recup,
+          links,
+          iaCalls,
+          qtdClientes,
+          ocorrenciasAbertas,
+          fatEst
+        };
+      }).sort((a, b) => b.fatEst - a.fatEst);
+
+      const taxaRecup = totalAtend > 0 ? ((totalRecup / totalAtend) * 100).toFixed(1) : "0.0";
+      const taxaConv = totalAtend > 0 ? ((totalLinks / totalAtend) * 100).toFixed(1) : "0.0";
+
+      const elTaxaRecup = document.getElementById("insight-master-taxa-recup");
+      const elTaxaRecupSub = document.getElementById("insight-master-taxa-recup-sub");
+      const elConv = document.getElementById("insight-master-conv");
+      const elConvSub = document.getElementById("insight-master-conv-sub");
+      const elMrr = document.getElementById("insight-master-mrr");
+      const elLider = document.getElementById("insight-master-lider");
+      const elLiderSub = document.getElementById("insight-master-lider-sub");
+
+      if (elTaxaRecup) elTaxaRecup.innerText = `${taxaRecup}%`;
+      if (elTaxaRecupSub) elTaxaRecupSub.innerText = `${totalRecup} carrinhos recuperados`;
+      if (elConv) elConv.innerText = `${taxaConv}%`;
+      if (elConvSub) elConvSub.innerText = `${totalLinks} pedidos/links enviados`;
+      if (elMrr) elMrr.innerText = `R$ ${totalMrr.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+      if (elLider) elLider.innerText = liderNome;
+      if (elLiderSub) elLiderSub.innerText = `R$ ${Math.max(0, liderFat).toLocaleString("pt-BR", { minimumFractionDigits: 2 })} est.`;
+
+      tbody.innerHTML = "";
+      linhas.forEach((l) => {
+        const idEsc = escaparHtml(l.id);
+        const nomeEsc = escaparHtml(l.nome);
+        const planoEsc = escaparHtml(l.plano);
+        tbody.innerHTML += `
+          <tr class="hover:bg-[#1C2638]/50">
+            <td class="py-3 px-3 font-bold text-white">${nomeEsc} <span class="text-[10px] text-slate-500">(${idEsc})</span></td>
+            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-500/20 text-purple-300">${planoEsc}</span></td>
+            <td class="py-3 px-3 text-right font-bold text-slate-200">${l.atend}</td>
+            <td class="py-3 px-3 text-right font-bold text-purple-300">${l.recup}</td>
+            <td class="py-3 px-3 text-right font-bold text-[#1CC6FF]">${l.links}</td>
+            <td class="py-3 px-3 text-right text-slate-300">${l.iaCalls}</td>
+            <td class="py-3 px-3 text-right text-slate-300">${l.qtdClientes}</td>
+            <td class="py-3 px-3 text-right font-bold ${l.ocorrenciasAbertas > 0 ? 'text-rose-400' : 'text-slate-500'}">${l.ocorrenciasAbertas}</td>
+            <td class="py-3 px-3 text-right font-extrabold text-emerald-400">R$ ${l.fatEst.toFixed(2)}</td>
+            <td class="py-3 px-3 text-right">
+              <button onclick="abrirPainelDaLoja('${idEsc}')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/30 hover:brightness-110">
+                Abrir
+              </button>
+            </td>
+          </tr>
+        `;
+      });
     }
 
     function formatarDataDDMM(dataStr = "") {
@@ -1913,6 +2263,7 @@
       document.getElementById("form-loja-mensalidade").value = l.info.valorMensal ?? 99;
       document.getElementById("form-loja-porcentagem").value = l.info.porcentagemPedido ?? 0;
       document.getElementById("form-loja-vencimento").value = l.info.dataVencimento || "";
+      mudarAbaMaster("cadastrar");
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
@@ -2062,14 +2413,22 @@
       const wpp = document.getElementById("master-wpp-suporte").value.replace(/\D/g, "");
       const backendUrl = (document.getElementById("master-backend-url")?.value || "").trim().replace(/\/+$/, "");
       const backendToken = (document.getElementById("master-backend-token")?.value || "").trim();
+      const ativo = document.getElementById("master-global-ativo") ? document.getElementById("master-global-ativo").checked : true;
+      const geminiApiKey = (document.getElementById("master-global-gemini-key")?.value || "").trim();
+      const groqApiKey = (document.getElementById("master-global-groq-key")?.value || "").trim();
+      const openrouterApiKey = (document.getElementById("master-global-openrouter-key")?.value || "").trim();
 
       executarComProgresso("Salvando configurações globais MOM", "Configurações globais salvas!", () =>
-        Promise.all([
-          db.ref("mom_global/suporteWhatsapp").set(wpp),
-          db.ref("mom_global/backendUrl").set(backendUrl),
-          db.ref("mom_global/backendToken").set(backendToken)
-        ])
-      ).then(() => alert("Configurações globais atualizadas!"));
+        db.ref("mom_global").update({
+          ativo,
+          geminiApiKey,
+          groqApiKey,
+          openrouterApiKey,
+          suporteWhatsapp: wpp,
+          backendUrl,
+          backendToken
+        })
+      ).then(() => alert("Configurações globais e chaves atualizadas!"));
     }
 
     function resolverChamado(id) {
