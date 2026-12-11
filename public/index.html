@@ -1256,6 +1256,7 @@
     let heartbeatTimer = null;
     let bloqueioSyncCardapioAte = 0;
     let progressoHideTimer = null;
+    let listenersLojaAtivos = [];
 
     const TIPOS_SOM = ["novo_pedido", "pix_pago", "chamar_humano", "chamado_suporte", "aniversario_hoje"];
     let indiceTesteSom = 0;
@@ -1370,6 +1371,20 @@
         definirProgresso(100, "Falha na atualização", false);
         throw err;
       }
+    }
+
+    function limparListenersLoja() {
+      listenersLojaAtivos.forEach(({ ref, eventName, cb }) => {
+        try {
+          ref.off(eventName, cb);
+        } catch (_) {}
+      });
+      listenersLojaAtivos = [];
+    }
+
+    function registrarListenerLoja(ref, eventName, cb) {
+      ref.on(eventName, cb);
+      listenersLojaAtivos.push({ ref, eventName, cb });
     }
 
     const diasSemana = [
@@ -1494,6 +1509,7 @@
         usuarioAtual = null;
         isMaster = false;
         lojaAtualId = null;
+        limparListenersLoja();
         document.getElementById("app-principal").classList.add("hidden");
         document.getElementById("tela-bloqueio").classList.add("hidden");
         document.getElementById("tela-login").classList.remove("hidden");
@@ -1603,14 +1619,19 @@
 
         lista.innerHTML = "";
         pendentes.forEach(([id, c]) => {
+          const idEsc = escaparHtml(id);
+          const nomeEsc = escaparHtml(c.lojaNome || c.lojaId || "Visitante");
+          const emailEsc = escaparHtml(c.email || "");
+          const dataEsc = escaparHtml(c.dataHora || "");
+          const msgEsc = escaparHtml(c.mensagem || "");
           lista.innerHTML += `
             <div class="p-2.5 rounded-xl bg-[#0D131D] border border-[#25334D] space-y-1">
               <div class="flex justify-between font-bold text-[#1CC6FF]">
-                <span>${c.lojaNome || c.lojaId || "Visitante"}</span>
-                <button onclick="resolverChamado('${id}')" class="text-[11px] text-emerald-400 hover:underline">✓ Concluir</button>
+                <span>${nomeEsc}</span>
+                <button onclick="resolverChamado('${idEsc}')" class="text-[11px] text-emerald-400 hover:underline">✓ Concluir</button>
               </div>
-              <div class="text-[11px] text-slate-400">${c.email || ""} • ${c.dataHora || ""}</div>
-              <div class="text-slate-200">${c.mensagem}</div>
+              <div class="text-[11px] text-slate-400">${emailEsc} • ${dataEsc}</div>
+              <div class="text-slate-200">${msgEsc}</div>
             </div>
           `;
         });
@@ -1619,6 +1640,11 @@
 
     function abrirVisaoMaster() {
       lojaAtualId = null;
+      limparListenersLoja();
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
       document.getElementById("visao-loja").classList.add("hidden");
       document.getElementById("box-status-loja").classList.add("hidden");
       document.getElementById("btn-voltar-master").classList.add("hidden");
@@ -1706,30 +1732,35 @@
         const ehHoje = aniv && aniv === hojeStr;
         if (ehHoje) qtdHoje++;
 
+        const idEsc = escaparHtml(id);
+        const nomeEsc = escaparHtml(info.nome || id);
+        const anivEsc = escaparHtml(aniv);
+        const wppEsc = escaparHtml(wpp);
+
         container.innerHTML += `
           <div class="bg-[#0D131D] p-4 rounded-xl border ${ehHoje ? 'border-amber-400 bg-amber-500/10' : 'border-[#25334D]'} space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <strong class="text-white text-sm">${info.nome || id}</strong>
+              <strong class="text-white text-sm">${nomeEsc}</strong>
               ${ehHoje
                 ? `<span class="px-2 py-0.5 rounded-full font-extrabold bg-amber-400 text-slate-950 animate-pulse">🎉 HOJE!</span>`
-                : `<span class="px-2 py-0.5 rounded-full font-bold bg-[#151D2B] text-[#1CC6FF]">${aniv || "Sem data"}</span>`
+                : `<span class="px-2 py-0.5 rounded-full font-bold bg-[#151D2B] text-[#1CC6FF]">${anivEsc || "Sem data"}</span>`
               }
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-[10px] text-slate-400 mb-0.5">Data (DD/MM)</label>
-                <input type="text" id="aniv-dono-data-${id}" value="${aniv}" placeholder="Ex: 14/05" maxlength="5" class="mom-input w-full p-2 rounded-lg text-xs font-bold" />
+                <input type="text" id="aniv-dono-data-${idEsc}" value="${anivEsc}" placeholder="Ex: 14/05" maxlength="5" class="mom-input w-full p-2 rounded-lg text-xs font-bold" />
               </div>
               <div>
                 <label class="block text-[10px] text-slate-400 mb-0.5">WhatsApp Dono</label>
-                <input type="text" id="aniv-dono-wpp-${id}" value="${wpp}" placeholder="19999998888" class="mom-input w-full p-2 rounded-lg text-xs" />
+                <input type="text" id="aniv-dono-wpp-${idEsc}" value="${wppEsc}" placeholder="19999998888" class="mom-input w-full p-2 rounded-lg text-xs" />
               </div>
             </div>
             <div class="flex items-center justify-between gap-2 pt-1">
-              <button type="button" onclick="salvarAniversarioDono('${id}')" class="px-3 py-1.5 rounded-lg font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">
+              <button type="button" onclick="salvarAniversarioDono('${idEsc}')" class="px-3 py-1.5 rounded-lg font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">
                 Salvar Data
               </button>
-              <button type="button" onclick="felicitarDonoWhatsApp('${id}')" class="px-3 py-1.5 rounded-lg font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+              <button type="button" onclick="felicitarDonoWhatsApp('${idEsc}')" class="px-3 py-1.5 rounded-lg font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                 🎂 Felicitar no WPP
               </button>
             </div>
@@ -2279,10 +2310,10 @@ pause
         <div class="bg-amber-500/15 border border-amber-400/50 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-amber-200">
             <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[11px] uppercase">Pendência do Plano</span>
-            <span>${a.texto}</span>
+            <span>${escaparHtml(a.texto)}</span>
           </div>
-          <button type="button" onclick="mudarAba('${a.aba}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-950 hover:brightness-110">
-            ${a.acao} →
+          <button type="button" onclick="mudarAba('${escaparHtml(a.aba)}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-400 text-slate-950 hover:brightness-110">
+            ${escaparHtml(a.acao)} →
           </button>
         </div>
       `).join("");
@@ -2326,13 +2357,13 @@ pause
         return `
           <tr class="${esgotado ? 'bg-rose-950/20' : ''}">
             <td class="p-2">
-              <input type="text" value="${(p.nome || "").replace(/"/g, '&quot;')}" onchange="atualizarCampoProduto(${idx}, 'nome', this.value)" placeholder="Nome do produto" class="mom-input w-44 p-2 rounded-lg text-xs font-bold" />
+              <input type="text" value="${escaparHtml(p.nome || "")}" onchange="atualizarCampoProduto(${idx}, 'nome', this.value)" placeholder="Nome do produto" class="mom-input w-44 p-2 rounded-lg text-xs font-bold" />
             </td>
             <td class="p-2">
               <input type="number" step="0.01" min="0" value="${Number(p.preco) || 0}" onchange="atualizarCampoProduto(${idx}, 'preco', this.value)" class="mom-input w-24 p-2 rounded-lg text-xs font-bold" />
             </td>
             <td class="p-2">
-              <input type="text" value="${(p.desconto || "0").replace(/"/g, '&quot;')}" onchange="atualizarCampoProduto(${idx}, 'desconto', this.value)" placeholder="0 ou 10% ou 5" class="mom-input w-24 p-2 rounded-lg text-xs font-bold text-[#1CC6FF]" />
+              <input type="text" value="${escaparHtml(p.desconto || "0")}" onchange="atualizarCampoProduto(${idx}, 'desconto', this.value)" placeholder="0 ou 10% ou 5" class="mom-input w-24 p-2 rounded-lg text-xs font-bold text-[#1CC6FF]" />
             </td>
             <td class="p-2 font-extrabold text-emerald-400 whitespace-nowrap">
               R$ ${precoFinal.toFixed(2)}
@@ -2429,7 +2460,7 @@ pause
 
       linhas.forEach((linha, i) => {
         const matchPreco = linha.match(/R\$\s*([\d.,]+)/i) || linha.match(/[-—|:]\s*([\d]+[.,][\d]{2})\s*$/);
-        const preco = matchPreco ? Number(matchPreco[1].replace(".", "").replace(",", ".")) || 0 : 0;
+        const preco = matchPreco ? Number(matchPreco[1].replace(/\./g, "").replace(",", ".")) || 0 : 0;
         const nomeLimpo = linha
           .replace(/R\$\s*[\d.,]+/gi, "")
           .replace(/[-—|:]\s*[\d]+[.,][\d]{2}\s*$/, "")
@@ -2559,17 +2590,24 @@ pause
         tocarSomEvento("aniversario_hoje");
       }
 
-      container.innerHTML = entries.map(([tel, c]) => `
-        <div class="bg-[#0D131D] p-3.5 rounded-xl border ${c.aniversario === hojeDDMM ? 'border-amber-400' : 'border-[#25334D]'} flex items-center justify-between gap-2">
-          <div>
-            <div class="font-extrabold text-white">${c.nome || "Cliente"} • <span class="text-amber-300">🎂 ${c.aniversario || "—"}</span></div>
-            <div class="text-[11px] text-slate-400">Tel: ${c.telefone || tel} ${c.ultimoAniversarioEnviado ? `• Enviado: ${c.ultimoAniversarioEnviado}` : ""}</div>
+      container.innerHTML = entries.map(([tel, c]) => {
+        const telEsc = escaparHtml(tel);
+        const nomeEsc = escaparHtml(c.nome || "Cliente");
+        const anivEsc = escaparHtml(c.aniversario || "—");
+        const foneEsc = escaparHtml(c.telefone || tel);
+        const envEsc = c.ultimoAniversarioEnviado ? `• Enviado: ${escaparHtml(c.ultimoAniversarioEnviado)}` : "";
+        return `
+          <div class="bg-[#0D131D] p-3.5 rounded-xl border ${c.aniversario === hojeDDMM ? 'border-amber-400' : 'border-[#25334D]'} flex items-center justify-between gap-2">
+            <div>
+              <div class="font-extrabold text-white">${nomeEsc} • <span class="text-amber-300">🎂 ${anivEsc}</span></div>
+              <div class="text-[11px] text-slate-400">Tel: ${foneEsc} ${envEsc}</div>
+            </div>
+            <button type="button" onclick="excluirClienteAniversario('${telEsc}')" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-500/15 text-rose-300">
+              Remover
+            </button>
           </div>
-          <button type="button" onclick="excluirClienteAniversario('${tel}')" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-500/15 text-rose-300">
-            Remover
-          </button>
-        </div>
-      `).join("");
+        `;
+      }).join("");
     }
 
     let estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
@@ -2616,7 +2654,7 @@ pause
         canvasQr.innerHTML = "<div class='p-4 text-xs font-bold text-emerald-700 text-center'>✅ WhatsApp Conectado!<br>Clique em Trocar Número se quiser gerar outro QR Code.</div>";
         badgeQrTopo.className = "inline-block bg-emerald-600 text-white text-xs font-extrabold px-3 py-1 rounded-full uppercase";
         badgeQrTopo.innerText = "WhatsApp Conectado";
-        const numTxt = estadoWppLoja.numero ? ` (+${estadoWppLoja.numero})` : "";
+        const numTxt = estadoWppLoja.numero ? ` (+${escaparHtml(estadoWppLoja.numero)})` : "";
         tituloQr.innerText = `Atendimento conectado${numTxt}`;
         descQr.innerText = "Seu WhatsApp Business está conectado e respondendo automaticamente. Caso precise trocar de aparelho ou número, clique em 'Trocar Número / Gerar Novo QR Code'.";
         badgeWpp.className = "px-3.5 py-2 rounded-xl font-bold text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
@@ -2693,6 +2731,7 @@ pause
     }
 
     function renderizarCardPedidoQuadrante(pid, p, etapa) {
+      const pidEsc = escaparHtml(pid);
       const retirada = ehPedidoRetirada(p);
       const statusPix = p.statusPagamento || "NAO_PIX";
       const pgtoInfo = obterRotuloPagamentoPedido(p);
@@ -2707,16 +2746,16 @@ pause
         ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-[#1CC6FF]/20 text-[#1CC6FF] border border-[#1CC6FF]/40">🏪 RETIRADA</span>`
         : `<span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-purple-500/20 text-purple-300 border border-purple-500/40">🛵 ENTREGA</span>`;
 
-      const badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pgtoInfo.classe}">${pgtoInfo.texto}</span>`;
+      const badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pgtoInfo.classe}">${escaparHtml(pgtoInfo.texto)}</span>`;
       const btnConfirmarPix = statusPix === "AGUARDANDO_PIX"
-        ? `<button type="button" onclick="confirmarPixManualmente('${pid}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Confirmar Pix</button>`
+        ? `<button type="button" onclick="confirmarPixManualmente('${pidEsc}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Confirmar Pix</button>`
         : "";
 
       let statusWppHtml = "";
       if (p.erroNotificacaoWpp) {
         statusWppHtml = `<div class="text-[11px] text-rose-300 bg-rose-950/50 border border-rose-500/40 px-2.5 py-1 rounded-lg flex items-center justify-between gap-2">
           <span>⚠️ Falha no aviso WPP</span>
-          <button type="button" onclick="reenviarAvisoWhatsappPedido('${pid}', ${retirada})" class="underline font-bold">Reenviar</button>
+          <button type="button" onclick="reenviarAvisoWhatsappPedido('${pidEsc}', ${retirada})" class="underline font-bold">Reenviar</button>
         </div>`;
       } else if (p.pedidoProntoNotificado || p.saiuEntregaNotificado) {
         statusWppHtml = `<div class="text-[11px] text-emerald-400 font-bold">✓ Cliente avisado no WhatsApp</div>`;
@@ -2727,33 +2766,33 @@ pause
       let botoesFluxo = "";
       if (etapa === "preparo") {
         botoesFluxo = retirada
-          ? `<button type="button" onclick="avancarPedidoParaPronto('${pid}', true)" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 text-slate-950 hover:brightness-110">
+          ? `<button type="button" onclick="avancarPedidoParaPronto('${pidEsc}', true)" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 text-slate-950 hover:brightness-110">
                💬 Pedido Pronto (Avisar WPP)
              </button>`
-          : `<button type="button" onclick="avancarPedidoParaPronto('${pid}', false)" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-purple-500 text-white hover:brightness-110">
+          : `<button type="button" onclick="avancarPedidoParaPronto('${pidEsc}', false)" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-purple-500 text-white hover:brightness-110">
                🛵 Saiu p/ Entrega (Avisar WPP)
              </button>`;
       } else if (etapa === "pronto") {
         const btnReavisarWpp = retirada
-          ? `<button type="button" onclick="reenviarAvisoWhatsappPedido('${pid}', true)" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/40" title="Enviar aviso de pedido pronto no WhatsApp">
+          ? `<button type="button" onclick="reenviarAvisoWhatsappPedido('${pidEsc}', true)" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/40" title="Enviar aviso de pedido pronto no WhatsApp">
                💬 Avisar Pronto WPP
              </button>`
-          : `<button type="button" onclick="reenviarAvisoWhatsappPedido('${pid}', false)" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-purple-500/15 text-purple-300 border border-purple-500/40" title="Reenviar aviso de saída para entrega no WhatsApp">
+          : `<button type="button" onclick="reenviarAvisoWhatsappPedido('${pidEsc}', false)" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-purple-500/15 text-purple-300 border border-purple-500/40" title="Reenviar aviso de saída para entrega no WhatsApp">
                💬 Reavisar Entrega
              </button>`;
 
         botoesFluxo = `
           ${btnReavisarWpp}
-          <button type="button" onclick="finalizarPedidoEntregue('${pid}')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 text-slate-950 hover:brightness-110">
+          <button type="button" onclick="finalizarPedidoEntregue('${pidEsc}')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 text-slate-950 hover:brightness-110">
             🏁 ${retirada ? "Retirado / Finalizar" : "Entregue / Finalizar"}
           </button>
-          <button type="button" onclick="voltarEtapaPedido('${pid}', 'preparo')" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 hover:text-white" title="Voltar para Em Preparo">
+          <button type="button" onclick="voltarEtapaPedido('${pidEsc}', 'preparo')" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 hover:text-white" title="Voltar para Em Preparo">
             ↩
           </button>
         `;
       } else {
         botoesFluxo = `
-          <button type="button" onclick="voltarEtapaPedido('${pid}', 'pronto')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 hover:text-white" title="Reabrir pedido">
+          <button type="button" onclick="voltarEtapaPedido('${pidEsc}', 'pronto')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 hover:text-white" title="Reabrir pedido">
             ↩ Reabrir
           </button>
         `;
@@ -2768,7 +2807,7 @@ pause
                 <span class="font-extrabold text-sm text-white truncate">${nomeCli}</span>
               </div>
               <div class="text-[11px] text-slate-400 mt-0.5">
-                📱 ${telCli} ${horaStr ? `• ${horaStr}` : ""} ${tempoDecorrido ? `• <span class="text-amber-300 font-bold">${tempoDecorrido}</span>` : ""}
+                📱 ${telCli} ${horaStr ? `• ${horaStr}` : ""} ${tempoDecorrido ? `• <span class="text-amber-300 font-bold">${escaparHtml(tempoDecorrido)}</span>` : ""}
               </div>
             </div>
             ${totalVal > 0 ? `<span class="text-xs font-black text-emerald-400 shrink-0">R$ ${totalVal.toFixed(2)}</span>` : ""}
@@ -2776,7 +2815,7 @@ pause
 
           <div class="flex items-center justify-between gap-2 flex-wrap">
             ${badgePagamento}
-            ${etapa !== "entregue" ? `<button type="button" onclick="cancelarPedidoPainel('${pid}')" class="text-[10px] font-bold text-rose-400/80 hover:text-rose-300">Cancelar</button>` : ""}
+            ${etapa !== "entregue" ? `<button type="button" onclick="cancelarPedidoPainel('${pidEsc}')" class="text-[10px] font-bold text-rose-400/80 hover:text-rose-300">Cancelar</button>` : ""}
           </div>
 
           <pre class="text-xs text-slate-200 whitespace-pre-wrap font-sans bg-[#151D2B] p-2.5 rounded-lg border border-[#25334D]/60">${resumoEsc}</pre>
@@ -2784,7 +2823,7 @@ pause
           ${statusWppHtml}
 
           <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <button type="button" onclick="imprimirComandaPorId('${pid}')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40 hover:bg-[#1CC6FF]/15" title="Imprimir etiqueta térmica 80mm">
+            <button type="button" onclick="imprimirComandaPorId('${pidEsc}')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40 hover:bg-[#1CC6FF]/15" title="Imprimir etiqueta térmica 80mm">
               🖨️ Etiqueta
             </button>
             ${botoesFluxo}
@@ -2930,6 +2969,7 @@ pause
     }
 
     function abrirPainelDaLoja(id) {
+      limparListenersLoja();
       lojaAtualId = id;
       estadoWppLoja = { qrCode: "", status: "", conectado: false, numero: "" };
       ultimoQrDesenhado = "";
@@ -2945,13 +2985,18 @@ pause
 
       if (isMaster) {
         document.getElementById("btn-voltar-master").classList.remove("hidden");
+        if (heartbeatTimer) {
+          clearInterval(heartbeatTimer);
+          heartbeatTimer = null;
+        }
       } else {
         enviarHeartbeat();
         if (heartbeatTimer) clearInterval(heartbeatTimer);
         heartbeatTimer = setInterval(enviarHeartbeat, 10000);
       }
 
-      db.ref(`mom_clientes/${id}/info`).on("value", (snap) => {
+      const refInfo = db.ref(`mom_clientes/${id}/info`);
+      registrarListenerLoja(refInfo, "value", (snap) => {
         const info = snap.val() || {};
         infoLojaAtual = info;
         document.getElementById("header-badge-unidade").innerText = info.nome || id;
@@ -3005,12 +3050,14 @@ pause
         atualizarAlertasPendenciasPlano();
       });
 
-      db.ref(`mom_clientes/${id}/qrCode`).on("value", (snap) => {
+      const refQr = db.ref(`mom_clientes/${id}/qrCode`);
+      registrarListenerLoja(refQr, "value", (snap) => {
         estadoWppLoja.qrCode = snap.val() || "";
         renderizarEstadoWhatsappNoPainel();
       });
 
-      db.ref(`mom_clientes/${id}/status`).on("value", (snap) => {
+      const refStatus = db.ref(`mom_clientes/${id}/status`);
+      registrarListenerLoja(refStatus, "value", (snap) => {
         const stVal = snap.val();
         if (typeof stVal === "string") {
           estadoWppLoja.status = stVal;
@@ -3059,7 +3106,8 @@ pause
         renderizarEstadoWhatsappNoPainel();
       });
 
-      db.ref(`mom_clientes/${id}/whatsapp`).on("value", (snap) => {
+      const refWpp = db.ref(`mom_clientes/${id}/whatsapp`);
+      registrarListenerLoja(refWpp, "value", (snap) => {
         const wpp = snap.val() || {};
         if (wpp.qr) estadoWppLoja.qrCode = wpp.qr;
         if (wpp.trocando) estadoWppLoja.status = "reiniciando_qr";
@@ -3068,7 +3116,8 @@ pause
         renderizarEstadoWhatsappNoPainel();
       });
 
-      db.ref(`mom_clientes/${id}/config`).on("value", (snap) => {
+      const refConfig = db.ref(`mom_clientes/${id}/config`);
+      registrarListenerLoja(refConfig, "value", (snap) => {
         if (snap.exists()) {
           const v = snap.val();
           configAtual = {
@@ -3147,32 +3196,37 @@ pause
         atualizarAlertasPendenciasPlano();
       });
 
-      db.ref(`mom_clientes/${id}/cardapio_online`).on("value", (snap) => {
+      const refCardOnline = db.ref(`mom_clientes/${id}/cardapio_online`);
+      registrarListenerLoja(refCardOnline, "value", (snap) => {
         const el = document.getElementById("view-deeliv");
         if (document.activeElement === el || Date.now() <= bloqueioSyncCardapioAte) return;
         el.value = snap.val() || "";
         atualizarAlertasPendenciasPlano();
       });
 
-      db.ref(`mom_clientes/${id}/cardapio_local`).on("value", (snap) => {
+      const refCardLocal = db.ref(`mom_clientes/${id}/cardapio_local`);
+      registrarListenerLoja(refCardLocal, "value", (snap) => {
         const el = document.getElementById("view-whatsapp");
         if (document.activeElement === el || Date.now() <= bloqueioSyncCardapioAte) return;
         el.value = snap.val() || "";
         atualizarAlertasPendenciasPlano();
       });
 
-      db.ref(`mom_clientes/${id}/produtos_sincronizados`).on("value", (snap) => {
+      const refProdutos = db.ref(`mom_clientes/${id}/produtos_sincronizados`);
+      registrarListenerLoja(refProdutos, "value", (snap) => {
         const val = snap.val();
         produtosSincronizadosCache = Array.isArray(val) ? val : (val ? Object.values(val) : []);
         renderizarTabelaProdutosSincronizados();
       });
 
-      db.ref(`mom_clientes/${id}/clientes`).on("value", (snap) => {
+      const refClientes = db.ref(`mom_clientes/${id}/clientes`);
+      registrarListenerLoja(refClientes, "value", (snap) => {
         clientesAniversarioCache = snap.val() || {};
         renderizarClientesAniversario();
       });
 
-      db.ref(`mom_clientes/${id}/metricas`).on("value", (snap) => {
+      const refMetricas = db.ref(`mom_clientes/${id}/metricas`);
+      registrarListenerLoja(refMetricas, "value", (snap) => {
         const m = snap.val() || {};
         document.getElementById("met-atendimentos").innerText = m.atendimentos || 0;
         document.getElementById("met-links").innerText = m.linksEnviados || 0;
@@ -3184,7 +3238,8 @@ pause
       const pedidosConhecidos = new Set();
       const pixPagosNotificados = new Set();
 
-      db.ref(`mom_clientes/${id}/pedidos`).limitToLast(40).on("value", (snap) => {
+      const refPedidos = db.ref(`mom_clientes/${id}/pedidos`).limitToLast(40);
+      registrarListenerLoja(refPedidos, "value", (snap) => {
         const val = snap.val() || {};
         pedidosLojaCache = val;
 
@@ -3214,7 +3269,8 @@ pause
         }
       });
 
-      db.ref(`mom_clientes/${id}/logs`).limitToLast(40).on("value", (snap) => {
+      const refLogs = db.ref(`mom_clientes/${id}/logs`).limitToLast(40);
+      registrarListenerLoja(refLogs, "value", (snap) => {
         const container = document.getElementById("lista-logs");
         const val = snap.val();
         if (!val) return;
@@ -3228,11 +3284,11 @@ pause
           container.innerHTML += `
             <div class="p-4 rounded-xl border ${item.ocorrencia ? 'border-rose-500/60 bg-rose-950/30' : 'border-[#25334D] bg-[#0D131D]'}">
               <div class="flex justify-between text-xs font-bold text-slate-400 mb-1">
-                <span>${item.cliente || "Cliente"} (${item.telefone || ""})</span>
-                <span>${item.hora || ""}</span>
+                <span>${escaparHtml(item.cliente || "Cliente")} (${escaparHtml(item.telefone || "")})</span>
+                <span>${escaparHtml(item.hora || "")}</span>
               </div>
-              <p class="text-sm text-slate-200"><strong>Cliente:</strong> ${item.pergunta}</p>
-              <p class="text-sm text-[#1CC6FF] mt-1"><strong>IA:</strong> ${item.resposta}</p>
+              <p class="text-sm text-slate-200"><strong>Cliente:</strong> ${escaparHtml(item.pergunta || "")}</p>
+              <p class="text-sm text-[#1CC6FF] mt-1"><strong>IA:</strong> ${escaparHtml(item.resposta || "")}</p>
             </div>
           `;
         });
@@ -3286,7 +3342,7 @@ pause
         const horaVolta = new Date(configAtual.pausaEmergenciaAte).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
         badge.classList.remove("hidden");
         btnReabrir.classList.remove("hidden");
-        desc.innerHTML = `<strong class="text-rose-300">Atendimento pausado temporariamente até ${horaVolta}.</strong> Clique em "Reabrir Agora" assim que normalizar.`;
+        desc.innerHTML = `<strong class="text-rose-300">Atendimento pausado temporariamente até ${escaparHtml(horaVolta)}.</strong> Clique em "Reabrir Agora" assim que normalizar.`;
       } else {
         badge.classList.add("hidden");
         btnReabrir.classList.add("hidden");
@@ -3550,20 +3606,20 @@ pause
       area.classList.remove("hidden");
       const pgtoInfo = obterRotuloPagamentoPedido(pedido);
       const logoImg = infoLojaAtual.logoBase64
-        ? `<img src="${infoLojaAtual.logoBase64}" style="width:48px; height:48px; border-radius:50%; margin:0 auto 4px auto; display:block;" />`
+        ? `<img src="${escaparHtml(infoLojaAtual.logoBase64)}" style="width:48px; height:48px; border-radius:50%; margin:0 auto 4px auto; display:block;" />`
         : "";
       area.innerHTML = `
         <div style="text-align:center; font-weight:bold; border-bottom:1px dashed #000; padding-bottom:4px;">
           ${logoImg}
-          ${infoLojaAtual.nome || "PEDIDO WHATSAPP"}<br>${pedido.hora || ""}
+          ${escaparHtml(infoLojaAtual.nome || "PEDIDO WHATSAPP")}<br>${escaparHtml(pedido.hora || "")}
         </div>
         <div style="margin:6px 0;">
-          <strong>Cliente:</strong> ${pedido.cliente || ""}<br>
-          <strong>Tel:</strong> ${pedido.telefone || ""}<br>
-          <strong>Status:</strong> ${pgtoInfo.comanda}
+          <strong>Cliente:</strong> ${escaparHtml(pedido.cliente || "")}<br>
+          <strong>Tel:</strong> ${escaparHtml(pedido.telefone || "")}<br>
+          <strong>Status:</strong> ${escaparHtml(pgtoInfo.comanda)}
         </div>
         <div style="border-top:1px dashed #000; border-bottom:1px dashed #000; padding:6px 0; white-space:pre-wrap;">
-${pedido.resumo || ""}
+${escaparHtml(pedido.resumo || "")}
         </div>
         <div style="text-align:center; margin-top:6px; font-size:10px;">
           Atendimento Autonomo MOM
@@ -3633,12 +3689,15 @@ ${pedido.resumo || ""}
       tbody.innerHTML = "";
       diasSemana.forEach((d) => {
         const h = (configAtual.horarios && configAtual.horarios[d.id]) || { ativo: true, inicio: "18:00", fim: "23:00" };
+        const nomeEsc = escaparHtml(d.nome);
+        const inicioEsc = escaparHtml(h.inicio);
+        const fimEsc = escaparHtml(h.fim);
         tbody.innerHTML += `
           <tr>
-            <td class="p-3 font-bold text-slate-200">${d.nome}</td>
-            <td class="p-3"><input type="checkbox" id="ativo-${d.id}" ${h.ativo ? "checked" : ""} onchange="salvarConfigLoja(false, 'Atualizando dia ${d.nome}')" class="w-4 h-4 accent-[#1CC6FF]" /></td>
-            <td class="p-3"><input type="time" id="inicio-${d.id}" value="${h.inicio}" onchange="salvarConfigLoja(false, 'Atualizando início de ${d.nome}')" class="mom-input rounded-lg p-2 text-xs font-bold" /></td>
-            <td class="p-3"><input type="time" id="fim-${d.id}" value="${h.fim}" onchange="salvarConfigLoja(false, 'Atualizando limite de ${d.nome}')" class="mom-input rounded-lg p-2 text-xs font-bold" /></td>
+            <td class="p-3 font-bold text-slate-200">${nomeEsc}</td>
+            <td class="p-3"><input type="checkbox" id="ativo-${d.id}" ${h.ativo ? "checked" : ""} onchange="salvarConfigLoja(false, 'Atualizando dia ${nomeEsc}')" class="w-4 h-4 accent-[#1CC6FF]" /></td>
+            <td class="p-3"><input type="time" id="inicio-${d.id}" value="${inicioEsc}" onchange="salvarConfigLoja(false, 'Atualizando início de ${nomeEsc}')" class="mom-input rounded-lg p-2 text-xs font-bold" /></td>
+            <td class="p-3"><input type="time" id="fim-${d.id}" value="${fimEsc}" onchange="salvarConfigLoja(false, 'Atualizando limite de ${nomeEsc}')" class="mom-input rounded-lg p-2 text-xs font-bold" /></td>
           </tr>
         `;
       });
