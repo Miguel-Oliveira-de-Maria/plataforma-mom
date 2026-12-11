@@ -422,6 +422,9 @@
             <button onclick="mudarAba('clientes')" id="tab-clientes" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Clientes & Aniversário
             </button>
+            <button onclick="mudarAba('insights')" id="tab-insights" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Insights & CRM
+            </button>
             <button onclick="mudarAba('registros')" id="tab-registros" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Ocorrências & Logs <span id="badge-ocorrencias" class="hidden ml-1 bg-rose-600 text-white text-xs px-2 py-0.5 rounded-full">0</span>
             </button>
@@ -740,11 +743,11 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#0D131D] p-5 rounded-xl border border-[#25334D]">
               <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1">Telefone da loja (quando não há atendente no WhatsApp)</label>
-                <input type="text" id="atend-telefone-contato" placeholder="Ex: (19) 99017-7772" value="(19) 99017-7772" onchange="salvarConfigLoja(false, 'Atualizando telefone de contato')" class="mom-input w-full p-3 rounded-xl text-sm" />
+                <input type="text" id="atend-telefone-contato" placeholder="Ex: (19) 99999-9999"  onchange="salvarConfigLoja(false, 'Atualizando telefone de contato')" class="mom-input w-full p-3 rounded-xl text-sm" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1">Endereço da loja (para ida presencial)</label>
-                <input type="text" id="atend-endereco-contato" placeholder="Ex: Regina Zen Bulla, Caminho do Engenho Velho, 249" value="Regina Zen Bulla, Caminho do Engenho Velho, 249" onchange="salvarConfigLoja(false, 'Atualizando endereço de contato')" class="mom-input w-full p-3 rounded-xl text-sm" />
+                <input type="text" id="atend-endereco-contato" placeholder="Ex: Rua Exemplo, 123 - Centro"  onchange="salvarConfigLoja(false, 'Atualizando endereço de contato')" class="mom-input w-full p-3 rounded-xl text-sm" />
               </div>
             </div>
           </div>
@@ -820,7 +823,7 @@
                   <span class="font-extrabold text-sm text-[#1CC6FF]">1. Link de Cardápio Online (MenuFire, Deeliv, etc.)</span>
                   <input type="checkbox" id="chk-fonte-link" onchange="salvarConfigLoja(false, 'Atualizando fonte de link online')" class="w-5 h-5 accent-[#1CC6FF]" />
                 </label>
-                <input type="url" id="urlCardapioOnline" onchange="salvarConfigLoja(false, 'Atualizando URL do cardápio online')" placeholder="https://menufire.com.br/r/rei-da-brasa" value="https://menufire.com.br/r/rei-da-brasa" class="mom-input w-full p-2.5 rounded-lg text-xs" />
+                <input type="url" id="urlCardapioOnline" onchange="salvarConfigLoja(false, 'Atualizando URL do cardápio online')" placeholder="https://menufire.com.br/r/sua-loja"  class="mom-input w-full p-2.5 rounded-lg text-xs" />
                 <div class="flex items-center justify-between">
                   <button type="button" id="btn-sincronizar-link" onclick="solicitarSync()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30 hover:bg-[#1CC6FF]/10 transition">
                     Sincronizar Link Agora
@@ -886,7 +889,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1">Endereço & Telefone da Loja (para a IA informar)</label>
-                <textarea id="infoEnderecoLoja" rows="2" onchange="salvarCardapioLoja('Atualizando endereço e telefone da loja')" placeholder="Ex: Regina Zen Bulla, Caminho do Engenho Velho, 249 • Tel: (19) 99017-7772" class="mom-input w-full p-3 rounded-xl text-sm">Regina Zen Bulla, Caminho do Engenho Velho, 249 • Tel: (19) 99017-7772</textarea>
+                <textarea id="infoEnderecoLoja" rows="2" onchange="salvarCardapioLoja('Atualizando endereço e telefone da loja')" placeholder="Ex: Rua Exemplo, 123 • Tel: (19) 99999-9999" class="mom-input w-full p-3 rounded-xl text-sm"></textarea>
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1">Avisos Extras / Upsell & Promoções do Dia</label>
@@ -1092,11 +1095,11 @@
               <div id="box-chave-direta-pix" class="hidden grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                 <div>
                   <label class="block text-xs font-bold text-slate-300 mb-1">Chave Pix (CNPJ, Celular, E-mail ou Aleatória)</label>
-                  <input type="text" id="pix-chave-manual" onchange="salvarConfigLoja(false, 'Atualizando chave Pix direta')" placeholder="Ex: 19990177772" class="mom-input w-full p-3 rounded-xl text-sm" />
+                  <input type="text" id="pix-chave-manual" onchange="salvarConfigLoja(false, 'Atualizando chave Pix direta')" placeholder="Ex: 19999999999" class="mom-input w-full p-3 rounded-xl text-sm" />
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-300 mb-1">Nome do Favorecido & Banco</label>
-                  <input type="text" id="pix-favorecido-manual" onchange="salvarConfigLoja(false, 'Atualizando favorecido Pix')" placeholder="Ex: Rei da Brasa" class="mom-input w-full p-3 rounded-xl text-sm" />
+                  <input type="text" id="pix-favorecido-manual" onchange="salvarConfigLoja(false, 'Atualizando favorecido Pix')" placeholder="Ex: Nome da Sua Loja" class="mom-input w-full p-3 rounded-xl text-sm" />
                 </div>
               </div>
 
@@ -1160,6 +1163,101 @@
 
             <div id="lista-clientes-aniversario" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
               <p class="text-slate-500">Nenhum cliente cadastrado ainda.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA: INSIGHTS & CRM -->
+        <section id="sec-insights" class="aba-sec hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">📊 Insights de Vendas & CRM Inteligente</h2>
+                <p class="text-xs text-slate-400">Análise automática de pedidos, ticket médio, recorrência de clientes, aniversariantes, bairros e itens mais vendidos.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="insights-filtro-perfil" onchange="renderizarAbaInsights()" class="mom-input px-3 py-2 rounded-xl text-xs font-bold">
+                  <option value="todos">Todos os Clientes</option>
+                  <option value="vip">⭐ VIP (3+ pedidos)</option>
+                  <option value="recorrente">🔁 Recorrentes (2 pedidos)</option>
+                  <option value="novo">🆕 Novos (1 pedido)</option>
+                  <option value="inativo">💤 Inativos (+30 dias)</option>
+                  <option value="aniversariante">🎂 Aniversariantes do Mês</option>
+                </select>
+                <button type="button" onclick="exportarCrmCsv()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40 hover:bg-[#1CC6FF]/15">
+                  ⬇ Exportar CRM (CSV)
+                </button>
+              </div>
+            </div>
+
+            <!-- KPIs Insights -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
+                <div class="text-[11px] font-bold uppercase text-slate-400">Faturamento Registrado</div>
+                <div id="ins-faturamento" class="text-2xl font-black text-emerald-400 mt-1">R$ 0,00</div>
+                <div id="ins-qtd-pedidos" class="text-[11px] text-slate-400 mt-0.5">0 pedidos analisados</div>
+              </div>
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
+                <div class="text-[11px] font-bold uppercase text-slate-400">Ticket Médio Real</div>
+                <div id="ins-ticket-medio" class="text-2xl font-black text-[#1CC6FF] mt-1">R$ 0,00</div>
+                <div id="ins-taxa-conversao" class="text-[11px] text-slate-400 mt-0.5">Taxa de conversão: 0%</div>
+              </div>
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
+                <div class="text-[11px] font-bold uppercase text-slate-400">Base de Clientes Únicos</div>
+                <div id="ins-total-clientes" class="text-2xl font-black text-white mt-1">0</div>
+                <div id="ins-clientes-ativos" class="text-[11px] text-emerald-400 mt-0.5">0 ativos nos últimos 30d</div>
+              </div>
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D]">
+                <div class="text-[11px] font-bold uppercase text-slate-400">Retenção & Aniversários</div>
+                <div id="ins-taxa-recorrencia" class="text-2xl font-black text-[#9D4EDD] mt-1">0%</div>
+                <div id="ins-aniversariantes-mes" class="text-[11px] text-amber-300 mt-0.5">0 aniversariantes no mês</div>
+              </div>
+            </div>
+
+            <!-- Rankings: Itens, Pagamentos, Entrega vs Retirada -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2.5">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#1CC6FF]">🍔 Itens Mais Pedidos</h3>
+                <div id="ins-ranking-itens" class="space-y-1.5 text-xs text-slate-300">
+                  <p class="text-slate-500">Sem dados suficientes ainda.</p>
+                </div>
+              </div>
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2.5">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-purple-300">💳 Formas de Pagamento</h3>
+                <div id="ins-ranking-pagamentos" class="space-y-1.5 text-xs text-slate-300">
+                  <p class="text-slate-500">Sem dados suficientes ainda.</p>
+                </div>
+              </div>
+              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2.5">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">🛵 Modalidade & Bairros</h3>
+                <div id="ins-ranking-modalidade" class="space-y-1.5 text-xs text-slate-300">
+                  <p class="text-slate-500">Sem dados suficientes ainda.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tabela CRM de Clientes -->
+            <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-extrabold text-white">👥 Carteira de Clientes & Ações Rápidas (WhatsApp)</h3>
+                <input type="text" id="insights-busca-cliente" oninput="renderizarAbaInsights()" placeholder="Buscar por nome ou telefone..." class="mom-input px-3 py-1.5 rounded-lg text-xs w-64" />
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-[#25334D] text-[11px] uppercase text-slate-400">
+                      <th class="p-2.5">Cliente</th>
+                      <th class="p-2.5">Perfil</th>
+                      <th class="p-2.5">Pedidos</th>
+                      <th class="p-2.5">Total Gasto</th>
+                      <th class="p-2.5">Último Pedido</th>
+                      <th class="p-2.5">Aniversário</th>
+                      <th class="p-2.5 text-right">Contato</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ins-tabela-crm" class="divide-y divide-[#25334D]/60"></tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
@@ -1408,8 +1506,8 @@
       aceitarAgendamento: true,
       itensEsgotados: "",
       avisoExtra: "",
-      infoEndereco: "Regina Zen Bulla, Caminho do Engenho Velho, 249 • Tel: (19) 99017-7772",
-      urlCardapioOnline: "https://menufire.com.br/r/rei-da-brasa",
+      infoEndereco: "",
+      urlCardapioOnline: "",
       msgAniversario: "Feliz aniversário, {nome}! 🎂🎉 A equipe da loja deseja um dia incrível e cheio de coisas boas. Se for pedir hoje, manda um oi aqui!",
       atendimento: {
         temAtendenteWhatsapp: false,
@@ -1418,8 +1516,8 @@
         modoHorarioHumano: "mesmo_horario_loja",
         horarioHumano: "18:00 às 23:00",
         alertaSonoroHumano: true,
-        telefoneContato: "(19) 99017-7772",
-        enderecoContato: "Regina Zen Bulla, Caminho do Engenho Velho, 249"
+        telefoneContato: "",
+        enderecoContato: ""
       },
       fontes: {
         linkOnline: true,
@@ -2167,9 +2265,11 @@ call npm install --omit=dev
 echo [5/5] Configurando inicializacao automatica e atalho do painel...
 set STARTUP=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup
 echo Set WshShell = CreateObject("WScript.Shell") > "%STARTUP%\\iniciar_mom.vbs"
+echo WshShell.Environment("Process")("MOM_LOJA_ID") = "${lojaId}" >> "%STARTUP%\\iniciar_mom.vbs"
 echo WshShell.Environment("Process")("MOM_BACKEND_URL") = "${backendUrl}" >> "%STARTUP%\\iniciar_mom.vbs"
 echo WshShell.Environment("Process")("MOM_BACKEND_TOKEN") = "${backendToken}" >> "%STARTUP%\\iniciar_mom.vbs"
-echo WshShell.Run "cmd /c cd /d C:\\MOM_Bot && set MOM_BACKEND_URL=${backendUrl} && set MOM_BACKEND_TOKEN=${backendToken} && node bot.js", 0, False >> "%STARTUP%\\iniciar_mom.vbs"
+echo WshShell.Environment("Process")("GEMINI_API_KEY") = "" >> "%STARTUP%\\iniciar_mom.vbs"
+echo WshShell.Run "cmd /c cd /d C:\\MOM_Bot && set MOM_LOJA_ID=${lojaId} && set MOM_BACKEND_URL=${backendUrl} && set MOM_BACKEND_TOKEN=${backendToken} && node bot.js", 0, False >> "%STARTUP%\\iniciar_mom.vbs"
 
 set "PAINEL_URL=https://plataforma-mom.web.app"
 set "NOME_ATALHO=${nomeAtalhoLimpo}"
@@ -2718,9 +2818,14 @@ pause
       return 0;
     }
 
+    function ehPixAguardando(statusPix) {
+      return statusPix === "AGUARDANDO_PIX" || statusPix === "AGUARDANDO_CONFERENCIA_PIX";
+    }
+
     function obterRotuloPagamentoPedido(p) {
-      const statusPix = p.statusPagamento || "NAO_PIX";
+      const statusPix = String(p.statusPagamento || "NAO_PIX").toUpperCase();
       const detalhe = String(p.formaPagamentoDetalhe || p.pagamento || "").toUpperCase();
+      if (statusPix === "AGUARDANDO_CONFERENCIA_PIX") return { texto: "⏳ Conferir Comprovante Pix", classe: "bg-amber-500/20 text-amber-300 animate-pulse", comanda: "CONFERIR PIX" };
       if (statusPix === "AGUARDANDO_PIX") return { texto: "⏳ Aguardando Pix", classe: "bg-amber-500/20 text-amber-300 animate-pulse", comanda: "AGUARDANDO PIX" };
       if (statusPix === "PAGO") return { texto: "💰 PIX PAGO", classe: "bg-emerald-500/20 text-emerald-400", comanda: "PIX PAGO" };
       if (statusPix === "EXPIRADO") return { texto: "Pix Expirado", classe: "bg-rose-500/20 text-rose-400", comanda: "PIX EXPIRADO" };
@@ -2747,7 +2852,7 @@ pause
         : `<span class="px-2 py-0.5 rounded-md text-[10px] font-black bg-purple-500/20 text-purple-300 border border-purple-500/40">🛵 ENTREGA</span>`;
 
       const badgePagamento = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pgtoInfo.classe}">${escaparHtml(pgtoInfo.texto)}</span>`;
-      const btnConfirmarPix = statusPix === "AGUARDANDO_PIX"
+      const btnConfirmarPix = ehPixAguardando(String(statusPix).toUpperCase())
         ? `<button type="button" onclick="confirmarPixManualmente('${pidEsc}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Confirmar Pix</button>`
         : "";
 
@@ -3356,10 +3461,13 @@ pause
 
     function confirmarPixManualmente(pid) {
       if (!lojaAtualId) return;
-      executarComProgresso("Confirmando pagamento Pix do pedido", "Pix confirmado!", () =>
+      executarComProgresso("Confirmando pagamento Pix e avisando cliente", "Pix confirmado!", () =>
         db.ref(`mom_clientes/${lojaAtualId}/pedidos/${pid}`).update({
           statusPagamento: "PAGO",
-          notificarClientePago: true
+          notificarClientePago: true,
+          dispararPixConfirmado: true,
+          pixConfirmadoEm: Date.now(),
+          atualizadoEm: Date.now()
         })
       );
     }
@@ -4042,6 +4150,258 @@ ${escaparHtml(pedido.resumo || "")}
       if (nome === "pedidos") {
         renderizarQuadrantesPedidos();
       }
+      if (nome === "insights") {
+        renderizarAbaInsights();
+      }
+    }
+
+
+    let crmConsolidadoCache = [];
+
+    function consolidarDadosCrmEInsights() {
+      const mapaClientes = new Map();
+      const contagemItens = new Map();
+      const contagemPagamentos = new Map();
+      const contagemBairros = new Map();
+      let qtdEntrega = 0;
+      let qtdRetirada = 0;
+      let faturamentoTotal = 0;
+      let pedidosValidos = 0;
+
+      const pedidosEntries = Object.entries(pedidosLojaCache || {}).filter(
+        ([, p]) => p && String(p.statusPedido || "").toUpperCase() !== "CANCELADO"
+      );
+
+      pedidosEntries.forEach(([, p]) => {
+        pedidosValidos++;
+        const valor = extrairTotalPedido(p);
+        faturamentoTotal += valor;
+
+        const retirada = ehPedidoRetirada(p);
+        if (retirada) qtdRetirada++;
+        else qtdEntrega++;
+
+        const pgto = obterRotuloPagamentoPedido(p).comanda;
+        contagemPagamentos.set(pgto, (contagemPagamentos.get(pgto) || 0) + 1);
+
+        const resumo = String(p.resumo || "");
+        const matchBairro = resumo.match(/Bairro:\s*([^
+
+•]+)/i);
+        if (matchBairro && matchBairro[1].trim()) {
+          const b = matchBairro[1].trim();
+          contagemBairros.set(b, (contagemBairros.get(b) || 0) + 1);
+        }
+
+        resumo.split(/
+?
+/).forEach((linha) => {
+          const mItem = linha.trim().match(/^(\d+)x\s+([^—\-
+
+(]+)/i);
+          if (mItem) {
+            const qtd = Number(mItem[1]) || 1;
+            const nomeItem = mItem[2].trim();
+            if (nomeItem) contagemItens.set(nomeItem, (contagemItens.get(nomeItem) || 0) + qtd);
+          }
+        });
+
+        const telRaw = String(p.telefone || p.chatId || "").replace(/\D/g, "");
+        const chave = telRaw.length >= 8 ? telRaw : (String(p.cliente || "sem_id").toLowerCase().trim());
+        const ts = Number(p.atualizadoEm || p.timestamp || p.criadoEm || 0);
+
+        if (!mapaClientes.has(chave)) {
+          mapaClientes.set(chave, {
+            chave,
+            nome: p.cliente || "Cliente",
+            telefone: telRaw,
+            pedidos: 0,
+            totalGasto: 0,
+            ultimoTs: 0,
+            ultimoResumo: "",
+            aniversario: ""
+          });
+        }
+        const reg = mapaClientes.get(chave);
+        reg.pedidos += 1;
+        reg.totalGasto += valor;
+        if (p.cliente && p.cliente !== "Cliente") reg.nome = p.cliente;
+        if (ts >= reg.ultimoTs) {
+          reg.ultimoTs = ts;
+          reg.ultimoResumo = resumo.split(/
+?
+/)[0] || "";
+        }
+      });
+
+      Object.entries(clientesAniversarioCache || {}).forEach(([tel, c]) => {
+        if (!c) return;
+        const telLimpo = String(c.telefone || tel).replace(/\D/g, "");
+        const existente = mapaClientes.get(telLimpo);
+        if (existente) {
+          existente.aniversario = c.aniversario || existente.aniversario;
+          if (c.nome) existente.nome = c.nome;
+        } else {
+          mapaClientes.set(telLimpo || tel, {
+            chave: telLimpo || tel,
+            nome: c.nome || "Cliente",
+            telefone: telLimpo,
+            pedidos: 0,
+            totalGasto: 0,
+            ultimoTs: 0,
+            ultimoResumo: "",
+            aniversario: c.aniversario || ""
+          });
+        }
+      });
+
+      const agora = Date.now();
+      const mesAtualStr = String(new Date().getMonth() + 1).padStart(2, "0");
+      const lista = Array.from(mapaClientes.values()).map((c) => {
+        const diasSemPedir = c.ultimoTs > 0 ? Math.floor((agora - c.ultimoTs) / (1000 * 60 * 60 * 24)) : 999;
+        const inativo = c.pedidos > 0 && diasSemPedir > 30;
+        const anivMes = c.aniversario && c.aniversario.endsWith(`/${mesAtualStr}`);
+        let perfil = "novo";
+        if (c.pedidos >= 3) perfil = "vip";
+        else if (c.pedidos === 2) perfil = "recorrente";
+        else if (c.pedidos === 0) perfil = "cadastrado";
+        return { ...c, diasSemPedir, inativo, anivMes, perfil };
+      });
+
+      lista.sort((a, b) => b.totalGasto - a.totalGasto || b.pedidos - a.pedidos);
+      crmConsolidadoCache = lista;
+
+      return {
+        faturamentoTotal,
+        pedidosValidos,
+        qtdEntrega,
+        qtdRetirada,
+        contagemItens,
+        contagemPagamentos,
+        contagemBairros,
+        clientes: lista
+      };
+    }
+
+    function renderizarAbaInsights() {
+      const sec = document.getElementById("sec-insights");
+      if (!sec) return;
+
+      const dados = consolidarDadosCrmEInsights();
+      const ticketMedio = dados.pedidosValidos > 0 ? dados.faturamentoTotal / dados.pedidosValidos : 0;
+      const atendimentos = Number(document.getElementById("met-atendimentos")?.innerText || 0);
+      const taxaConv = atendimentos > 0 ? Math.min(100, Math.round((dados.pedidosValidos / atendimentos) * 100)) : 0;
+
+      const clientesComPedido = dados.clientes.filter((c) => c.pedidos > 0);
+      const ativos30d = clientesComPedido.filter((c) => !c.inativo).length;
+      const recorrentes = clientesComPedido.filter((c) => c.pedidos >= 2).length;
+      const taxaRecorrencia = clientesComPedido.length > 0 ? Math.round((recorrentes / clientesComPedido.length) * 100) : 0;
+      const anivMesQtd = dados.clientes.filter((c) => c.anivMes).length;
+
+      document.getElementById("ins-faturamento").innerText = `R$ ${dados.faturamentoTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById("ins-qtd-pedidos").innerText = `${dados.pedidosValidos} pedido(s) válido(s)`;
+      document.getElementById("ins-ticket-medio").innerText = `R$ ${ticketMedio.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById("ins-taxa-conversao").innerText = `Conversão sobre atendimentos: ${taxaConv}%`;
+      document.getElementById("ins-total-clientes").innerText = dados.clientes.length;
+      document.getElementById("ins-clientes-ativos").innerText = `${ativos30d} ativo(s) nos últimos 30 dias`;
+      document.getElementById("ins-taxa-recorrencia").innerText = `${taxaRecorrencia}%`;
+      document.getElementById("ins-aniversariantes-mes").innerText = `${anivMesQtd} aniversariante(s) neste mês`;
+
+      const topItens = Array.from(dados.contagemItens.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      document.getElementById("ins-ranking-itens").innerHTML = topItens.length
+        ? topItens.map(([nome, qtd], i) => `<div class="flex justify-between"><span>${i + 1}. ${escaparHtml(nome)}</span><strong class="text-[#1CC6FF]">${qtd}x</strong></div>`).join("")
+        : `<p class="text-slate-500">Sem itens contabilizados ainda.</p>`;
+
+      const topPgto = Array.from(dados.contagemPagamentos.entries()).sort((a, b) => b[1] - a[1]);
+      document.getElementById("ins-ranking-pagamentos").innerHTML = topPgto.length
+        ? topPgto.map(([forma, qtd]) => `<div class="flex justify-between"><span>${escaparHtml(forma)}</span><strong class="text-purple-300">${qtd} ped.</strong></div>`).join("")
+        : `<p class="text-slate-500">Sem dados de pagamento ainda.</p>`;
+
+      const topBairros = Array.from(dados.contagemBairros.entries()).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      document.getElementById("ins-ranking-modalidade").innerHTML = `
+        <div class="flex justify-between"><span>🛵 Delivery</span><strong class="text-emerald-400">${dados.qtdEntrega}</strong></div>
+        <div class="flex justify-between"><span>🏪 Retirada Balcão</span><strong class="text-[#1CC6FF]">${dados.qtdRetirada}</strong></div>
+        ${topBairros.length ? `<div class="pt-1.5 border-t border-[#25334D] text-[11px] text-slate-400">Top Bairros: ${topBairros.map(([b, q]) => `${escaparHtml(b)} (${q})`).join(", ")}</div>` : ""}
+      `;
+
+      const filtro = document.getElementById("insights-filtro-perfil")?.value || "todos";
+      const busca = (document.getElementById("insights-busca-cliente")?.value || "").toLowerCase().trim();
+
+      const filtrados = dados.clientes.filter((c) => {
+        if (filtro === "vip" && c.perfil !== "vip") return false;
+        if (filtro === "recorrente" && c.perfil !== "recorrente") return false;
+        if (filtro === "novo" && c.perfil !== "novo") return false;
+        if (filtro === "inativo" && !c.inativo) return false;
+        if (filtro === "aniversariante" && !c.anivMes) return false;
+        if (busca && !c.nome.toLowerCase().includes(busca) && !c.telefone.includes(busca)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById("ins-tabela-crm");
+      if (!filtrados.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-500">Nenhum cliente encontrado para este filtro.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtrados.map((c) => {
+        let badgePerfil = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300">Cadastrado</span>`;
+        if (c.perfil === "vip") badgePerfil = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300">⭐ VIP</span>`;
+        else if (c.perfil === "recorrente") badgePerfil = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#1CC6FF]/20 text-[#1CC6FF]">🔁 Recorrente</span>`;
+        else if (c.perfil === "novo") badgePerfil = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300">🆕 Novo</span>`;
+        if (c.inativo) badgePerfil += ` <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300">💤 +30d</span>`;
+
+        const ultimoTxt = c.ultimoTs > 0
+          ? (c.diasSemPedir === 0 ? "Hoje" : `Há ${c.diasSemPedir}d`)
+          : "—";
+
+        const telLimpo = c.telefone.replace(/\D/g, "");
+        const wppHref = telLimpo.length >= 10
+          ? `https://wa.me/${telLimpo.startsWith("55") ? telLimpo : "55" + telLimpo}`
+          : "";
+
+        return `
+          <tr>
+            <td class="p-2.5">
+              <div class="font-extrabold text-white">${escaparHtml(c.nome)}</div>
+              <div class="text-[11px] text-slate-400">${escaparHtml(c.telefone || "Sem telefone")}</div>
+            </td>
+            <td class="p-2.5">${badgePerfil}</td>
+            <td class="p-2.5 font-bold text-white">${c.pedidos}</td>
+            <td class="p-2.5 font-extrabold text-emerald-400">R$ ${c.totalGasto.toFixed(2)}</td>
+            <td class="p-2.5 text-slate-300">${ultimoTxt}</td>
+            <td class="p-2.5 text-amber-300 font-bold">${c.aniversario ? "🎂 " + escaparHtml(c.aniversario) : "—"}</td>
+            <td class="p-2.5 text-right">
+              ${wppHref ? `<a href="${wppHref}" target="_blank" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">💬 WhatsApp</a>` : `<span class="text-slate-600">—</span>`}
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function exportarCrmCsv() {
+      if (!crmConsolidadoCache.length) consolidarDadosCrmEInsights();
+      const linhas = [
+        ["Nome", "Telefone", "Perfil", "Pedidos", "Total_Gasto_BRL", "Dias_Sem_Pedir", "Aniversario"].join(";")
+      ];
+      crmConsolidadoCache.forEach((c) => {
+        linhas.push([
+          `"${String(c.nome || "").replace(/"/g, '""')}"`,
+          c.telefone || "",
+          c.perfil,
+          c.pedidos,
+          c.totalGasto.toFixed(2).replace(".", ","),
+          c.ultimoTs > 0 ? c.diasSemPedir : "",
+          c.aniversario || ""
+        ].join(";"));
+      });
+      const blob = new Blob(["﻿" + linhas.join("
+")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `CRM_Insights_${lojaAtualId || "loja"}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     setInterval(() => {
