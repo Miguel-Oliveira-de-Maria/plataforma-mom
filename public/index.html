@@ -568,6 +568,9 @@
             <button onclick="mudarAba('pedidos')" id="tab-pedidos" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn">
               Pedidos & Comandas <span id="badge-pedidos" class="hidden ml-1 bg-[#0D131D] text-[#1CC6FF] text-xs font-black px-2 py-0.5 rounded-full">0</span>
             </button>
+            <button onclick="mudarAba('historico')" id="tab-historico" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Histórico de Pedidos
+            </button>
             <button onclick="mudarAba('whatsapp')" id="tab-whatsapp" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               WhatsApp <span id="badge-wpp-aba" class="ml-1 text-[11px] font-extrabold text-rose-400">●</span>
             </button>
@@ -636,6 +639,12 @@
               <span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
                 ✅ Entregues: <span id="qtd-col-entregues">0</span>
               </span>
+              <span id="badge-turno-atual" class="px-3 py-1.5 rounded-xl bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/40">
+                Turno atual
+              </span>
+              <button type="button" onclick="fecharCaixaTurnoAtual()" class="px-3.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-200 border border-rose-500/40 hover:bg-rose-500/30 transition">
+                🔒 Fechar Caixa
+              </button>
             </div>
           </div>
 
@@ -1338,6 +1347,37 @@
         </section>
 
         <!-- ABA: INSIGHTS & CRM -->
+        <!-- ABA: HISTÓRICO DE PEDIDOS & CONFERÊNCIA DE TURNOS -->
+        <section id="sec-historico" class="aba-sec hidden space-y-5">
+          <div class="mom-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-white">Histórico de Pedidos & Conferência de Turnos</h2>
+              <p class="text-xs text-slate-400">Filtre por dia, semana ou mês e confira turnos encerrados automaticamente sem clique em Fechar Caixa.</p>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs font-extrabold">
+              <button type="button" onclick="setFiltroHistorico('dia')" id="hist-btn-dia" class="px-3 py-1.5 rounded-xl mom-gradient-btn">Dia</button>
+              <button type="button" onclick="setFiltroHistorico('semana')" id="hist-btn-semana" class="px-3 py-1.5 rounded-xl bg-[#0D131D] text-slate-300 border border-[#25334D]">Semana</button>
+              <button type="button" onclick="setFiltroHistorico('mes')" id="hist-btn-mes" class="px-3 py-1.5 rounded-xl bg-[#0D131D] text-slate-300 border border-[#25334D]">Mês</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="mom-card rounded-2xl p-4">
+              <div class="text-xs text-slate-400">Pedidos no Período</div>
+              <div id="hist-kpi-qtd" class="text-2xl font-black text-[#1CC6FF]">0</div>
+            </div>
+            <div class="mom-card rounded-2xl p-4">
+              <div class="text-xs text-slate-400">Faturamento no Período</div>
+              <div id="hist-kpi-total" class="text-2xl font-black text-emerald-400">R$ 0,00</div>
+            </div>
+            <div class="mom-card rounded-2xl p-4">
+              <div class="text-xs text-slate-400">Turnos Pendentes Conferência</div>
+              <div id="hist-kpi-pendentes" class="text-2xl font-black text-amber-300">0</div>
+            </div>
+          </div>
+          <div id="lista-turnos-historico" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"></div>
+          <div id="lista-pedidos-historico" class="space-y-2.5 text-xs"></div>
+        </section>
+
         <section id="sec-insights" class="aba-sec hidden space-y-6">
           <div class="mom-card rounded-2xl p-6 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
@@ -4761,6 +4801,135 @@ ${escaparHtml(pedido.resumo || "")}
         renderizarQuadrantesPedidos();
       }
     }, 15000);
+  </script>
+
+  <script>
+    // === PATCH: TURNOS, FECHAR CAIXA, HISTÓRICO & @LID ===
+    let turnosCachePatch = {};
+    let filtroHistoricoPatch = "dia";
+
+    function calcularTurnoOperacional(ts = Date.now()) {
+      const d = new Date(ts);
+      if (d.getHours() < 5) d.setDate(d.getDate() - 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function obterPedidosSeguroPatch() {
+      return (typeof pedidosLojaCache !== "undefined" && pedidosLojaCache) ? pedidosLojaCache : {};
+    }
+
+    function formatarContatoSeguroLid(p) {
+      const chatId = String((p && p.chatId) || "");
+      if (chatId.endsWith("@lid")) return "Contato @lid";
+      const tel = String((p && p.telefone) || "").replace(/\D/g, "");
+      return tel || "Não informado";
+    }
+
+    function extrairTotalSeguroPatch(p) {
+      if (typeof extrairTotalPedido === "function") return extrairTotalPedido(p);
+      if (p && Number(p.valorTotal) > 0) return Number(p.valorTotal);
+      const m = String((p && p.resumo) || "").match(/Total(?:Estimado)?:\s*R?\$?\s*([\d.,]+)/i);
+      return m ? Number(m[1].replace(/\./g, "").replace(",", ".")) || 0 : 0;
+    }
+
+    function fecharCaixaTurnoAtual() {
+      if (typeof lojaAtualId === "undefined" || !lojaAtualId) return;
+      const pedidos = Object.values(obterPedidosSeguroPatch());
+      const abertos = pedidos.filter((p) => {
+        if (!p || String(p.statusPedido || "").toUpperCase() === "CANCELADO") return false;
+        const etapa = (typeof obterEtapaPedido === "function") ? obterEtapaPedido(p) : "";
+        return etapa !== "entregue";
+      });
+      if (abertos.length && !confirm(`Ainda há ${abertos.length} pedido(s) em aberto. Deseja encerrar o turno mesmo assim?`)) return;
+      const tId = calcularTurnoOperacional();
+      const total = pedidos.reduce((acc, p) => acc + extrairTotalSeguroPatch(p), 0);
+      db.ref(`mom_clientes/${lojaAtualId}/turnos/${tId}`).set({
+        turnoId: tId,
+        fechadoEm: Date.now(),
+        fechadoPor: (typeof usuarioAtual !== "undefined" && usuarioAtual && usuarioAtual.email) || "",
+        total,
+        status: "FECHADO_MANUAL"
+      }).then(() => {
+        turnosCachePatch[tId] = { turnoId: tId, total, status: "FECHADO_MANUAL", fechadoEm: Date.now() };
+        renderizarHistoricoPedidos();
+        alert(`Caixa do turno ${tId} fechado! Total: R$ ${total.toFixed(2)}`);
+      });
+    }
+
+    function conferirTurnoRetroativo(turnoId) {
+      if (typeof lojaAtualId === "undefined" || !lojaAtualId) return;
+      db.ref(`mom_clientes/${lojaAtualId}/turnos/${turnoId}`).update({
+        status: "CONFERIDO",
+        conferidoEm: Date.now()
+      }).then(() => {
+        if (turnosCachePatch[turnoId]) turnosCachePatch[turnoId].status = "CONFERIDO";
+        renderizarHistoricoPedidos();
+      });
+    }
+
+    function setFiltroHistorico(f) {
+      filtroHistoricoPatch = f;
+      ["dia", "semana", "mes"].forEach((k) => {
+        const el = document.getElementById(`hist-btn-${k}`);
+        if (!el) return;
+        el.className = k === f
+          ? "px-3 py-1.5 rounded-xl mom-gradient-btn"
+          : "px-3 py-1.5 rounded-xl bg-[#0D131D] text-slate-300 border border-[#25334D]";
+      });
+      renderizarHistoricoPedidos();
+    }
+
+    function renderizarHistoricoPedidos() {
+      const listaP = document.getElementById("lista-pedidos-historico");
+      const listaT = document.getElementById("lista-turnos-historico");
+      if (!listaP || !listaT) return;
+      const badgeTurno = document.getElementById("badge-turno-atual");
+      if (badgeTurno) badgeTurno.innerText = `Turno: ${calcularTurnoOperacional()}`;
+
+      const dias = filtroHistoricoPatch === "mes" ? 30 : (filtroHistoricoPatch === "semana" ? 7 : 1);
+      const corte = Date.now() - dias * 86400000;
+      const entries = Object.entries(obterPedidosSeguroPatch()).filter(([, p]) => {
+        if (!p) return false;
+        const ts = Number(p.atualizadoEm || p.criadoEm || p.timestamp || Date.now());
+        return ts >= corte;
+      });
+
+      const elQtd = document.getElementById("hist-kpi-qtd");
+      const elTot = document.getElementById("hist-kpi-total");
+      const elPend = document.getElementById("hist-kpi-pendentes");
+      if (elQtd) elQtd.innerText = entries.length;
+      if (elTot) elTot.innerText = `R$ ${entries.reduce((a, [, p]) => a + extrairTotalSeguroPatch(p), 0).toFixed(2)}`;
+      const pendentes = Object.values(turnosCachePatch || {}).filter((t) => t && t.status === "FECHADO_AUTOMATICAMENTE_SEM_CONFERENCIA");
+      if (elPend) elPend.innerText = pendentes.length;
+
+      listaT.innerHTML = Object.values(turnosCachePatch || {}).reverse().map((t) => {
+        const pend = t.status === "FECHADO_AUTOMATICAMENTE_SEM_CONFERENCIA";
+        return `<div class="mom-card p-3 rounded-xl flex justify-between items-center"><div><strong class="text-white">Turno ${t.turnoId || ""}</strong> • <span class="${pend ? "text-amber-300" : "text-emerald-400"}">${t.status || ""}</span></div>${pend ? `<button type="button" onclick="conferirTurnoRetroativo('${t.turnoId}')" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold">Conferir</button>` : ""}</div>`;
+      }).join("") || `<div class="text-slate-500 text-xs">Nenhum turno encerrado ainda.</div>`;
+
+      listaP.innerHTML = entries.reverse().map(([, p]) => {
+        const contato = formatarContatoSeguroLid(p);
+        return `<div class="mom-card p-3 rounded-xl flex flex-wrap justify-between gap-2"><span><strong class="text-white">${p.cliente || "Cliente"}</strong> • <span class="text-slate-400">${contato}</span> • ${p.hora || ""}</span><span class="text-emerald-400 font-extrabold">R$ ${extrairTotalSeguroPatch(p).toFixed(2)}</span></div>`;
+      }).join("") || `<div class="text-slate-500 text-xs">Nenhum pedido no período selecionado.</div>`;
+    }
+
+    // Hook mudarAba to auto-render historico when opened
+    if (typeof mudarAba === "function") {
+      const _mudarAbaOrig = mudarAba;
+      window.mudarAba = function(nome) {
+        _mudarAbaOrig(nome);
+        if (nome === "historico") {
+          if (typeof lojaAtualId !== "undefined" && lojaAtualId) {
+            db.ref(`mom_clientes/${lojaAtualId}/turnos`).once("value", (s) => {
+              turnosCachePatch = s.val() || {};
+              renderizarHistoricoPedidos();
+            });
+          } else {
+            renderizarHistoricoPedidos();
+          }
+        }
+      };
+    }
   </script>
 </body>
 </html>
