@@ -65,6 +65,22 @@
       background: linear-gradient(90deg, #1CC6FF 0%, #3B66F5 55%, #9D4EDD 100%);
       transition: width 0.25s ease;
     }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .mom-subtext {
+      color: #94a3b8;
+      font-size: 0.8125rem;
+    }
+    .mom-chip-neutro {
+      background-color: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #e2e8f0;
+    }
+    .mom-chip-neutro:hover {
+      background-color: rgba(30, 41, 59, 0.95);
+      border-color: rgba(148, 163, 184, 0.45);
+    }
     @media print {
       body * { visibility: hidden !important; }
       #area-impressao-comanda, #area-impressao-comanda * { visibility: visible !important; }
@@ -223,6 +239,9 @@
             <button onclick="mudarAbaMaster('home')" id="master-tab-home" class="master-aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn">
               Home
             </button>
+            <button onclick="mudarAbaMaster('lojas')" id="master-tab-lojas" class="master-aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Lojas Cadastradas
+            </button>
             <button onclick="mudarAbaMaster('insights')" id="master-tab-insights" class="master-aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
               Insights
             </button>
@@ -252,42 +271,27 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="mom-card rounded-2xl p-5">
               <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Lojas Ativas / Total</div>
-              <div id="master-kpi-lojas" class="text-3xl font-black text-[#1CC6FF] mt-1">0 / 0</div>
+              <div id="master-kpi-lojas" class="text-3xl font-black tabular-nums text-[#1CC6FF] mt-1">0 / 0</div>
               <div id="master-kpi-vencendo" class="text-xs text-amber-400 mt-1">0 vencendo em breve</div>
             </div>
             <div class="mom-card rounded-2xl p-5">
               <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Atendimentos & Recuperações</div>
-              <div id="master-kpi-atendimentos" class="text-3xl font-black text-white mt-1">0</div>
+              <div id="master-kpi-atendimentos" class="text-3xl font-black tabular-nums text-white mt-1">0</div>
               <div id="master-kpi-horas" class="text-xs text-emerald-400 mt-1">0 recuperados • ~0h economizadas</div>
             </div>
             <div class="mom-card rounded-2xl p-5">
               <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Faturamento Estimado / Comissões</div>
-              <div id="master-kpi-faturamento" class="text-3xl font-black text-emerald-400 mt-1">R$ 0,00</div>
+              <div id="master-kpi-faturamento" class="text-3xl font-black tabular-nums text-emerald-400 mt-1">R$ 0,00</div>
               <div id="master-kpi-links" class="text-xs text-slate-400 mt-1">0 links/pedidos convertidos</div>
             </div>
             <div class="mom-card rounded-2xl p-5">
               <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Chamadas IA (Custo Técnico)</div>
-              <div id="master-kpi-gemini" class="text-3xl font-black text-[#9D4EDD] mt-1">0</div>
+              <div id="master-kpi-gemini" class="text-3xl font-black tabular-nums text-[#9D4EDD] mt-1">0</div>
               <div id="master-kpi-gemini-sub" class="text-xs text-slate-400 mt-1">Requisições IA centralizadas</div>
             </div>
           </div>
 
-          <!-- TORRE DE CONTROLE: ESTABELECIMENTOS CONECTADOS -->
-          <div class="mom-card rounded-2xl p-6 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-lg font-extrabold text-white">Torre de Controle • Estabelecimentos Conectados</h2>
-                <p class="text-xs text-slate-400">Acompanhe saúde do PC, WhatsApp, faturamento estimado, vencimento, atualização remota e instalador de 1 clique.</p>
-              </div>
-              <button type="button" onclick="limparFormLoja(); mudarAbaMaster('cadastrar');" class="mom-gradient-btn px-3.5 py-2 rounded-xl text-xs shadow">
-                + Nova Loja
-              </button>
-            </div>
 
-            <div id="grid-lojas-master" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <p class="text-slate-400 text-sm">Nenhuma loja cadastrada ainda. Use a aba "Cadastrar Loja" para cadastrar as unidades.</p>
-            </div>
-          </div>
 
           <!-- SUPORTE / CHAMADOS & ANIVERSÁRIO DOS DONOS -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -316,6 +320,33 @@
               <div id="lista-aniversarios-donos-master" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <p class="text-slate-500">Nenhuma unidade cadastrada.</p>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA MASTER: LOJAS CADASTRADAS -->
+        <section id="master-aba-lojas" class="master-aba-conteudo hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">Lojas Cadastradas</h2>
+                <p class="mom-subtext">Busque por nome, ID, e-mail autorizado, nome da IA, plano, status ou data de vencimento.</p>
+              </div>
+              <button type="button" onclick="limparFormLoja(); mudarAbaMaster('cadastrar');" class="mom-gradient-btn px-4 py-2 rounded-xl text-xs font-bold shadow">
+                + Nova Loja
+              </button>
+            </div>
+
+            <input
+              type="text"
+              id="busca-lojas-master"
+              oninput="filtrarLojasMaster()"
+              placeholder="Digite nome da loja, e-mail, ID, plano ou IA..."
+              class="mom-input w-full px-4 py-2.5 rounded-xl text-sm"
+            />
+
+            <div id="grid-lojas-master" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <p class="text-slate-400 text-sm">Nenhuma loja cadastrada ainda. Use a aba "Cadastrar Loja" para cadastrar as unidades.</p>
             </div>
           </div>
         </section>
@@ -561,47 +592,27 @@
     <!-- MÓDULO B: PAINEL OPERACIONAL DO ESTABELECIMENTO -->
     <div id="visao-loja" class="hidden flex-1 flex flex-col">
 
-      <!-- BARRA DE NAVEGAÇÃO -->
+      <!-- BARRA DE NAVEGAÇÃO (5 ABAS PRINCIPAIS + SUB-ABAS) -->
       <nav class="bg-[#151D2B] border-b border-[#25334D]">
-        <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap gap-1.5">
-            <button onclick="mudarAba('pedidos')" id="tab-pedidos" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn">
-              Pedidos & Comandas <span id="badge-pedidos" class="hidden ml-1 bg-[#0D131D] text-[#1CC6FF] text-xs font-black px-2 py-0.5 rounded-full">0</span>
+        <div class="max-w-7xl mx-auto px-4 pt-2.5 pb-2 space-y-2">
+          <div id="loja-nav-principal" class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="mudarAba('pedidos')" id="loja-grupo-pedidos" data-grupo="pedidos" class="loja-grupo-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn">
+              Pedidos <span id="badge-pedidos" class="hidden ml-1 bg-[#0D131D] text-[#1CC6FF] text-xs font-black px-2 py-0.5 rounded-full tabular-nums">0</span>
             </button>
-            <button onclick="mudarAba('historico')" id="tab-historico" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              Histórico de Pedidos
+            <button type="button" onclick="mudarAba('atendimento')" id="loja-grupo-atendimento" data-grupo="atendimento" class="loja-grupo-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Atendimento <span id="badge-wpp-aba" class="ml-1 text-[11px] font-extrabold text-rose-400">●</span>
             </button>
-            <button onclick="mudarAba('whatsapp')" id="tab-whatsapp" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              WhatsApp <span id="badge-wpp-aba" class="ml-1 text-[11px] font-extrabold text-rose-400">●</span>
+            <button type="button" onclick="mudarAba('produtos')" id="loja-grupo-cardapio" data-grupo="cardapio" class="loja-grupo-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Cardápio
             </button>
-            <button onclick="mudarAba('operacao')" id="tab-operacao" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              Operação & Horários
+            <button type="button" onclick="mudarAba('insights')" id="loja-grupo-clientes" data-grupo="clientes" class="loja-grupo-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Clientes &amp; Resultados
             </button>
-            <button onclick="mudarAba('atendimento')" id="tab-atendimento" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              Atendimento Humano
-            </button>
-            <button onclick="mudarAba('cardapio')" id="tab-cardapio" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              Cardápio & Identidade
-            </button>
-            <button onclick="mudarAba('produtos')" id="tab-produtos" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              Produtos Sincronizados
-            </button>
-            <button onclick="mudarAba('entrega')" id="tab-entrega" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              Entrega & Taxas
-            </button>
-            <button onclick="mudarAba('pagamentos')" id="tab-pagamentos" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              Pagamentos, Pix & Cupons
-            </button>
-            <button onclick="mudarAba('clientes')" id="tab-clientes" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              Clientes & Aniversário
-            </button>
-            <button onclick="mudarAba('insights')" id="tab-insights" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              Insights & CRM
-            </button>
-            <button onclick="mudarAba('registros')" id="tab-registros" class="aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
-              Ocorrências & Logs <span id="badge-ocorrencias" class="hidden ml-1 bg-rose-600 text-white text-xs px-2 py-0.5 rounded-full">0</span>
+            <button type="button" onclick="mudarAba('operacao')" id="loja-grupo-config" data-grupo="config" class="loja-grupo-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white">
+              Configurações <span id="badge-ocorrencias" class="hidden ml-1 bg-rose-600 text-white text-xs px-2 py-0.5 rounded-full tabular-nums">0</span>
             </button>
           </div>
+          <div id="loja-subabas" class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#25334D]/60"></div>
         </div>
       </nav>
 
@@ -631,18 +642,18 @@
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs font-extrabold">
               <span class="px-3 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/40">
-                🔥 Em Preparo: <span id="qtd-col-preparo">0</span>
+                🔥 Em Preparo: <span id="qtd-col-preparo" class="tabular-nums">0</span>
               </span>
               <span class="px-3 py-1.5 rounded-xl bg-purple-500/15 text-purple-300 border border-purple-500/40">
-                📦 Prontos / Saiu: <span id="qtd-col-prontos">0</span>
+                📦 Prontos / Saiu: <span id="qtd-col-prontos" class="tabular-nums">0</span>
               </span>
               <span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-                ✅ Entregues: <span id="qtd-col-entregues">0</span>
+                ✅ Entregues: <span id="qtd-col-entregues" class="tabular-nums">0</span>
               </span>
               <span id="badge-turno-atual" class="px-3 py-1.5 rounded-xl bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/40">
                 Turno atual
               </span>
-              <button type="button" onclick="fecharCaixaTurnoAtual()" class="px-3.5 py-1.5 rounded-xl bg-rose-500/20 text-rose-200 border border-rose-500/40 hover:bg-rose-500/30 transition">
+              <button type="button" onclick="fecharCaixaTurnoAtual()" class="px-3.5 py-1.5 rounded-xl mom-chip-neutro font-bold transition">
                 🔒 Fechar Caixa
               </button>
             </div>
@@ -2623,6 +2634,19 @@
       document.getElementById("master-kpi-faturamento").innerText = `R$ ${totalFaturamento.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
       document.getElementById("master-kpi-links").innerText = `${totalLinks} conversões encaminhadas`;
       document.getElementById("master-kpi-gemini").innerText = totalGemini;
+      filtrarLojasMaster();
+    }
+
+    function filtrarLojasMaster() {
+      const input = document.getElementById("busca-lojas-master");
+      const container = document.getElementById("grid-lojas-master");
+      if (!container) return;
+      const termo = (input ? input.value : "").toLowerCase().trim();
+      const cards = container.children;
+      for (let i = 0; i < cards.length; i++) {
+        const textoCard = (cards[i].innerText || cards[i].textContent || "").toLowerCase();
+        cards[i].style.display = !termo || textoCard.includes(termo) ? "" : "none";
+      }
     }
 
     function baixarInstaladorBat(lojaId) {
@@ -4700,13 +4724,65 @@ pause
       URL.revokeObjectURL(url);
     }
 
+    const GRUPOS_ABAS_LOJA = {
+      pedidos: [
+        { id: "pedidos", label: "Comandas Ativas" },
+        { id: "historico", label: "Histórico" }
+      ],
+      atendimento: [
+        { id: "atendimento", label: "Fila Humana" },
+        { id: "whatsapp", label: "WhatsApp" }
+      ],
+      cardapio: [
+        { id: "produtos", label: "Produtos Sincronizados" },
+        { id: "cardapio", label: "Cardápio & Identidade" }
+      ],
+      clientes: [
+        { id: "insights", label: "Insights & CRM" },
+        { id: "clientes", label: "Clientes & Aniversário" }
+      ],
+      config: [
+        { id: "operacao", label: "Operação & Horários" },
+        { id: "entrega", label: "Entrega & Taxas" },
+        { id: "pagamentos", label: "Pagamentos, Pix & Cupons" },
+        { id: "registros", label: "Ocorrências & Logs" }
+      ]
+    };
+
+    function obterGrupoDaAba(nome) {
+      for (const [grupo, subs] of Object.entries(GRUPOS_ABAS_LOJA)) {
+        if (subs.some((s) => s.id === nome)) return grupo;
+      }
+      return "pedidos";
+    }
+
     function mudarAba(nome) {
+      const grupoAtivo = obterGrupoDaAba(nome);
+      const subs = GRUPOS_ABAS_LOJA[grupoAtivo] || GRUPOS_ABAS_LOJA.pedidos;
+
       document.querySelectorAll(".aba-sec").forEach((s) => s.classList.add("hidden"));
-      document.querySelectorAll(".aba-btn").forEach((b) => {
-        b.className = "aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white";
+      const sec = document.getElementById(`sec-${nome}`);
+      if (sec) sec.classList.remove("hidden");
+
+      document.querySelectorAll(".loja-grupo-btn").forEach((btn) => {
+        const ehAtivo = btn.dataset.grupo === grupoAtivo;
+        btn.className = ehAtivo
+          ? "loja-grupo-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn"
+          : "loja-grupo-btn px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white";
       });
-      document.getElementById(`sec-${nome}`).classList.remove("hidden");
-      document.getElementById(`tab-${nome}`).className = "aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn";
+
+      const subContainer = document.getElementById("loja-subabas");
+      if (subContainer) {
+        subContainer.innerHTML = subs.map((s) => {
+          const sel = s.id === nome;
+          return `<button type="button" onclick="mudarAba('${s.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+            sel
+              ? "bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40"
+              : "bg-transparent text-slate-400 hover:text-white border border-transparent hover:border-[#25334D]"
+          }">${s.label}</button>`;
+        }).join("");
+      }
+
       if (nome === "insights") renderizarAbaInsights();
     }
 
