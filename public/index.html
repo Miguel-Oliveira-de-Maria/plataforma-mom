@@ -2325,20 +2325,24 @@
 
       const emailsAutorizados = emailsRaw.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
-      executarComProgresso("Salvando loja e licença", "Loja salva!", () =>
-        db.ref(`mom_clientes/${id}/info`).update({
-          nome,
-          nomeIA,
-          emailsAutorizados,
-          plano,
-          ticketMedio,
-          valorMensal,
-          porcentagemPedido,
-          dataVencimento,
-          bloqueadoManual: false
-        })
-      ).then(() => alert(`Loja "${nome}" salva! Plano: ${plano.toUpperCase()} • Válido até ${dataVencimento}.`));
-    }
+    executarComProgresso("Salvando loja e licença", "Loja salva!", () => {
+  const updates = {};
+  updates[`mom_clientes/${id}/info`] = {
+    nome,
+    nomeIA,
+    emailsAutorizados,
+    plano,
+    ticketMedio,
+    valorMensal,
+    porcentagemPedido,
+    dataVencimento,
+    bloqueadoManual: false
+  };
+  emailsAutorizados.forEach((em) => {
+    updates[`mom_emails_lojas/${em.replace(/\./g, "_")}`] = id;
+  });
+  return db.ref().update(updates);
+}).then(() => alert(`Loja "${nome}" salva! Plano: ${plano.toUpperCase()} • Válido até ${dataVencimento}.`));
 
     function salvarFinanceiroConfig() {
       const dias = Math.max(1, Number(document.getElementById("financeiro-dias-aviso").value) || 3);
@@ -2713,25 +2717,23 @@ pause
       definirProgresso(100, "Instalador .BAT baixado!", false);
     }
 
-    function localizarLojaDoUsuario(email) {
-      db.ref("mom_clientes").once("value", (snap) => {
-        const lojas = snap.val() || {};
-        let encontradaId = null;
+   function localizarLojaDoUsuario(email) {
+  const emailLimpo = (email || "").toLowerCase().trim();
+  const chaveEmail = emailLimpo.replace(/\./g, "_");
 
-        for (const [id, dados] of Object.entries(lojas)) {
-          const lista = (dados.info && dados.info.emailsAutorizados) || [];
-          if (lista.map((e) => e.toLowerCase().trim()).includes(email)) {
-            encontradaId = id;
-            break;
-          }
-        }
+  db.ref(`mom_emails_lojas/${chaveEmail}`).once("value")
+    .then((snap) => {
+      const encontradaId = snap.val();
+      if (!encontradaId) {
+        exibirTelaBloqueio(
+          "E-mail sem Unidade Vinculada",
+          "Seu e-mail ainda não foi associado a nenhuma loja na plataforma MOM. Envie uma mensagem pelo suporte abaixo."
+        );
+        return;
+      }
 
-        if (!encontradaId) {
-          exibirTelaBloqueio("E-mail sem Unidade Vinculada", "Seu e-mail ainda não foi associado a nenhuma loja na plataforma MOM. Envie uma mensagem pelo suporte abaixo.");
-          return;
-        }
-
-        const info = lojas[encontradaId].info || {};
+      return db.ref(`mom_clientes/${encontradaId}/info`).once("value").then((infoSnap) => {
+        const info = infoSnap.val() || {};
         const hoje = new Date();
         hoje.setHours(0, 0, 0, 0);
         const venc = info.dataVencimento ? new Date(info.dataVencimento + "T23:59:59") : null;
@@ -2746,7 +2748,15 @@ pause
 
         abrirPainelDaLoja(encontradaId);
       });
-    }
+    })
+    .catch((err) => {
+      console.error("Erro ao localizar loja:", err);
+      exibirTelaBloqueio(
+        "Erro de Permissão",
+        "Não foi possível validar o vínculo da sua unidade. Confirme o e-mail autorizado na loja."
+      );
+    });
+}
 
     function exibirTelaBloqueio(titulo, msg) {
       document.getElementById("bloqueio-titulo").innerText = titulo;
