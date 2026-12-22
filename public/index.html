@@ -1346,7 +1346,6 @@
           </div>
         </section>
 
-        <!-- ABA: INSIGHTS & CRM -->
         <!-- ABA: HISTÓRICO DE PEDIDOS & CONFERÊNCIA DE TURNOS -->
         <section id="sec-historico" class="aba-sec hidden space-y-5">
           <div class="mom-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
@@ -1378,6 +1377,7 @@
           <div id="lista-pedidos-historico" class="space-y-2.5 text-xs"></div>
         </section>
 
+        <!-- ABA: INSIGHTS & CRM -->
         <section id="sec-insights" class="aba-sec hidden space-y-6">
           <div class="mom-card rounded-2xl p-6 space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
@@ -2325,24 +2325,25 @@
 
       const emailsAutorizados = emailsRaw.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
-    executarComProgresso("Salvando loja e licença", "Loja salva!", () => {
-  const updates = {};
-  updates[`mom_clientes/${id}/info`] = {
-    nome,
-    nomeIA,
-    emailsAutorizados,
-    plano,
-    ticketMedio,
-    valorMensal,
-    porcentagemPedido,
-    dataVencimento,
-    bloqueadoManual: false
-  };
-  emailsAutorizados.forEach((em) => {
-    updates[`mom_emails_lojas/${em.replace(/\./g, "_")}`] = id;
-  });
-  return db.ref().update(updates);
-}).then(() => alert(`Loja "${nome}" salva! Plano: ${plano.toUpperCase()} • Válido até ${dataVencimento}.`));
+      executarComProgresso("Salvando loja e licença", "Loja salva!", () => {
+        const updates = {};
+        updates[`mom_clientes/${id}/info`] = {
+          nome,
+          nomeIA,
+          emailsAutorizados,
+          plano,
+          ticketMedio,
+          valorMensal,
+          porcentagemPedido,
+          dataVencimento,
+          bloqueadoManual: false
+        };
+        emailsAutorizados.forEach((em) => {
+          updates[`mom_emails_lojas/${em.replace(/\./g, "_")}`] = id;
+        });
+        return db.ref().update(updates);
+      }).then(() => alert(`Loja "${nome}" salva! Plano: ${plano.toUpperCase()} • Válido até ${dataVencimento}.`));
+    }
 
     function salvarFinanceiroConfig() {
       const dias = Math.max(1, Number(document.getElementById("financeiro-dias-aviso").value) || 3);
@@ -2717,46 +2718,46 @@ pause
       definirProgresso(100, "Instalador .BAT baixado!", false);
     }
 
-   function localizarLojaDoUsuario(email) {
-  const emailLimpo = (email || "").toLowerCase().trim();
-  const chaveEmail = emailLimpo.replace(/\./g, "_");
+    function localizarLojaDoUsuario(email) {
+      const emailLimpo = (email || "").toLowerCase().trim();
+      const chaveEmail = emailLimpo.replace(/\./g, "_");
 
-  db.ref(`mom_emails_lojas/${chaveEmail}`).once("value")
-    .then((snap) => {
-      const encontradaId = snap.val();
-      if (!encontradaId) {
-        exibirTelaBloqueio(
-          "E-mail sem Unidade Vinculada",
-          "Seu e-mail ainda não foi associado a nenhuma loja na plataforma MOM. Envie uma mensagem pelo suporte abaixo."
-        );
-        return;
-      }
+      db.ref(`mom_emails_lojas/${chaveEmail}`).once("value")
+        .then((snap) => {
+          const encontradaId = snap.val();
+          if (!encontradaId) {
+            exibirTelaBloqueio(
+              "E-mail sem Unidade Vinculada",
+              "Seu e-mail ainda não foi associado a nenhuma loja na plataforma MOM. Envie uma mensagem pelo suporte abaixo."
+            );
+            return;
+          }
 
-      return db.ref(`mom_clientes/${encontradaId}/info`).once("value").then((infoSnap) => {
-        const info = infoSnap.val() || {};
-        const hoje = new Date();
-        hoje.setHours(0, 0, 0, 0);
-        const venc = info.dataVencimento ? new Date(info.dataVencimento + "T23:59:59") : null;
+          return db.ref(`mom_clientes/${encontradaId}/info`).once("value").then((infoSnap) => {
+            const info = infoSnap.val() || {};
+            const hoje = new Date();
+            hoje.setHours(0, 0, 0, 0);
+            const venc = info.dataVencimento ? new Date(info.dataVencimento + "T23:59:59") : null;
 
-        if (info.bloqueadoManual || !venc || venc < hoje) {
+            if (info.bloqueadoManual || !venc || venc < hoje) {
+              exibirTelaBloqueio(
+                "Assinatura Expirada",
+                `O acesso da unidade ${info.nome || encontradaId} expirou em ${info.dataVencimento || "data não definida"}. Fale com o assistente MOM para renovar.`
+              );
+              return;
+            }
+
+            abrirPainelDaLoja(encontradaId);
+          });
+        })
+        .catch((err) => {
+          console.error("Erro ao localizar loja:", err);
           exibirTelaBloqueio(
-            "Assinatura Expirada",
-            `O acesso da unidade ${info.nome || encontradaId} expirou em ${info.dataVencimento || "data não definida"}. Fale com o assistente MOM para renovar.`
+            "Erro de Permissão",
+            "Não foi possível validar o vínculo da sua unidade. Confirme o e-mail autorizado na loja."
           );
-          return;
-        }
-
-        abrirPainelDaLoja(encontradaId);
-      });
-    })
-    .catch((err) => {
-      console.error("Erro ao localizar loja:", err);
-      exibirTelaBloqueio(
-        "Erro de Permissão",
-        "Não foi possível validar o vínculo da sua unidade. Confirme o e-mail autorizado na loja."
-      );
-    });
-}
+        });
+    }
 
     function exibirTelaBloqueio(titulo, msg) {
       document.getElementById("bloqueio-titulo").innerText = titulo;
@@ -3252,7 +3253,7 @@ pause
       const tempoDecorrido = calcularMinutosDecorridos(p);
       const totalVal = extrairTotalPedido(p);
       const nomeCli = escaparHtml(p.cliente || "Cliente");
-      const telCli = escaparHtml(p.telefone || p.chatId?.replace("@c.us", "") || "Sem telefone");
+      const telCli = escaparHtml(typeof formatarContatoSeguroLid === "function" ? formatarContatoSeguroLid(p) : (p.telefone || p.chatId?.replace("@c.us", "") || "Sem telefone"));
       const horaStr = escaparHtml(p.hora || "");
       const resumoEsc = escaparHtml(p.resumo || "");
 
@@ -3967,142 +3968,201 @@ pause
               textoFinal += "\n";
             }
           });
-          definirProgresso(85, "Salvando cardápio importado...", true);
-          bloqueioSyncCardapioAte = Date.now() + 3000;
           document.getElementById("view-whatsapp").value = textoFinal.trim();
-          db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(textoFinal.trim()).then(() => {
-            definirProgresso(100, "Planilha Excel importada com sucesso!", false);
-          });
-          statusEl.innerText = "✅ Planilha Excel importada com sucesso! Confira os itens no quadro abaixo.";
-          atualizarAlertasPendenciasPlano();
+          definirProgresso(85, "Salvando cardápio importado...", true);
+          salvarCardapioLoja("Salvando cardápio da planilha");
+          statusEl.innerText = "Planilha importada e salva com sucesso!";
+          definirProgresso(100, "Planilha importada!", false);
         };
         reader.readAsArrayBuffer(file);
         return;
       }
 
       if (nomeLower.endsWith(".docx")) {
-        statusEl.innerText = "Extraindo texto do documento Word...";
-        definirProgresso(25, "Lendo documento Word (.docx)...", true);
+        statusEl.innerText = "Lendo documento Word (.docx)...";
+        definirProgresso(25, "Lendo documento Word...", true);
         const reader = new FileReader();
         reader.onload = (e) => {
-          definirProgresso(60, "Extraindo conteúdo do Word...", true);
+          definirProgresso(60, "Extraindo texto do documento...", true);
           mammoth.extractRawText({ arrayBuffer: e.target.result })
             .then((result) => {
-              const texto = (result.value || "").trim();
-              definirProgresso(85, "Salvando texto do Word...", true);
-              bloqueioSyncCardapioAte = Date.now() + 3000;
-              document.getElementById("view-whatsapp").value = texto;
-              db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(texto).then(() => {
-                definirProgresso(100, "Documento Word importado com sucesso!", false);
-              });
-              statusEl.innerText = "✅ Documento Word importado com sucesso! Confira os itens no quadro abaixo.";
-              atualizarAlertasPendenciasPlano();
+              document.getElementById("view-whatsapp").value = result.value.trim();
+              definirProgresso(85, "Salvando cardápio importado...", true);
+              salvarCardapioLoja("Salvando cardápio do Word");
+              statusEl.innerText = "Documento Word importado e salvo com sucesso!";
+              definirProgresso(100, "Documento Word importado!", false);
             })
             .catch(() => {
+              statusEl.innerText = "Erro ao ler arquivo Word.";
               definirProgresso(100, "Erro ao ler Word", false);
-              statusEl.innerText = "Erro ao ler arquivo Word. Tente salvar como PDF ou Foto.";
             });
         };
         reader.readAsArrayBuffer(file);
         return;
       }
 
-      statusEl.innerText = "Enviando imagem/PDF para leitura por IA... Aguarde alguns segundos.";
-      definirProgresso(25, "Codificando arquivo para leitura por IA...", true);
+      statusEl.innerText = "Enviando arquivo para a IA extrair produtos e preços...";
+      definirProgresso(25, "Lendo arquivo para envio à IA...", true);
       const reader = new FileReader();
       reader.onload = () => {
-        definirProgresso(65, "Enviando arquivo para o robô processar...", true);
         const base64 = reader.result.split(",")[1];
-        db.ref(`mom_clientes/${lojaAtualId}/comandos/extrairCardapioArquivo`).set({
-          mimeType: file.type || "application/pdf",
+        definirProgresso(70, "Enviando para extração automática via IA...", true);
+        db.ref(`mom_clientes/${lojaAtualId}/comandos/extrairFotoCardapio`).set({
+          mimeType: file.type || (nomeLower.endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
           base64,
+          nomeArquivo: file.name,
           timestamp: Date.now()
         }).then(() => {
-          definirProgresso(100, "Arquivo enviado para leitura por IA!", false);
-          statusEl.innerText = "Arquivo enviado! O robô está extraindo os preços e preencherá o quadro abaixo em instantes.";
+          statusEl.innerText = "Enviado! Acompanhe o resultado no Cardápio Local em instantes.";
+          definirProgresso(100, "Arquivo enviado para a IA!", false);
         });
       };
       reader.readAsDataURL(file);
     }
 
-    function selecionarModoEntrega(modo) {
-      configAtual.entrega.modo = modo;
-      selecionarModoEntregaVisual(modo);
-      if (lojaAtualId) {
-        executarComProgresso("Atualizando modo de cálculo de frete", "Modo de frete atualizado!", () =>
-          db.ref(`mom_clientes/${lojaAtualId}/config/entrega/modo`).set(modo)
-        );
+    function trocarNumeroWhatsApp() {
+      if (!lojaAtualId) return;
+      if (!confirm("Isso vai desconectar o número atual e gerar um novo QR Code para conectar outro WhatsApp. Deseja continuar?")) return;
+      estadoWppLoja.qrCode = "";
+      estadoWppLoja.conectado = false;
+      estadoWppLoja.status = "reiniciando_qr";
+      ultimoQrDesenhado = "";
+      renderizarEstadoWhatsappNoPainel();
+
+      executarComProgresso("Solicitando novo QR Code ao robô", "Solicitação enviada!", () =>
+        Promise.all([
+          db.ref(`mom_clientes/${lojaAtualId}/comandos/trocarWhatsapp`).set(Date.now()),
+          db.ref(`mom_clientes/${lojaAtualId}/status`).update({ status: "reiniciando_qr" }),
+          db.ref(`mom_clientes/${lojaAtualId}/qrCode`).set("")
+        ])
+      ).then(() => {
+        alert("Solicitação enviada! Aguarde alguns segundos que o novo QR Code vai aparecer aqui na tela.");
+      });
+    }
+
+    function solicitarRenovacaoRapida() {
+      abrirChatSuporte();
+      document.getElementById("texto-chamado-suporte").value =
+        `Olá! Gostaria de renovar a assinatura da unidade ${infoLojaAtual.nome || lojaAtualId}.`;
+    }
+
+    function definirModoDemanda(modo) {
+      configAtual.modoDemanda = modo;
+      atualizarBotoesDemandaVisual(modo);
+      salvarConfigLoja(false, `Alterando ritmo da cozinha (${modo})`);
+    }
+
+    function atualizarBotoesDemandaVisual(modo) {
+      const ids = ["normal", "intenso", "chuva"];
+      ids.forEach((m) => {
+        const el = document.getElementById(`btn-demanda-${m}`);
+        if (!el) return;
+        if (m === modo) {
+          el.className = "p-4 rounded-xl border-2 border-[#1CC6FF] bg-[#1CC6FF]/10 text-left shadow-md";
+        } else {
+          el.className = "p-4 rounded-xl border border-[#25334D] bg-[#0D131D] text-left opacity-70 hover:opacity-100";
+        }
+      });
+
+      const badge = document.getElementById("badge-demanda-atual");
+      if (modo === "normal") {
+        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+        badge.innerText = "Ritmo Normal";
+      } else if (modo === "intenso") {
+        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+        badge.innerText = "Movimento Intenso (+15 min)";
+      } else {
+        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40";
+        badge.innerText = "Chuva / Alta Demanda (+30 min)";
       }
     }
 
+    function selecionarModoEntrega(modo) {
+      configAtual.entrega.modo = modo;
+      selecionarModoEntregaVisual(modo);
+      salvarConfigLoja(false, `Alterando modo de entrega (${modo})`);
+    }
+
     function selecionarModoEntregaVisual(modo) {
-      const btnBairro = document.getElementById("btn-entrega-bairro");
-      const btnKm = document.getElementById("btn-entrega-km");
+      const bBairro = document.getElementById("btn-entrega-bairro");
+      const bKm = document.getElementById("btn-entrega-km");
       const pBairro = document.getElementById("painel-entrega-bairro");
       const pKm = document.getElementById("painel-entrega-km");
 
       if (modo === "km") {
-        btnKm.className = "p-4 rounded-xl border-2 border-[#9D4EDD] bg-[#9D4EDD]/10 text-left transition";
-        btnBairro.className = "p-4 rounded-xl border border-[#25334D] bg-[#0D131D] text-left opacity-70";
+        bKm.className = "p-4 rounded-xl border-2 border-[#9D4EDD] bg-[#9D4EDD]/15 text-left";
+        bBairro.className = "p-4 rounded-xl border border-[#25334D] bg-[#0D131D] text-left opacity-70";
         pKm.classList.remove("hidden");
         pBairro.classList.add("hidden");
       } else {
-        btnBairro.className = "p-4 rounded-xl border-2 border-[#1CC6FF] bg-[#1CC6FF]/10 text-left transition";
-        btnKm.className = "p-4 rounded-xl border border-[#25334D] bg-[#0D131D] text-left opacity-70";
+        bBairro.className = "p-4 rounded-xl border-2 border-[#1CC6FF] bg-[#1CC6FF]/15 text-left";
+        bKm.className = "p-4 rounded-xl border border-[#25334D] bg-[#0D131D] text-left opacity-70";
         pBairro.classList.remove("hidden");
         pKm.classList.add("hidden");
       }
     }
 
     async function validarCepOrigemLoja() {
-      const cep = document.getElementById("entrega-cep-origem").value.replace(/\D/g, "");
+      const cepRaw = document.getElementById("entrega-cep-origem").value.replace(/\D/g, "");
       const out = document.getElementById("entrega-endereco-origem");
-      if (cep.length !== 8) {
-        alert("Digite um CEP válido com 8 dígitos.");
+      if (cepRaw.length !== 8) {
+        out.innerText = "Digite um CEP válido com 8 números.";
         return;
       }
-      out.innerText = "Buscando coordenadas do CEP...";
-      definirProgresso(40, "Consultando CEP de origem...", true);
+
+      out.innerText = "Buscando endereço e coordenadas...";
+      definirProgresso(35, "Consultando CEP na base ViaCEP...", true);
       try {
-        const res = await fetch(`https://brasilapi.com.br/api/cep/v2/${cep}`);
-        const data = await res.json();
-        const enderecoTxt = `${data.street || ""}, ${data.neighborhood || ""} - ${data.city || ""}/${data.state || ""}`;
-        out.innerText = `✅ ${enderecoTxt}`;
-        configAtual.entrega.cepOrigem = cep;
-        configAtual.entrega.enderecoOrigem = enderecoTxt;
-        if (data.location && data.location.coordinates) {
-          configAtual.entrega.latOrigem = Number(data.location.coordinates.latitude);
-          configAtual.entrega.lngOrigem = Number(data.location.coordinates.longitude);
+        const resCep = await fetch(`https://viacep.com.br/ws/${cepRaw}/json/`);
+        const dCep = await resCep.json();
+        if (dCep.erro) {
+          out.innerText = "CEP não encontrado.";
+          definirProgresso(100, "CEP não encontrado", false);
+          return;
         }
-        definirProgresso(100, "CEP de origem localizado!", false);
-      } catch {
-        out.innerText = "CEP encontrado, coordenadas serão calculadas automaticamente pelo robô.";
-        definirProgresso(100, "CEP validado!", false);
+        const endereco = `${dCep.logradouro || ""}, ${dCep.bairro || ""} - ${dCep.localidade}/${dCep.uf}`;
+        configAtual.entrega.cepOrigem = cepRaw;
+        configAtual.entrega.enderecoOrigem = endereco;
+
+        definirProgresso(70, "Obtendo coordenadas GPS (OpenStreetMap)...", true);
+        const query = encodeURIComponent(`${dCep.logradouro || ""} ${dCep.localidade} ${dCep.uf} Brasil`);
+        const resGeo = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${query}`);
+        const dGeo = await resGeo.json();
+        if (dGeo && dGeo[0]) {
+          configAtual.entrega.latOrigem = Number(dGeo[0].lat);
+          configAtual.entrega.lngOrigem = Number(dGeo[0].lon);
+          out.innerText = `✅ ${endereco} (GPS salvo)`;
+        } else {
+          out.innerText = `✅ ${endereco}`;
+        }
+        salvarConfigLoja(false, "Salvando CEP de origem da loja");
+      } catch (e) {
+        out.innerText = "Erro ao consultar CEP.";
+        definirProgresso(100, "Erro ao consultar CEP", false);
       }
     }
 
     function selecionarProvedorPix(prov) {
       configAtual.pagamentos.provedorPix = prov;
       selecionarProvedorPixVisual(prov);
-      if (lojaAtualId) {
-        executarComProgresso("Atualizando provedor Pix", "Provedor Pix atualizado!", () =>
-          db.ref(`mom_clientes/${lojaAtualId}/config/pagamentos/provedorPix`).set(prov)
-        );
-      }
+      salvarConfigLoja(false, `Alterando provedor Pix (${prov})`);
     }
 
     function selecionarProvedorPixVisual(prov) {
-      ["mercadopago", "asaas", "pagbank", "chave_direta"].forEach((p) => {
+      const lista = ["mercadopago", "asaas", "pagbank", "chave_direta"];
+      lista.forEach((p) => {
         const btn = document.getElementById(`btn-pix-${p}`);
         if (!btn) return;
-        btn.className = p === prov
-          ? "p-3.5 rounded-xl border-2 border-[#1CC6FF] bg-[#1CC6FF]/10 text-left"
-          : "p-3.5 rounded-xl border border-[#25334D] bg-[#151D2B] text-left opacity-70";
+        if (p === prov) {
+          btn.className = "p-3.5 rounded-xl border-2 border-[#1CC6FF] bg-[#1CC6FF]/15 text-left";
+        } else {
+          btn.className = "p-3.5 rounded-xl border border-[#25334D] bg-[#151D2B] text-left opacity-70";
+        }
       });
 
       const boxApi = document.getElementById("box-credenciais-api-pix");
       const boxManual = document.getElementById("box-chave-direta-pix");
-      const lblToken = document.getElementById("label-token-pix");
+      const lbl = document.getElementById("label-token-pix");
 
       if (prov === "chave_direta") {
         boxApi.classList.add("hidden");
@@ -4112,267 +4172,102 @@ pause
         boxApi.classList.remove("hidden");
         boxManual.classList.add("hidden");
         boxManual.classList.remove("grid");
-        const nomes = { mercadopago: "Access Token de Produção (Mercado Pago)", asaas: "API Key de Produção (Asaas)", pagbank: "Token de Acesso (PagBank)" };
-        lblToken.innerText = nomes[prov] || "Token de API";
+        const nomes = {
+          mercadopago: "Access Token de Produção (Mercado Pago)",
+          asaas: "API Key de Produção (Asaas)",
+          pagbank: "Token de Produção (PagBank)"
+        };
+        lbl.innerText = nomes[prov] || "Token da API Pix";
       }
     }
 
-    function imprimirComanda(pedido) {
-      definirProgresso(60, "Preparando comanda térmica 80mm...", true);
-      const area = document.getElementById("area-impressao-comanda");
-      area.classList.remove("hidden");
-      const pgtoInfo = obterRotuloPagamentoPedido(pedido);
-      const logoImg = infoLojaAtual.logoBase64
-        ? `<img src="${escaparHtml(infoLojaAtual.logoBase64)}" style="width:48px; height:48px; border-radius:50%; margin:0 auto 4px auto; display:block;" />`
-        : "";
-      area.innerHTML = `
-        <div style="text-align:center; font-weight:bold; border-bottom:1px dashed #000; padding-bottom:4px;">
-          ${logoImg}
-          ${escaparHtml(infoLojaAtual.nome || "PEDIDO WHATSAPP")}<br>${escaparHtml(pedido.hora || "")}
-        </div>
-        <div style="margin:6px 0;">
-          <strong>Cliente:</strong> ${escaparHtml(pedido.cliente || "")}<br>
-          <strong>Tel:</strong> ${escaparHtml(pedido.telefone || "")}<br>
-          <strong>Status:</strong> ${escaparHtml(pgtoInfo.comanda)}
-        </div>
-        <div style="border-top:1px dashed #000; border-bottom:1px dashed #000; padding:6px 0; white-space:pre-wrap;">
-${escaparHtml(pedido.resumo || "")}
-        </div>
-        <div style="text-align:center; margin-top:6px; font-size:10px;">
-          Atendimento Autonomo MOM
-        </div>
-      `;
-      window.print();
-      area.classList.add("hidden");
-      definirProgresso(100, "Comanda enviada para impressão!", false);
+    function alternarChatSuporte() {
+      document.getElementById("janela-chat-suporte").classList.toggle("hidden");
+    }
+    function abrirChatSuporte() {
+      document.getElementById("janela-chat-suporte").classList.remove("hidden");
+    }
+    function fecharChatSuporte() {
+      document.getElementById("janela-chat-suporte").classList.add("hidden");
     }
 
-    function enviarHeartbeat() {
-      if (!auth.currentUser || !lojaAtualId || isMaster) return;
-      db.ref(`mom_clientes/${lojaAtualId}/status/dashboardHeartbeat`).set(Date.now());
-    }
+    function enviarChamadoSuporte() {
+      const msg = document.getElementById("texto-chamado-suporte").value.trim();
+      if (!msg) return;
 
-    window.addEventListener("beforeunload", () => {
-      if (auth.currentUser && lojaAtualId && !isMaster) {
-        db.ref(`mom_clientes/${lojaAtualId}/status/dashboardHeartbeat`).set(0);
-      }
-    });
+      const btn = document.getElementById("btn-enviar-suporte");
+      btn.innerText = "Enviando...";
+      btn.disabled = true;
+      definirProgresso(40, "Enviando chamado ao suporte MOM...", true);
 
-    function trocarNumeroWhatsApp() {
-      if (!lojaAtualId) return;
-      if (!confirm("Deseja desconectar o WhatsApp atual para gerar um novo QR Code e conectar outro número?")) return;
-      estadoWppLoja.qrCode = "";
-      estadoWppLoja.conectado = false;
-      estadoWppLoja.status = "reiniciando_qr";
-      renderizarEstadoWhatsappNoPainel();
-      executarComProgresso("Solicitando novo QR Code ao robô", "Comando enviado para gerar QR Code!", () =>
-        db.ref(`mom_clientes/${lojaAtualId}/comandos/reiniciarQr`).set(true)
-      );
-    }
-
-    function definirModoDemanda(modo) {
-      configAtual.modoDemanda = modo;
-      atualizarBotoesDemandaVisual(modo);
-      if (lojaAtualId) {
-        executarComProgresso("Atualizando ritmo de atendimento da cozinha", "Ritmo atualizado!", () =>
-          db.ref(`mom_clientes/${lojaAtualId}/config/modoDemanda`).set(modo)
-        );
-      }
-    }
-
-    function atualizarBotoesDemandaVisual(modo) {
-      ["normal", "intenso", "chuva"].forEach((m) => {
-        const btn = document.getElementById(`btn-demanda-${m}`);
-        if (!btn) return;
-        btn.className = m === modo
-          ? "p-4 rounded-xl border-2 border-[#1CC6FF] bg-[#1CC6FF]/10 text-left transition"
-          : "p-4 rounded-xl border border-[#25334D] bg-[#0D131D] text-left opacity-70 hover:opacity-100 transition";
+      db.ref("mom_suporte/chamados").push({
+        lojaId: lojaAtualId || "sem_vinculo",
+        lojaNome: infoLojaAtual.nome || usuarioAtual?.email || "Lojista",
+        email: usuarioAtual?.email || "",
+        mensagem: msg,
+        dataHora: new Date().toLocaleString("pt-BR"),
+        resolvido: false,
+        notificadoWhatsApp: false
+      }).then(() => {
+        document.getElementById("texto-chamado-suporte").value = "";
+        fecharChatSuporte();
+        definirProgresso(100, "Chamado enviado ao suporte!", false);
+        alert("Mensagem enviada com sucesso para o assistente MOM! Em breve entraremos em contato no seu WhatsApp.");
+      }).finally(() => {
+        btn.innerText = "Enviar para o Assistente";
+        btn.disabled = false;
       });
-      const badge = document.getElementById("badge-demanda-atual");
-      if (modo === "intenso") {
-        badge.innerText = "Movimento Intenso (+15 min)";
-        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40";
-      } else if (modo === "chuva") {
-        badge.innerText = "Chuva / Sobrecarga (+30 min)";
-        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40";
-      } else {
-        badge.innerText = "Ritmo Normal";
-        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
-      }
     }
 
     function renderizarTabelaHorarios() {
       const tbody = document.getElementById("tabela-horarios");
       tbody.innerHTML = "";
-      diasSemana.forEach((d) => {
-        const h = (configAtual.horarios && configAtual.horarios[d.id]) || { ativo: true, inicio: "18:00", fim: "23:00" };
-        const nomeEsc = escaparHtml(d.nome);
-        const inicioEsc = escaparHtml(h.inicio);
-        const fimEsc = escaparHtml(h.fim);
+      diasSemana.forEach((dia) => {
+        const h = configAtual.horarios[dia.id] || { ativo: false, inicio: "18:00", fim: "23:00" };
         tbody.innerHTML += `
           <tr>
-            <td class="p-3 font-bold text-slate-200">${nomeEsc}</td>
-            <td class="p-3"><input type="checkbox" id="ativo-${d.id}" ${h.ativo ? "checked" : ""} onchange="salvarConfigLoja(false, 'Atualizando dia ${nomeEsc}')" class="w-4 h-4 accent-[#1CC6FF]" /></td>
-            <td class="p-3"><input type="time" id="inicio-${d.id}" value="${inicioEsc}" onchange="salvarConfigLoja(false, 'Atualizando início de ${nomeEsc}')" class="mom-input rounded-lg p-2 text-xs font-bold" /></td>
-            <td class="p-3"><input type="time" id="fim-${d.id}" value="${fimEsc}" onchange="salvarConfigLoja(false, 'Atualizando limite de ${nomeEsc}')" class="mom-input rounded-lg p-2 text-xs font-bold" /></td>
+            <td class="p-3 font-bold text-slate-200">${dia.nome}</td>
+            <td class="p-3">
+              <input type="checkbox" ${h.ativo ? "checked" : ""} onchange="configAtual.horarios['${dia.id}'].ativo = this.checked; salvarConfigLoja(false, 'Atualizando dia de funcionamento');" class="w-5 h-5 accent-[#1CC6FF]" />
+            </td>
+            <td class="p-3">
+              <input type="time" value="${h.inicio}" onchange="configAtual.horarios['${dia.id}'].inicio = this.value; salvarConfigLoja(false, 'Atualizando horário de abertura');" class="mom-input p-2 rounded-lg text-sm" />
+            </td>
+            <td class="p-3">
+              <input type="time" value="${h.fim}" onchange="configAtual.horarios['${dia.id}'].fim = this.value; salvarConfigLoja(false, 'Atualizando horário de fechamento');" class="mom-input p-2 rounded-lg text-sm" />
+            </td>
           </tr>
         `;
       });
     }
 
-    function atualizarStatusVisual() {
-      if (!lojaAtualId) return;
-      const dot = document.getElementById("status-dot");
-      const txt = document.getElementById("status-text");
-      const sub = document.getElementById("status-sub");
-
-      if (configAtual.pausaEmergenciaAte && Date.now() < configAtual.pausaEmergenciaAte) {
-        dot.className = "w-3 h-3 rounded-full bg-rose-500 animate-pulse";
-        txt.innerText = "PAUSA DE EMERGÊNCIA";
-        sub.innerText = "Atendimento temporariamente suspenso";
-        return;
-      }
-
-      const agora = new Date();
-      const dia = String(agora.getDay());
-      const h = configAtual.horarios[dia];
-
-      if (!h || !h.ativo) {
-        dot.className = "w-3 h-3 rounded-full bg-rose-500";
-        txt.innerText = "FECHADA (FOLGA)";
-        sub.innerText = "Dia marcado como fechado";
-        return;
-      }
-
-      const minAtual = agora.getHours() * 60 + agora.getMinutes();
-      const [hi, mi] = h.inicio.split(":").map(Number);
-      const [hf, mf] = h.fim.split(":").map(Number);
-      const minIni = hi * 60 + mi;
-      const minFim = hf * 60 + mf;
-
-      if (configAtual.modoPresenca) {
-        if (minAtual <= minFim) {
-          dot.className = "w-3 h-3 rounded-full bg-emerald-400 animate-ping";
-          txt.innerText = "ABERTA (PAINEL ATIVO)";
-          sub.innerText = `Até fechar aba ou ${h.fim}`;
-        } else {
-          dot.className = "w-3 h-3 rounded-full bg-rose-500";
-          txt.innerText = "FECHADA (LIMITE)";
-          sub.innerText = `Encerrado às ${h.fim}`;
-        }
-      } else {
-        if (minAtual >= minIni && minAtual <= minFim) {
-          dot.className = "w-3 h-3 rounded-full bg-emerald-400";
-          txt.innerText = "ABERTA (GRADE FIXA)";
-          sub.innerText = `${h.inicio} às ${h.fim}`;
-        } else {
-          dot.className = "w-3 h-3 rounded-full bg-rose-500";
-          txt.innerText = "FECHADA";
-          sub.innerText = `Horário: ${h.inicio} às ${h.fim}`;
-        }
-      }
-    }
-
-    function salvarCardapioLoja(labelProgresso = "Salvando cardápio e itens na nuvem") {
-      if (!lojaAtualId) return;
-      const statusEl = document.getElementById("status-salvar-cardapio");
-      const btn = document.getElementById("btn-salvar-cardapio");
-      bloqueioSyncCardapioAte = Date.now() + 4000;
-
-      const itensEsgotados = document.getElementById("itensEsgotadosHoje").value || "";
-      const urlCardapioOnline = document.getElementById("urlCardapioOnline").value || "";
-      const infoEndereco = document.getElementById("infoEnderecoLoja").value || "";
-      const avisoExtra = document.getElementById("avisoExtra").value || "";
-      const cardapioOnlineTxt = document.getElementById("view-deeliv").value ?? "";
-      const cardapioLocalTxt = document.getElementById("view-whatsapp").value ?? "";
-
-      configAtual.itensEsgotados = itensEsgotados;
-      configAtual.urlCardapioOnline = urlCardapioOnline;
-      configAtual.infoEndereco = infoEndereco;
-      configAtual.avisoExtra = avisoExtra;
-      configAtual.fontes = {
-        linkOnline: document.getElementById("chk-fonte-link").checked,
-        fotoImpresso: document.getElementById("chk-fonte-foto").checked,
-        catalogoWpp: document.getElementById("chk-fonte-wpp").checked,
-        precosDuplos: document.getElementById("chk-precos-duplos").checked,
-        fecharPedidoNoChat: document.getElementById("chk-fechar-no-chat").checked
-      };
-
-      if (btn) btn.disabled = true;
-      if (statusEl) {
-        statusEl.className = "text-xs font-bold text-amber-300";
-        statusEl.innerText = "Salvando...";
-      }
-
-      executarComProgresso(labelProgresso, "Cardápio e itens salvos!", () =>
-        Promise.all([
-          db.ref(`mom_clientes/${lojaAtualId}/config`).update({
-            itensEsgotados,
-            urlCardapioOnline,
-            infoEndereco,
-            avisoExtra,
-            fontes: configAtual.fontes
-          }),
-          db.ref(`mom_clientes/${lojaAtualId}/cardapio_online`).set(cardapioOnlineTxt),
-          db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(cardapioLocalTxt)
-        ])
-      )
-        .then(() => {
-          if (statusEl) {
-            statusEl.className = "text-xs font-bold text-emerald-400";
-            statusEl.innerText = "✅ Cardápio salvo com sucesso!";
-          }
-          atualizarAlertasPendenciasPlano();
-          alert("Cardápio e dados salvos na nuvem MOM!");
-        })
-        .catch((err) => {
-          console.error("Erro ao salvar cardápio:", err);
-          if (statusEl) {
-            statusEl.className = "text-xs font-bold text-rose-400";
-            statusEl.innerText = "❌ Falha ao salvar no banco";
-          }
-          alert(`Não foi possível salvar o cardápio: ${err.message || err}`);
-        })
-        .finally(() => {
-          if (btn) btn.disabled = false;
-        });
-    }
-
-    function salvarConfigLoja(notificar = false, labelProgresso = "Atualizando itens da aba") {
-      if (!lojaAtualId) return;
-      bloqueioSyncCardapioAte = Date.now() + 2500;
+    function coletarConfigDosInputs() {
       configAtual.modoPresenca = document.getElementById("modoPresenca").checked;
-      document.getElementById("labelModoPresenca").innerText = configAtual.modoPresenca ? "SIM" : "NÃO";
-      configAtual.tempoPreparo = document.getElementById("tempoPreparo").value || "20 a 30 minutos";
-      configAtual.tempoEnvio = document.getElementById("tempoEnvio").value || "35 a 50 minutos";
+      configAtual.tempoPreparo = document.getElementById("tempoPreparo").value.trim() || "20 a 30 minutos";
+      configAtual.tempoEnvio = document.getElementById("tempoEnvio").value.trim() || "35 a 50 minutos";
+      configAtual.followUpAtivo = document.getElementById("chk-followup").checked;
+      configAtual.aceitarAgendamento = document.getElementById("chk-agendamento").checked;
+      configAtual.itensEsgotados = document.getElementById("itensEsgotadosHoje").value.trim();
+      configAtual.avisoExtra = document.getElementById("avisoExtra").value.trim();
+      configAtual.infoEndereco = document.getElementById("infoEnderecoLoja").value.trim();
+      configAtual.urlCardapioOnline = document.getElementById("urlCardapioOnline").value.trim();
+      if (document.getElementById("msg-aniversario-padrao")) {
+        configAtual.msgAniversario = document.getElementById("msg-aniversario-padrao").value.trim();
+      }
 
-      const temHumano = document.getElementById("chk-tem-atendente-whatsapp").checked;
-      const pausaAtend = Math.max(1, Number(document.getElementById("atend-pausa-min").value) || Number(document.getElementById("pausaHumanaMin").value) || 20);
-      const modoHorarioHum = document.getElementById("atend-modo-horario").value || "mesmo_horario_loja";
-
-      configAtual.pausaHumanaMin = pausaAtend;
-      document.getElementById("pausaHumanaMin").value = pausaAtend;
-
+      const pausaHumano = Number(document.getElementById("atend-pausa-min").value) || Number(document.getElementById("pausaHumanaMin").value) || 20;
+      configAtual.pausaHumanaMin = pausaHumano;
       configAtual.atendimento = {
-        temAtendenteWhatsapp: temHumano,
-        pausaHumanaMin: pausaAtend,
-        chamarHumanoAoFalhar: temHumano ? document.getElementById("atend-chamar-nao-resolver").checked : false,
-        modoHorarioHumano: modoHorarioHum,
-        horarioHumano: modoHorarioHum === "horario_especifico"
-          ? (document.getElementById("atend-horario-especifico").value.trim() || "18:00 às 23:00")
-          : "mesmo horário de funcionamento da loja",
-        alertaSonoroHumano: temHumano ? document.getElementById("atend-alerta-sonoro").checked : false,
+        temAtendenteWhatsapp: document.getElementById("chk-tem-atendente-whatsapp").checked,
+        pausaHumanaMin: pausaHumano,
+        chamarHumanoAoFalhar: document.getElementById("atend-chamar-nao-resolver").checked,
+        modoHorarioHumano: document.getElementById("atend-modo-horario").value || "mesmo_horario_loja",
+        horarioHumano: document.getElementById("atend-horario-especifico").value.trim() || "18:00 às 23:00",
+        alertaSonoroHumano: document.getElementById("atend-alerta-sonoro").checked,
         telefoneContato: document.getElementById("atend-telefone-contato").value.trim(),
         enderecoContato: document.getElementById("atend-endereco-contato").value.trim()
       };
 
-      configAtual.followUpAtivo = document.getElementById("chk-followup").checked;
-      configAtual.aceitarAgendamento = document.getElementById("chk-agendamento").checked;
-      configAtual.itensEsgotados = document.getElementById("itensEsgotadosHoje").value || "";
-      configAtual.avisoExtra = document.getElementById("avisoExtra").value || "";
-      configAtual.infoEndereco = document.getElementById("infoEnderecoLoja").value || "";
-      configAtual.urlCardapioOnline = document.getElementById("urlCardapioOnline").value || "";
-
       configAtual.fontes = {
         linkOnline: document.getElementById("chk-fonte-link").checked,
         fotoImpresso: document.getElementById("chk-fonte-foto").checked,
@@ -4381,398 +4276,403 @@ ${escaparHtml(pedido.resumo || "")}
         fecharPedidoNoChat: document.getElementById("chk-fechar-no-chat").checked
       };
 
-      configAtual.entrega = {
-        ...configAtual.entrega,
-        cepOrigem: document.getElementById("entrega-cep-origem").value.replace(/\D/g, ""),
-        pedidoMinimo: Number(document.getElementById("entrega-pedido-minimo").value) || 0,
-        freteGratisAcima: Number(document.getElementById("entrega-frete-gratis").value) || 0,
-        raioMaxKm: Number(document.getElementById("entrega-raio-max").value) || 10,
-        tabelaBairros: document.getElementById("entrega-tabela-bairros").value || "",
-        faixasKm: document.getElementById("entrega-faixas-km").value || ""
-      };
+      configAtual.entrega.cepOrigem = document.getElementById("entrega-cep-origem").value.replace(/\D/g, "");
+      configAtual.entrega.pedidoMinimo = Number(document.getElementById("entrega-pedido-minimo").value) || 0;
+      configAtual.entrega.freteGratisAcima = Number(document.getElementById("entrega-frete-gratis").value) || 0;
+      configAtual.entrega.raioMaxKm = Number(document.getElementById("entrega-raio-max").value) || 10;
+      configAtual.entrega.tabelaBairros = document.getElementById("entrega-tabela-bairros").value.trim();
+      configAtual.entrega.faixasKm = document.getElementById("entrega-faixas-km").value.trim();
 
-      configAtual.pagamentos = {
-        ...configAtual.pagamentos,
-        aceitaPix: document.getElementById("pag-aceita-pix").checked,
-        pixChaveQr: document.getElementById("pag-pix-chave-qr").checked,
-        pixMaquininha: document.getElementById("pag-pix-maquininha").checked,
-        aceitaCartao: document.getElementById("pag-aceita-cartao").checked,
-        aceitaDinheiro: document.getElementById("pag-aceita-dinheiro").checked,
-        apiToken: document.getElementById("pix-api-token").value.trim(),
-        expiracaoMin: Number(document.getElementById("pix-expiracao-min").value) || 15,
-        chaveManual: document.getElementById("pix-chave-manual").value.trim(),
-        favorecidoManual: document.getElementById("pix-favorecido-manual").value.trim(),
-        msgConfirmado: document.getElementById("pix-msg-confirmado").value.trim(),
-        cupons: document.getElementById("cuponsAtivos").value || ""
-      };
+      configAtual.pagamentos.aceitaPix = document.getElementById("pag-aceita-pix").checked;
+      configAtual.pagamentos.pixChaveQr = document.getElementById("pag-pix-chave-qr").checked;
+      configAtual.pagamentos.pixMaquininha = document.getElementById("pag-pix-maquininha").checked;
+      configAtual.pagamentos.aceitaCartao = document.getElementById("pag-aceita-cartao").checked;
+      configAtual.pagamentos.aceitaDinheiro = document.getElementById("pag-aceita-dinheiro").checked;
+      configAtual.pagamentos.apiToken = document.getElementById("pix-api-token").value.trim();
+      configAtual.pagamentos.expiracaoMin = Number(document.getElementById("pix-expiracao-min").value) || 15;
+      configAtual.pagamentos.chaveManual = document.getElementById("pix-chave-manual").value.trim();
+      configAtual.pagamentos.favorecidoManual = document.getElementById("pix-favorecido-manual").value.trim();
+      configAtual.pagamentos.msgConfirmado = document.getElementById("pix-msg-confirmado").value.trim();
+      configAtual.pagamentos.cupons = document.getElementById("cuponsAtivos").value.trim();
+    }
 
-      diasSemana.forEach((d) => {
-        configAtual.horarios[d.id] = {
-          ativo: document.getElementById(`ativo-${d.id}`).checked,
-          inicio: document.getElementById(`inicio-${d.id}`).value,
-          fim: document.getElementById(`fim-${d.id}`).value
-        };
+    function salvarConfigLoja(notificar = false, labelCustom = "Salvando configurações na nuvem") {
+      if (!lojaAtualId) return;
+      coletarConfigDosInputs();
+      executarComProgresso(labelCustom, "Configurações salvas!", () =>
+        db.ref(`mom_clientes/${lojaAtualId}/config`).set(configAtual)
+      ).then(() => {
+        atualizarStatusVisual();
+        atualizarAlertasPendenciasPlano();
+        if (notificar) alert("Configurações salvas e sincronizadas em tempo real!");
       });
+    }
 
-      const cardapioOnlineTxt = document.getElementById("view-deeliv").value;
-      const cardapioLocalTxt = document.getElementById("view-whatsapp").value;
+    function salvarCardapioLoja(labelCustom = "Salvando cardápio e dados") {
+      if (!lojaAtualId) return;
+      bloqueioSyncCardapioAte = Date.now() + 3000;
+      coletarConfigDosInputs();
 
-      executarComProgresso(labelProgresso, "Itens atualizados na nuvem!", () =>
+      const btn = document.getElementById("btn-salvar-cardapio");
+      const statusEl = document.getElementById("status-salvar-cardapio");
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = "Salvando...";
+      }
+      if (statusEl) {
+        statusEl.className = "text-xs font-bold text-[#1CC6FF]";
+        statusEl.innerText = "Gravando alterações na nuvem...";
+      }
+
+      const txtOnline = document.getElementById("view-deeliv").value;
+      const txtLocal = document.getElementById("view-whatsapp").value;
+
+      executarComProgresso(labelCustom, "Cardápio salvo com sucesso!", () =>
         Promise.all([
           db.ref(`mom_clientes/${lojaAtualId}/config`).set(configAtual),
-          db.ref(`mom_clientes/${lojaAtualId}/cardapio_online`).set(cardapioOnlineTxt),
-          db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(cardapioLocalTxt)
+          db.ref(`mom_clientes/${lojaAtualId}/cardapio_online`).set(txtOnline),
+          db.ref(`mom_clientes/${lojaAtualId}/cardapio_local`).set(txtLocal)
         ])
-      )
-        .then(() => {
-          atualizarStatusVisual();
-          atualizarAlertasPendenciasPlano();
-          if (notificar) alert("Configurações salvas na nuvem MOM!");
-        })
-        .catch((err) => {
-          console.error("Erro ao salvar configurações:", err);
-          if (notificar) alert(`Erro ao salvar: ${err.message || err}`);
-        });
+      ).then(() => {
+        if (statusEl) {
+          statusEl.className = "text-xs font-bold text-emerald-400";
+          statusEl.innerText = "Salvo agora às " + new Date().toLocaleTimeString("pt-BR");
+        }
+        atualizarAlertasPendenciasPlano();
+      }).catch((err) => {
+        console.error(err);
+        if (statusEl) {
+          statusEl.className = "text-xs font-bold text-rose-400";
+          statusEl.innerText = "Erro ao salvar! Verifique sua conexão.";
+        }
+        alert("Erro ao salvar cardápio e dados. Verifique a conexão e tente novamente.");
+      }).finally(() => {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = "Salvar Cardápio & Dados";
+        }
+      });
     }
 
     function solicitarSync() {
       if (!lojaAtualId) return;
-      const urlAtual = (document.getElementById("urlCardapioOnline").value || "").trim();
-      if (!urlAtual) {
-        alert("Digite o link do cardápio online antes de sincronizar.");
+      const url = document.getElementById("urlCardapioOnline").value.trim();
+      if (!url) {
+        alert("Cole a URL do cardápio online antes de clicar em Sincronizar.");
         return;
       }
       const boxSync = document.getElementById("box-status-sync-online");
       const txtSync = document.getElementById("status-sync-online-texto");
       const pctSync = document.getElementById("status-sync-online-pct");
       const barSync = document.getElementById("status-sync-online-barra");
-      if (boxSync && txtSync && pctSync && barSync) {
-        boxSync.classList.remove("hidden");
+      const btnSync = document.getElementById("btn-sincronizar-link");
+      if (boxSync) boxSync.classList.remove("hidden");
+      if (txtSync) {
         txtSync.className = "font-bold text-[#1CC6FF]";
-        txtSync.innerText = "⏳ Enviando link para o robô iniciar a leitura...";
-        pctSync.innerText = "10%";
-        barSync.style.width = "10%";
+        txtSync.innerText = "⏳ Enviando comando ao robô...";
       }
-      const inicioSyncTs = Date.now();
-      executarComProgresso("Enviando link para o robô", "Aguardando leitura do robô...", () =>
+      if (pctSync) pctSync.innerText = "5%";
+      if (barSync) barSync.style.width = "5%";
+      if (btnSync) btnSync.disabled = true;
+
+      executarComProgresso("Sincronizando link do cardápio online", "Sincronização enviada!", () =>
         Promise.all([
-          db.ref(`mom_clientes/${lojaAtualId}/config/urlCardapioOnline`).set(urlAtual),
+          db.ref(`mom_clientes/${lojaAtualId}/config/urlCardapioOnline`).set(url),
           db.ref(`mom_clientes/${lojaAtualId}/status/ultimaSyncOnline`).set({
             status: "processando",
             progresso: 10,
-            mensagem: "Aguardando o robô no PC receber o comando...",
-            atualizadoEm: inicioSyncTs
+            mensagem: "Comando enviado. Aguardando robô iniciar leitura do link...",
+            timestamp: Date.now()
           }),
-          db.ref(`mom_clientes/${lojaAtualId}/comandos/forcarSyncOnline`).set(inicioSyncTs)
+          db.ref(`mom_clientes/${lojaAtualId}/comandos/sincronizar`).set(Date.now())
         ])
+      ).then(() => alert("Sincronização enviada! Acompanhe a barra de progresso logo abaixo do botão."));
+    }
+
+    function dentroDoHorarioHoje() {
+      const agora = new Date();
+      const h = configAtual.horarios[String(agora.getDay())];
+      if (!h || !h.ativo) return false;
+      const minAgora = agora.getHours() * 60 + agora.getMinutes();
+      const [hI, mI] = (h.inicio || "18:00").split(":").map(Number);
+      const [hF, mF] = (h.fim || "23:00").split(":").map(Number);
+      const ini = hI * 60 + mI;
+      const fim = hF * 60 + mF;
+      return fim >= ini ? (minAgora >= ini && minAgora <= fim) : (minAgora >= ini || minAgora <= fim);
+    }
+
+    function atualizarStatusVisual() {
+      const dot = document.getElementById("status-dot");
+      const txt = document.getElementById("status-text");
+      const sub = document.getElementById("status-sub");
+
+      if (configAtual.pausaEmergenciaAte && Date.now() < configAtual.pausaEmergenciaAte) {
+        const horaVolta = new Date(configAtual.pausaEmergenciaAte).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        dot.className = "w-3 h-3 rounded-full bg-amber-400 animate-pulse";
+        txt.innerText = "PAUSADO (EMERGÊNCIA)";
+        sub.innerText = `Retorno previsto: ${horaVolta}`;
+        return;
+      }
+
+      const aberto = dentroDoHorarioHoje();
+      if (aberto) {
+        dot.className = "w-3 h-3 rounded-full bg-emerald-400 animate-pulse";
+        txt.innerText = "ATENDIMENTO ABERTO";
+        sub.innerText = configAtual.modoPresenca ? "Presença ativa no painel" : "Grade automática ativa";
+      } else {
+        dot.className = "w-3 h-3 rounded-full bg-rose-500";
+        txt.innerText = "FECHADO (FORA DO HORÁRIO)";
+        sub.innerText = "Avisando horário de retorno";
+      }
+    }
+
+    function enviarHeartbeat() {
+      if (!lojaAtualId || isMaster) return;
+      db.ref(`mom_clientes/${lojaAtualId}/status/dashboardHeartbeat`).set(Date.now());
+      atualizarVisualPausaEmergencia();
+      atualizarStatusVisual();
+    }
+
+    function imprimirComanda(pedido) {
+      const area = document.getElementById("area-impressao-comanda");
+      const resumo = pedido.resumo || "";
+      const nomeLoja = infoLojaAtual.nome || "MOM DELIVERY";
+      const pgtoTxt = obterRotuloPagamentoPedido(pedido).comanda;
+      const tipoTxt = ehPedidoRetirada(pedido) ? "RETIRADA NO BALCAO" : "ENTREGA (DELIVERY)";
+
+      area.innerHTML = `
+        <div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px;">
+          <strong style="font-size:15px;">${escaparHtml(nomeLoja.toUpperCase())}</strong><br>
+          <span>${tipoTxt}</span><br>
+          <span>${escaparHtml(pedido.hora || new Date().toLocaleString("pt-BR"))}</span>
+        </div>
+        <div>
+          <strong>Cliente:</strong> ${escaparHtml(pedido.cliente || "—")}<br>
+          <strong>Tel:</strong> ${escaparHtml(pedido.telefone || "—")}<br>
+          <strong>Pagamento:</strong> ${escaparHtml(pgtoTxt)}
+        </div>
+        <hr style="border:none; border-top:1px dashed #000; margin:6px 0;" />
+        <pre style="white-space:pre-wrap; font-family:monospace; font-size:11px;">${escaparHtml(resumo)}</pre>
+        <div style="text-align:center; border-top:1px dashed #000; padding-top:6px; margin-top:6px; font-size:10px;">
+          Atendimento Autonomo MOM
+        </div>
+      `;
+      area.classList.remove("hidden");
+      window.print();
+      area.classList.add("hidden");
+    }
+
+    function construirDadosInsightsCrm() {
+      const pedidosArr = Object.values(pedidosLojaCache || {}).filter(
+        (p) => p && String(p.statusPedido || "").toUpperCase() !== "CANCELADO"
       );
 
-      setTimeout(() => {
-        if (!lojaAtualId) return;
-        db.ref(`mom_clientes/${lojaAtualId}/status/ultimaSyncOnline`).once("value", (snap) => {
-          const st = snap.val() || {};
-          if (st.status === "processando" && Number(st.progresso || 0) <= 10 && Number(st.atualizadoEm || 0) === inicioSyncTs) {
-            db.ref(`mom_clientes/${lojaAtualId}/status/ultimaSyncOnline`).set({
-              status: "erro",
-              progresso: 0,
-              mensagem: "O robô no PC não respondeu em 25s (verifique se o novo bot.js foi substituído e reiniciado no computador da loja).",
-              atualizadoEm: Date.now()
-            });
-          }
-        });
-      }, 25000);
-    }
-
-    function solicitarRenovacaoRapida() {
-      const nomeLoja = infoLojaAtual.nome || lojaAtualId || "Unidade MOM";
-      executarComProgresso("Enviando solicitação de renovação", "Solicitação enviada!", () =>
-        db.ref("mom_suporte/chamados").push({
-          lojaId: lojaAtualId || "unidade",
-          lojaNome: nomeLoja,
-          email: usuarioAtual ? usuarioAtual.email : "",
-          mensagem: `Solicitação de renovação da assinatura MOM (${nomeLoja}).`,
-          dataHora: new Date().toLocaleString("pt-BR"),
-          notificadoWhatsapp: false,
-          resolvido: false
-        })
-      ).then(() => alert("Pedido de renovação enviado para o nosso WhatsApp! Entraremos em contato em instantes."));
-    }
-
-    function alternarChatSuporte() { document.getElementById("janela-chat-suporte").classList.toggle("hidden"); }
-    function abrirChatSuporte() { document.getElementById("janela-chat-suporte").classList.remove("hidden"); }
-    function fecharChatSuporte() { document.getElementById("janela-chat-suporte").classList.add("hidden"); }
-
-    function enviarChamadoSuporte() {
-      const msg = document.getElementById("texto-chamado-suporte").value.trim();
-      if (!msg) return;
-      const btn = document.getElementById("btn-enviar-suporte");
-      btn.disabled = true;
-      btn.innerText = "Enviando...";
-
-      const nomeLoja = infoLojaAtual.nome
-        || (lojaAtualId && todasLojasCache[lojaAtualId] && todasLojasCache[lojaAtualId].info && todasLojasCache[lojaAtualId].info.nome)
-        || document.getElementById("header-badge-unidade").innerText
-        || "Unidade MOM";
-
-      executarComProgresso("Enviando chamado ao suporte MOM", "Chamado enviado!", () =>
-        db.ref("mom_suporte/chamados").push({
-          lojaId: lojaAtualId || "sem_vinculo",
-          lojaNome: nomeLoja,
-          email: usuarioAtual ? usuarioAtual.email : "desconhecido",
-          mensagem: msg,
-          dataHora: new Date().toLocaleString("pt-BR"),
-          notificadoWhatsapp: false,
-          resolvido: false
-        })
-      ).then(() => {
-        document.getElementById("texto-chamado-suporte").value = "";
-        fecharChatSuporte();
-        alert("Mensagem enviada ao Assistente MOM! Entraremos em contato pelo seu WhatsApp em breve.");
-      }).finally(() => {
-        btn.disabled = false;
-        btn.innerText = "Enviar para o Assistente";
-      });
-    }
-
-    function mudarAba(nome) {
-      document.querySelectorAll(".aba-sec").forEach((el) => el.classList.add("hidden"));
-      document.getElementById(`sec-${nome}`).classList.remove("hidden");
-      document.querySelectorAll(".aba-btn").forEach((btn) => {
-        btn.className = "aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white";
-      });
-      document.getElementById(`tab-${nome}`).className = "aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn";
-      if (nome === "whatsapp") {
-        renderizarEstadoWhatsappNoPainel();
-      }
-      if (nome === "atendimento") {
-        atualizarEstadoAbaAtendimento();
-      }
-      if (nome === "pagamentos") {
-        atualizarModalidadesPix();
-      }
-      if (nome === "produtos") {
-        renderizarTabelaProdutosSincronizados();
-      }
-      if (nome === "clientes") {
-        renderizarClientesAniversario();
-      }
-      if (nome === "pedidos") {
-        renderizarQuadrantesPedidos();
-      }
-      if (nome === "insights") {
-        renderizarAbaInsights();
-      }
-    }
-
-
-    let crmConsolidadoCache = [];
-
-    function consolidarDadosCrmEInsights() {
-      const mapaClientes = new Map();
-      const contagemItens = new Map();
-      const contagemPagamentos = new Map();
-      const contagemBairros = new Map();
+      let faturamentoTotal = 0;
+      const mapaItens = {};
+      const mapaPagamentos = {};
       let qtdEntrega = 0;
       let qtdRetirada = 0;
-      let faturamentoTotal = 0;
-      let pedidosValidos = 0;
+      const mapaClientes = {};
 
-      const pedidosEntries = Object.entries(pedidosLojaCache || {}).filter(
-        ([, p]) => p && String(p.statusPedido || "").toUpperCase() !== "CANCELADO"
-      );
+      // Pré-carrega clientes salvos na aba de aniversários
+      Object.entries(clientesAniversarioCache || {}).forEach(([telKey, c]) => {
+        const tel = String(c?.telefone || telKey || "").replace(/\D/g, "");
+        if (!tel) return;
+        mapaClientes[tel] = {
+          telefone: tel,
+          nome: c?.nome || "Cliente",
+          aniversario: formatarDataDDMM(c?.aniversario || ""),
+          pedidos: 0,
+          totalGasto: 0,
+          ultimoTs: 0,
+          ultimoData: "—"
+        };
+      });
 
-      pedidosEntries.forEach(([, p]) => {
-        pedidosValidos++;
-        const valor = extrairTotalPedido(p);
-        faturamentoTotal += valor;
+      pedidosArr.forEach((p) => {
+        const val = extrairTotalPedido(p);
+        faturamentoTotal += val;
 
-        const retirada = ehPedidoRetirada(p);
-        if (retirada) qtdRetirada++;
+        if (ehPedidoRetirada(p)) qtdRetirada++;
         else qtdEntrega++;
 
-        const pgto = obterRotuloPagamentoPedido(p).comanda;
-        contagemPagamentos.set(pgto, (contagemPagamentos.get(pgto) || 0) + 1);
+        const pgto = obterRotuloPagamentoPedido(p).comanda || "OUTROS";
+        mapaPagamentos[pgto] = (mapaPagamentos[pgto] || 0) + 1;
 
-        const resumo = String(p.resumo || "");
-        const matchBairro = resumo.match(/Bairro:\s*([^\r\n•]+)/i);
-        if (matchBairro && matchBairro[1].trim()) {
-          const b = matchBairro[1].trim();
-          contagemBairros.set(b, (contagemBairros.get(b) || 0) + 1);
-        }
-
-        resumo.split(/\r?\n/).forEach((linha) => {
-          const mItem = linha.trim().match(/^(\d+)x\s+([^—\-\r\n(]+)/i);
+        const linhasResumo = String(p.resumo || "").split(/\r?\n/);
+        linhasResumo.forEach((ln) => {
+          const limpo = ln.trim();
+          const mItem = limpo.match(/^(?:[-•*]\s*)?(\d+)\s*[xX]\s+(.+?)(?:\s*[-—|]\s*R?\$?.*)?$/);
           if (mItem) {
             const qtd = Number(mItem[1]) || 1;
             const nomeItem = mItem[2].trim();
-            if (nomeItem) contagemItens.set(nomeItem, (contagemItens.get(nomeItem) || 0) + qtd);
+            if (nomeItem.length >= 2 && nomeItem.length <= 60) {
+              mapaItens[nomeItem] = (mapaItens[nomeItem] || 0) + qtd;
+            }
           }
         });
 
-        const telRaw = String(p.telefone || p.chatId || "").replace(/\D/g, "");
-        const chave = telRaw.length >= 8 ? telRaw : (String(p.cliente || "sem_id").toLowerCase().trim());
-        const ts = Number(p.atualizadoEm || p.timestamp || p.criadoEm || 0);
-
-        if (!mapaClientes.has(chave)) {
-          mapaClientes.set(chave, {
-            chave,
-            nome: p.cliente || "Cliente",
-            telefone: telRaw,
-            pedidos: 0,
-            totalGasto: 0,
-            ultimoTs: 0,
-            ultimoResumo: "",
-            aniversario: ""
-          });
-        }
-        const reg = mapaClientes.get(chave);
-        reg.pedidos += 1;
-        reg.totalGasto += valor;
-        if (p.cliente && p.cliente !== "Cliente") reg.nome = p.cliente;
-        if (ts >= reg.ultimoTs) {
-          reg.ultimoTs = ts;
-          reg.ultimoResumo = resumo.split(/\r?\n/)[0] || "";
-        }
-      });
-
-      Object.entries(clientesAniversarioCache || {}).forEach(([tel, c]) => {
-        if (!c) return;
-        const telLimpo = String(c.telefone || tel).replace(/\D/g, "");
-        const existente = mapaClientes.get(telLimpo);
-        if (existente) {
-          existente.aniversario = c.aniversario || existente.aniversario;
-          if (c.nome) existente.nome = c.nome;
-        } else {
-          mapaClientes.set(telLimpo || tel, {
-            chave: telLimpo || tel,
-            nome: c.nome || "Cliente",
-            telefone: telLimpo,
-            pedidos: 0,
-            totalGasto: 0,
-            ultimoTs: 0,
-            ultimoResumo: "",
-            aniversario: c.aniversario || ""
-          });
+        const telLimpo = String(p.telefone || p.chatId || "").replace(/\D/g, "");
+        if (telLimpo) {
+          if (!mapaClientes[telLimpo]) {
+            mapaClientes[telLimpo] = {
+              telefone: telLimpo,
+              nome: p.cliente || "Cliente",
+              aniversario: "",
+              pedidos: 0,
+              totalGasto: 0,
+              ultimoTs: 0,
+              ultimoData: "—"
+            };
+          }
+          const cli = mapaClientes[telLimpo];
+          if ((!cli.nome || cli.nome === "Cliente") && p.cliente) cli.nome = p.cliente;
+          cli.pedidos += 1;
+          cli.totalGasto += val;
+          const ts = Number(p.atualizadoEm || p.criadoEm || p.timestamp || 0);
+          if (ts >= cli.ultimoTs) {
+            cli.ultimoTs = ts;
+            cli.ultimoData = p.hora || (ts ? new Date(ts).toLocaleDateString("pt-BR") : "—");
+          }
         }
       });
 
+      const mesAtual = String(new Date().getMonth() + 1).padStart(2, "0");
       const agora = Date.now();
-      const mesAtualStr = String(new Date().getMonth() + 1).padStart(2, "0");
-      const lista = Array.from(mapaClientes.values()).map((c) => {
-        const diasSemPedir = c.ultimoTs > 0 ? Math.floor((agora - c.ultimoTs) / (1000 * 60 * 60 * 24)) : 999;
-        const inativo = c.pedidos > 0 && diasSemPedir > 30;
-        const anivMes = c.aniversario && c.aniversario.endsWith(`/${mesAtualStr}`);
-        let perfil = "novo";
-        if (c.pedidos >= 3) perfil = "vip";
-        else if (c.pedidos === 2) perfil = "recorrente";
-        else if (c.pedidos === 0) perfil = "cadastrado";
-        return { ...c, diasSemPedir, inativo, anivMes, perfil };
-      });
+      const limite30d = 30 * 24 * 60 * 60 * 1000;
 
-      lista.sort((a, b) => b.totalGasto - a.totalGasto || b.pedidos - a.pedidos);
-      crmConsolidadoCache = lista;
+      const clientesLista = Object.values(mapaClientes).map((c) => {
+        const diasInativo = c.ultimoTs > 0 ? Math.floor((agora - c.ultimoTs) / (1000 * 60 * 60 * 24)) : 999;
+        let perfil = "novo";
+        let badge = "🆕 Novo";
+        let badgeClass = "bg-[#1CC6FF]/15 text-[#1CC6FF]";
+
+        if (c.pedidos >= 3) {
+          perfil = "vip";
+          badge = "⭐ VIP";
+          badgeClass = "bg-amber-500/20 text-amber-300";
+        } else if (c.pedidos === 2) {
+          perfil = "recorrente";
+          badge = "🔁 Recorrente";
+          badgeClass = "bg-purple-500/20 text-purple-300";
+        } else if (c.pedidos === 0) {
+          perfil = "cadastrado";
+          badge = "📋 Cadastrado";
+          badgeClass = "bg-slate-700 text-slate-300";
+        }
+
+        const ehInativo = c.pedidos > 0 && c.ultimoTs > 0 && (agora - c.ultimoTs > limite30d);
+        const ehAnivMes = c.aniversario && c.aniversario.endsWith(`/${mesAtual}`);
+
+        return { ...c, diasInativo, perfil, badge, badgeClass, ehInativo, ehAnivMes };
+      }).sort((a, b) => b.totalGasto - a.totalGasto || b.pedidos - a.pedidos);
 
       return {
+        qtdPedidos: pedidosArr.length,
         faturamentoTotal,
-        pedidosValidos,
+        ticketMedio: pedidosArr.length > 0 ? faturamentoTotal / pedidosArr.length : 0,
+        mapaItens,
+        mapaPagamentos,
         qtdEntrega,
         qtdRetirada,
-        contagemItens,
-        contagemPagamentos,
-        contagemBairros,
-        clientes: lista
+        clientesLista
       };
     }
 
     function renderizarAbaInsights() {
-      const sec = document.getElementById("sec-insights");
-      if (!sec) return;
+      const tbody = document.getElementById("ins-tabela-crm");
+      if (!tbody) return;
 
-      const dados = consolidarDadosCrmEInsights();
-      const ticketMedio = dados.pedidosValidos > 0 ? dados.faturamentoTotal / dados.pedidosValidos : 0;
-      const atendimentos = Number(document.getElementById("met-atendimentos")?.innerText || 0);
-      const taxaConv = atendimentos > 0 ? Math.min(100, Math.round((dados.pedidosValidos / atendimentos) * 100)) : 0;
-
-      const clientesComPedido = dados.clientes.filter((c) => c.pedidos > 0);
-      const ativos30d = clientesComPedido.filter((c) => !c.inativo).length;
-      const recorrentes = clientesComPedido.filter((c) => c.pedidos >= 2).length;
-      const taxaRecorrencia = clientesComPedido.length > 0 ? Math.round((recorrentes / clientesComPedido.length) * 100) : 0;
-      const anivMesQtd = dados.clientes.filter((c) => c.anivMes).length;
-
-      document.getElementById("ins-faturamento").innerText = `R$ ${dados.faturamentoTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      document.getElementById("ins-qtd-pedidos").innerText = `${dados.pedidosValidos} pedido(s) válido(s)`;
-      document.getElementById("ins-ticket-medio").innerText = `R$ ${ticketMedio.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-      document.getElementById("ins-taxa-conversao").innerText = `Conversão sobre atendimentos: ${taxaConv}%`;
-      document.getElementById("ins-total-clientes").innerText = dados.clientes.length;
-      document.getElementById("ins-clientes-ativos").innerText = `${ativos30d} ativo(s) nos últimos 30 dias`;
-      document.getElementById("ins-taxa-recorrencia").innerText = `${taxaRecorrencia}%`;
-      document.getElementById("ins-aniversariantes-mes").innerText = `${anivMesQtd} aniversariante(s) neste mês`;
-
-      const topItens = Array.from(dados.contagemItens.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
-      document.getElementById("ins-ranking-itens").innerHTML = topItens.length
-        ? topItens.map(([nome, qtd], i) => `<div class="flex justify-between"><span>${i + 1}. ${escaparHtml(nome)}</span><strong class="text-[#1CC6FF]">${qtd}x</strong></div>`).join("")
-        : `<p class="text-slate-500">Sem itens contabilizados ainda.</p>`;
-
-      const topPgto = Array.from(dados.contagemPagamentos.entries()).sort((a, b) => b[1] - a[1]);
-      document.getElementById("ins-ranking-pagamentos").innerHTML = topPgto.length
-        ? topPgto.map(([forma, qtd]) => `<div class="flex justify-between"><span>${escaparHtml(forma)}</span><strong class="text-purple-300">${qtd} ped.</strong></div>`).join("")
-        : `<p class="text-slate-500">Sem dados de pagamento ainda.</p>`;
-
-      const topBairros = Array.from(dados.contagemBairros.entries()).sort((a, b) => b[1] - a[1]).slice(0, 3);
-      document.getElementById("ins-ranking-modalidade").innerHTML = `
-        <div class="flex justify-between"><span>🛵 Delivery</span><strong class="text-emerald-400">${dados.qtdEntrega}</strong></div>
-        <div class="flex justify-between"><span>🏪 Retirada Balcão</span><strong class="text-[#1CC6FF]">${dados.qtdRetirada}</strong></div>
-        ${topBairros.length ? `<div class="pt-1.5 border-t border-[#25334D] text-[11px] text-slate-400">Top Bairros: ${topBairros.map(([b, q]) => `${escaparHtml(b)} (${q})`).join(", ")}</div>` : ""}
-      `;
-
+      const dados = construirDadosInsightsCrm();
       const filtro = document.getElementById("insights-filtro-perfil")?.value || "todos";
       const busca = (document.getElementById("insights-busca-cliente")?.value || "").toLowerCase().trim();
 
-      const filtrados = dados.clientes.filter((c) => {
+      const comPedidos = dados.clientesLista.filter((c) => c.pedidos > 0);
+      const recorrentes = comPedidos.filter((c) => c.pedidos >= 2).length;
+      const ativos30d = comPedidos.filter((c) => !c.ehInativo).length;
+      const anivMes = dados.clientesLista.filter((c) => c.ehAnivMes).length;
+      const atendimentosMet = Number(document.getElementById("met-atendimentos")?.innerText || 0);
+      const convPct = atendimentosMet > 0 ? Math.min(100, ((dados.qtdPedidos / atendimentosMet) * 100)).toFixed(1) : "0.0";
+      const recPct = comPedidos.length > 0 ? ((recorrentes / comPedidos.length) * 100).toFixed(1) : "0.0";
+
+      document.getElementById("ins-faturamento").innerText = `R$ ${dados.faturamentoTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+      document.getElementById("ins-qtd-pedidos").innerText = `${dados.qtdPedidos} pedido(s) analisado(s)`;
+      document.getElementById("ins-ticket-medio").innerText = `R$ ${dados.ticketMedio.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+      document.getElementById("ins-taxa-conversao").innerText = `Taxa de conversão: ${convPct}%`;
+      document.getElementById("ins-total-clientes").innerText = dados.clientesLista.length;
+      document.getElementById("ins-clientes-ativos").innerText = `${ativos30d} ativo(s) nos últimos 30d`;
+      document.getElementById("ins-taxa-recorrencia").innerText = `${recPct}%`;
+      document.getElementById("ins-aniversariantes-mes").innerText = `${anivMes} aniversariante(s) no mês`;
+
+      // Ranking itens
+      const elItens = document.getElementById("ins-ranking-itens");
+      const topItens = Object.entries(dados.mapaItens).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      elItens.innerHTML = topItens.length
+        ? topItens.map(([nome, qtd]) => `<div class="flex justify-between"><span>${escaparHtml(nome)}</span><strong class="text-[#1CC6FF]">${qtd}x</strong></div>`).join("")
+        : `<p class="text-slate-500">Sem itens extraídos dos pedidos ainda.</p>`;
+
+      // Ranking pagamentos
+      const elPgto = document.getElementById("ins-ranking-pagamentos");
+      const topPgto = Object.entries(dados.mapaPagamentos).sort((a, b) => b[1] - a[1]);
+      elPgto.innerHTML = topPgto.length
+        ? topPgto.map(([forma, qtd]) => `<div class="flex justify-between"><span>${escaparHtml(forma)}</span><strong class="text-purple-300">${qtd}x</strong></div>`).join("")
+        : `<p class="text-slate-500">Sem pagamentos registrados ainda.</p>`;
+
+      // Modalidade
+      const elMod = document.getElementById("ins-ranking-modalidade");
+      const totalMod = dados.qtdEntrega + dados.qtdRetirada;
+      if (totalMod > 0) {
+        const pctEnt = Math.round((dados.qtdEntrega / totalMod) * 100);
+        const pctRet = 100 - pctEnt;
+        elMod.innerHTML = `
+          <div class="flex justify-between"><span>🛵 Entrega (Delivery)</span><strong class="text-emerald-400">${dados.qtdEntrega} (${pctEnt}%)</strong></div>
+          <div class="flex justify-between"><span>🏪 Retirada no Balcão</span><strong class="text-[#1CC6FF]">${dados.qtdRetirada} (${pctRet}%)</strong></div>
+        `;
+      } else {
+        elMod.innerHTML = `<p class="text-slate-500">Sem pedidos analisados ainda.</p>`;
+      }
+
+      // Tabela CRM filtrada
+      const filtrados = dados.clientesLista.filter((c) => {
         if (filtro === "vip" && c.perfil !== "vip") return false;
         if (filtro === "recorrente" && c.perfil !== "recorrente") return false;
         if (filtro === "novo" && c.perfil !== "novo") return false;
-        if (filtro === "inativo" && !c.inativo) return false;
-        if (filtro === "aniversariante" && !c.anivMes) return false;
-        if (busca && !c.nome.toLowerCase().includes(busca) && !c.telefone.includes(busca)) return false;
+        if (filtro === "inativo" && !c.ehInativo) return false;
+        if (filtro === "aniversariante" && !c.ehAnivMes) return false;
+        if (busca && !`${c.nome} ${c.telefone}`.toLowerCase().includes(busca)) return false;
         return true;
       });
 
-      const tbody = document.getElementById("ins-tabela-crm");
-      if (!filtrados.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-500">Nenhum cliente encontrado para este filtro.</td></tr>`;
+      if (filtrados.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-slate-500">Nenhum cliente encontrado com este filtro.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = filtrados.map((c) => {
-        let badgePerfil = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300">Cadastrado</span>`;
-        if (c.perfil === "vip") badgePerfil = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300">⭐ VIP</span>`;
-        else if (c.perfil === "recorrente") badgePerfil = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#1CC6FF]/20 text-[#1CC6FF]">🔁 Recorrente</span>`;
-        else if (c.perfil === "novo") badgePerfil = `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300">🆕 Novo</span>`;
-        if (c.inativo) badgePerfil += ` <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300">💤 +30d</span>`;
-
-        const ultimoTxt = c.ultimoTs > 0
-          ? (c.diasSemPedir === 0 ? "Hoje" : `Há ${c.diasSemPedir}d`)
-          : "—";
-
-        const telLimpo = c.telefone.replace(/\D/g, "");
-        const wppHref = telLimpo.length >= 10
-          ? `https://wa.me/${telLimpo.startsWith("55") ? telLimpo : "55" + telLimpo}`
-          : "";
-
+        const foneIntl = c.telefone.startsWith("55") ? c.telefone : `55${c.telefone}`;
+        const msgWpp = encodeURIComponent(
+          c.ehAnivMes
+            ? `Olá ${c.nome}! Parabéns pelo seu mês de aniversário! 🎉🎂`
+            : `Olá ${c.nome}! Sentimos sua falta por aqui na ${infoLojaAtual.nome || "nossa loja"}! Se bater aquela fome hoje, estamos à disposição! 😋`
+        );
         return `
-          <tr>
+          <tr class="hover:bg-[#151D2B]/60">
             <td class="p-2.5">
-              <div class="font-extrabold text-white">${escaparHtml(c.nome)}</div>
-              <div class="text-[11px] text-slate-400">${escaparHtml(c.telefone || "Sem telefone")}</div>
+              <div class="font-bold text-white">${escaparHtml(c.nome)}</div>
+              <div class="text-[11px] text-slate-400">${escaparHtml(c.telefone)}</div>
             </td>
-            <td class="p-2.5">${badgePerfil}</td>
-            <td class="p-2.5 font-bold text-white">${c.pedidos}</td>
+            <td class="p-2.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${c.badgeClass}">${c.badge}</span>
+              ${c.ehInativo ? `<span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300">💤 Inativo</span>` : ""}
+            </td>
+            <td class="p-2.5 font-bold text-slate-200">${c.pedidos}</td>
             <td class="p-2.5 font-extrabold text-emerald-400">R$ ${c.totalGasto.toFixed(2)}</td>
-            <td class="p-2.5 text-slate-300">${ultimoTxt}</td>
-            <td class="p-2.5 text-amber-300 font-bold">${c.aniversario ? "🎂 " + escaparHtml(c.aniversario) : "—"}</td>
+            <td class="p-2.5 text-slate-300">${escaparHtml(c.ultimoData)}</td>
+            <td class="p-2.5 text-amber-300 font-bold">${escaparHtml(c.aniversario || "—")}</td>
             <td class="p-2.5 text-right">
-              ${wppHref ? `<a href="${wppHref}" target="_blank" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">💬 WhatsApp</a>` : `<span class="text-slate-600">—</span>`}
+              <a href="https://wa.me/${foneIntl}?text=${msgWpp}" target="_blank" class="inline-block px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:brightness-110">
+                💬 Chamar WPP
+              </a>
             </td>
           </tr>
         `;
@@ -4780,37 +4680,41 @@ ${escaparHtml(pedido.resumo || "")}
     }
 
     function exportarCrmCsv() {
-      if (!crmConsolidadoCache.length) consolidarDadosCrmEInsights();
-      const linhas = [
-        ["Nome", "Telefone", "Perfil", "Pedidos", "Total_Gasto_BRL", "Dias_Sem_Pedir", "Aniversario"].join(";")
-      ];
-      crmConsolidadoCache.forEach((c) => {
-        linhas.push([
-          `"${String(c.nome || "").replace(/"/g, '""')}"`,
-          c.telefone || "",
-          c.perfil,
-          c.pedidos,
-          c.totalGasto.toFixed(2).replace(".", ","),
-          c.ultimoTs > 0 ? c.diasSemPedir : "",
-          c.aniversario || ""
-        ].join(";"));
-      });
-      const blob = new Blob(["\uFEFF" + linhas.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const dados = construirDadosInsightsCrm();
+      if (!dados.clientesLista.length) {
+        alert("Não há clientes para exportar ainda.");
+        return;
+      }
+      const cabecalho = "Nome,Telefone,Perfil,Pedidos,Total_Gasto,Ultimo_Pedido,Aniversario\n";
+      const linhas = dados.clientesLista.map((c) => {
+        const nomeSeguro = `"${String(c.nome || "").replace(/"/g, '""')}"`;
+        return `${nomeSeguro},${c.telefone},${c.perfil},${c.pedidos},${c.totalGasto.toFixed(2)},"${c.ultimoData}",${c.aniversario || ""}`;
+      }).join("\n");
+
+      const blob = new Blob([cabecalho + linhas], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `CRM_Insights_${lojaAtualId || "loja"}.csv`;
+      a.download = `CRM_${lojaAtualId || "loja"}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }
 
-    setInterval(() => {
-      atualizarVisualPausaEmergencia();
-      atualizarStatusVisual();
-      if (lojaAtualId && !document.getElementById("sec-pedidos")?.classList.contains("hidden")) {
-        renderizarQuadrantesPedidos();
+    function mudarAba(nome) {
+      document.querySelectorAll(".aba-sec").forEach((s) => s.classList.add("hidden"));
+      document.querySelectorAll(".aba-btn").forEach((b) => {
+        b.className = "aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm bg-[#0D131D] text-slate-300 hover:text-white";
+      });
+      document.getElementById(`sec-${nome}`).classList.remove("hidden");
+      document.getElementById(`tab-${nome}`).className = "aba-btn px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm mom-gradient-btn";
+      if (nome === "insights") renderizarAbaInsights();
+    }
+
+    window.addEventListener("beforeunload", () => {
+      if (lojaAtualId && !isMaster) {
+        db.ref(`mom_clientes/${lojaAtualId}/status/dashboardHeartbeat`).set(0);
       }
-    }, 15000);
+    });
   </script>
 
   <script>
@@ -4890,6 +4794,10 @@ ${escaparHtml(pedido.resumo || "")}
     }
 
     function renderizarHistoricoPedidos() {
+      const esc = typeof escaparHtml === "function"
+        ? escaparHtml
+        : (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+
       const listaP = document.getElementById("lista-pedidos-historico");
       const listaT = document.getElementById("lista-turnos-historico");
       if (!listaP || !listaT) return;
@@ -4913,27 +4821,34 @@ ${escaparHtml(pedido.resumo || "")}
       if (elPend) elPend.innerText = pendentes.length;
 
       listaT.innerHTML = Object.values(turnosCachePatch || {}).reverse().map((t) => {
-        const pend = t.status === "FECHADO_AUTOMATICAMENTE_SEM_CONFERENCIA";
-        return `<div class="mom-card p-3 rounded-xl flex justify-between items-center"><div><strong class="text-white">Turno ${t.turnoId || ""}</strong> • <span class="${pend ? "text-amber-300" : "text-emerald-400"}">${t.status || ""}</span></div>${pend ? `<button type="button" onclick="conferirTurnoRetroativo('${t.turnoId}')" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold">Conferir</button>` : ""}</div>`;
+        const statusRaw = String(t.status || "");
+        const pend = statusRaw === "FECHADO_AUTOMATICAMENTE_SEM_CONFERENCIA";
+        const tid = esc(t.turnoId || "");
+        return `<div class="mom-card p-3 rounded-xl flex justify-between items-center"><div><strong class="text-white">Turno ${tid}</strong> • <span class="${pend ? "text-amber-300" : "text-emerald-400"}">${esc(statusRaw)}</span></div>${pend ? `<button type="button" onclick="conferirTurnoRetroativo('${tid}')" class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 font-bold">Conferir</button>` : ""}</div>`;
       }).join("") || `<div class="text-slate-500 text-xs">Nenhum turno encerrado ainda.</div>`;
 
       listaP.innerHTML = entries.reverse().map(([, p]) => {
-        const contato = formatarContatoSeguroLid(p);
-        return `<div class="mom-card p-3 rounded-xl flex flex-wrap justify-between gap-2"><span><strong class="text-white">${p.cliente || "Cliente"}</strong> • <span class="text-slate-400">${contato}</span> • ${p.hora || ""}</span><span class="text-emerald-400 font-extrabold">R$ ${extrairTotalSeguroPatch(p).toFixed(2)}</span></div>`;
+        const contato = esc(formatarContatoSeguroLid(p));
+        return `<div class="mom-card p-3 rounded-xl flex flex-wrap justify-between gap-2"><span><strong class="text-white">${esc(p.cliente || "Cliente")}</strong> • <span class="text-slate-400">${contato}</span> • ${esc(p.hora || "")}</span><span class="text-emerald-400 font-extrabold">R$ ${extrairTotalSeguroPatch(p).toFixed(2)}</span></div>`;
       }).join("") || `<div class="text-slate-500 text-xs">Nenhum pedido no período selecionado.</div>`;
     }
 
-    // Hook mudarAba to auto-render historico when opened
     if (typeof mudarAba === "function") {
       const _mudarAbaOrig = mudarAba;
       window.mudarAba = function(nome) {
         _mudarAbaOrig(nome);
         if (nome === "historico") {
-          if (typeof lojaAtualId !== "undefined" && lojaAtualId) {
-            db.ref(`mom_clientes/${lojaAtualId}/turnos`).once("value", (s) => {
+          if (typeof lojaAtualId !== "undefined" && lojaAtualId && typeof db !== "undefined") {
+            const refTurnos = db.ref(`mom_clientes/${lojaAtualId}/turnos`);
+            const cb = (s) => {
               turnosCachePatch = s.val() || {};
               renderizarHistoricoPedidos();
-            });
+            };
+            if (typeof registrarListenerLoja === "function") {
+              registrarListenerLoja(refTurnos, "value", cb);
+            } else {
+              refTurnos.once("value", cb);
+            }
           } else {
             renderizarHistoricoPedidos();
           }
