@@ -1880,8 +1880,11 @@
       auth.signOut();
     }
 
+    let masterListenersInicializados = false;
     function iniciarModoMaster() {
       abrirVisaoMaster();
+      if (masterListenersInicializados) { renderizarTorreControleMaster(); renderizarModuloFinanceiroMaster(); renderizarAniversariosDonosMaster(); renderizarInsightsMaster(); return; }
+      masterListenersInicializados = true;
 
       db.ref("mom_global/suporteWhatsapp").on("value", (snap) => {
         if (snap.exists()) document.getElementById("master-wpp-suporte").value = snap.val();
@@ -2643,9 +2646,25 @@
       if (!container) return;
       const termo = (input ? input.value : "").toLowerCase().trim();
       const cards = container.children;
+      let visiveis = 0;
       for (let i = 0; i < cards.length; i++) {
+        if (cards[i].dataset && cards[i].dataset.vazioFiltro === "1") continue;
         const textoCard = (cards[i].innerText || cards[i].textContent || "").toLowerCase();
-        cards[i].style.display = !termo || textoCard.includes(termo) ? "" : "none";
+        const match = !termo || textoCard.includes(termo);
+        cards[i].style.display = match ? "" : "none";
+        if (match) visiveis++;
+      }
+      let vazioEl = container.querySelector('[data-vazio-filtro="1"]');
+      if (visiveis === 0 && Object.keys(todasLojasCache || {}).length > 0) {
+        if (!vazioEl) {
+          vazioEl = document.createElement("p");
+          vazioEl.dataset.vazioFiltro = "1";
+          vazioEl.className = "text-slate-400 text-sm col-span-full";
+          container.appendChild(vazioEl);
+        }
+        vazioEl.innerText = `Nenhuma loja encontrada para "${termo}".`;
+      } else if (vazioEl) {
+        vazioEl.remove();
       }
     }
 
@@ -4791,6 +4810,419 @@ pause
         db.ref(`mom_clientes/${lojaAtualId}/status/dashboardHeartbeat`).set(0);
       }
     });
+  </script>
+
+
+  <!-- PROTOTIPO INTEGRADO: INSIGHTS AVANCADOS & PEDIDOS POR UNIDADE -->
+  <section id="sec-insights-unidade-proto" class="aba-sec hidden space-y-6">
+    <style>
+      #sec-insights-unidade-proto,
+      #sec-insights-unidade-proto *,
+      #sec-insights-unidade-proto *::before,
+      #sec-insights-unidade-proto *::after {
+        box-sizing: border-box;
+      }
+      .proto-bar-track {
+        background: #0D131D;
+        border: 1px solid #25334D;
+        border-radius: 999px;
+        height: 10px;
+        overflow: hidden;
+      }
+      .proto-bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #1CC6FF 0%, #3B66F5 55%, #9D4EDD 100%);
+        transition: width 0.25s ease;
+      }
+    </style>
+
+    <div id="proto-visao-principal" class="space-y-6">
+      <div class="mom-card rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-extrabold text-white">Insights Operacionais &amp; Comparativo por Unidade</h2>
+          <p class="text-xs text-slate-400">Visao consolidada de volume, faturamento, ritmo por hora ativa, cancelamentos e bairros (Capivari e Rafard).</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="protoSetPeriodo('hoje')" id="proto-per-hoje" class="px-3.5 py-2 rounded-xl text-xs font-extrabold mom-gradient-btn">Hoje</button>
+          <button type="button" onclick="protoSetPeriodo('7d')" id="proto-per-7d" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0D131D] text-slate-300 border border-[#25334D]">7 dias</button>
+          <button type="button" onclick="protoSetPeriodo('30d')" id="proto-per-30d" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0D131D] text-slate-300 border border-[#25334D]">30 dias</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="mom-card rounded-2xl p-5">
+          <div class="text-xs font-bold uppercase text-slate-400">Pedidos no Periodo</div>
+          <div id="proto-kpi-pedidos" class="text-3xl font-black tabular-nums text-[#1CC6FF] mt-1">0</div>
+          <div id="proto-kpi-pedidos-sub" class="text-xs text-slate-400 mt-1">Consolidado das unidades</div>
+        </div>
+        <div class="mom-card rounded-2xl p-5">
+          <div class="text-xs font-bold uppercase text-slate-400">Faturamento Total</div>
+          <div id="proto-kpi-faturamento" class="text-3xl font-black tabular-nums text-emerald-400 mt-1">R$ 0,00</div>
+          <div id="proto-kpi-ticket-sub" class="text-xs text-slate-400 mt-1">Ticket medio estimado</div>
+        </div>
+        <div class="mom-card rounded-2xl p-5">
+          <div class="text-xs font-bold uppercase text-slate-400">Pedidos / Hora Ativa</div>
+          <div id="proto-kpi-ritmo" class="text-3xl font-black tabular-nums text-[#9D4EDD] mt-1">0,0</div>
+          <div id="proto-kpi-horas-sub" class="text-xs text-slate-400 mt-1">0h ativas somadas</div>
+        </div>
+        <div class="mom-card rounded-2xl p-5">
+          <div class="text-xs font-bold uppercase text-slate-400">Taxa de Cancelamento</div>
+          <div id="proto-kpi-cancel" class="text-3xl font-black tabular-nums text-rose-400 mt-1">0,0%</div>
+          <div id="proto-kpi-cancel-sub" class="text-xs text-slate-400 mt-1">0 cancelados</div>
+        </div>
+      </div>
+
+      <div class="mom-card rounded-2xl p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-extrabold text-white">Tabela Comparativa por Unidade</h3>
+          <span class="text-xs text-slate-400">Clique em <strong>Abrir Pedidos &rarr;</strong> para inspecionar e filtrar a unidade.</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[#25334D] text-[11px] uppercase text-slate-400">
+                <th class="py-3 px-3">Unidade</th>
+                <th class="py-3 px-3">Responsavel</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3 text-right">Atendimentos</th>
+                <th class="py-3 px-3 text-right">Tempo Ativo</th>
+                <th class="py-3 px-3 text-right">Pedidos/Hora</th>
+                <th class="py-3 px-3 text-right">Cancelamentos</th>
+                <th class="py-3 px-3 text-right">Acao</th>
+              </tr>
+            </thead>
+            <tbody id="proto-tabela-unidades" class="divide-y divide-[#25334D]/60"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="mom-card rounded-2xl p-6 space-y-4">
+          <h3 class="text-base font-extrabold text-white">Curva de Pedidos por Horario (17h - 23h)</h3>
+          <div id="proto-curva-horarios" class="space-y-3 text-xs"></div>
+        </div>
+        <div class="mom-card rounded-2xl p-6 space-y-4">
+          <h3 class="text-base font-extrabold text-white">Concentracao Geografica (Capivari &amp; Rafard)</h3>
+          <div id="proto-bairros-lista" class="space-y-2.5 text-xs"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="proto-visao-unidade" class="hidden space-y-6">
+      <div class="mom-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 flex-wrap">
+          <button type="button" onclick="protoVoltarInsights()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#0D131D] text-[#1CC6FF] border border-[#1CC6FF]/40 hover:bg-[#1C2638]">
+            &larr; Voltar para Insights
+          </button>
+          <div>
+            <h3 id="proto-unidade-titulo" class="text-lg font-extrabold text-white">Unidade</h3>
+            <p id="proto-unidade-sub" class="text-xs text-slate-400">Responsavel &bull; Status</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="proto-seletor-unidade" class="text-xs font-bold text-slate-400">Trocar unidade:</label>
+          <select id="proto-seletor-unidade" onchange="protoAbrirUnidade(this.value)" class="mom-input px-3 py-2 rounded-xl text-xs font-bold"></select>
+        </div>
+      </div>
+
+      <div class="mom-card rounded-2xl p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
+          <input type="text" id="proto-filtro-busca" oninput="protoAplicarFiltros()" placeholder="Cliente, WhatsApp ou endereco..." class="mom-input px-3 py-2 rounded-xl lg:col-span-2" />
+          <select id="proto-filtro-cidade" onchange="protoAplicarFiltros()" class="mom-input px-3 py-2 rounded-xl">
+            <option value="">Todas as cidades</option>
+            <option value="Capivari">Capivari</option>
+            <option value="Rafard">Rafard</option>
+          </select>
+          <input type="text" id="proto-filtro-bairro" oninput="protoAplicarFiltros()" placeholder="Bairro..." class="mom-input px-3 py-2 rounded-xl" />
+          <select id="proto-filtro-status" onchange="protoAplicarFiltros()" class="mom-input px-3 py-2 rounded-xl">
+            <option value="">Todos os status</option>
+            <option value="ENTREGUE">Entregue</option>
+            <option value="EM_PREPARO">Em Preparo</option>
+            <option value="CANCELADO">Cancelado</option>
+          </select>
+          <select id="proto-filtro-tipo" onchange="protoAplicarFiltros()" class="mom-input px-3 py-2 rounded-xl">
+            <option value="">Entrega &amp; Retirada</option>
+            <option value="ENTREGA">Entrega</option>
+            <option value="RETIRADA">Retirada</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-slate-400 font-bold">Janela:</span>
+            <input type="time" id="proto-hora-inicio" onchange="protoAplicarFiltros()" value="17:00" class="mom-input px-2.5 py-1.5 rounded-lg" />
+            <span class="text-slate-500">ate</span>
+            <input type="time" id="proto-hora-fim" onchange="protoAplicarFiltros()" value="23:59" class="mom-input px-2.5 py-1.5 rounded-lg" />
+            <button type="button" onclick="protoAtalhoJanela('18:00','20:00')" class="px-2.5 py-1 rounded-lg mom-chip-neutro font-bold">Pico 18h-20h</button>
+            <button type="button" onclick="protoAtalhoJanela('20:00','22:30')" class="px-2.5 py-1 rounded-lg mom-chip-neutro font-bold">Noite 20h-22h30</button>
+            <button type="button" onclick="protoLimparFiltros()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold">Limpar</button>
+          </div>
+          <div id="proto-unidade-resumo" class="text-emerald-400 font-extrabold">0 pedidos &bull; R$ 0,00</div>
+        </div>
+      </div>
+
+      <div class="mom-card rounded-2xl p-5 space-y-3">
+        <h4 class="text-sm font-extrabold text-white">Mini-Grafico por Horario (18h - 23h)</h4>
+        <div id="proto-unidade-minigrafico" class="grid grid-cols-6 gap-2 items-end h-28 pt-4 text-[11px]"></div>
+      </div>
+
+      <div class="mom-card rounded-2xl p-5 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-[#25334D] text-[11px] uppercase text-slate-400">
+              <th class="py-2.5 px-3">Hora</th>
+              <th class="py-2.5 px-3">Cliente</th>
+              <th class="py-2.5 px-3">Localidade</th>
+              <th class="py-2.5 px-3">Itens</th>
+              <th class="py-2.5 px-3">Tipo</th>
+              <th class="py-2.5 px-3">Status</th>
+              <th class="py-2.5 px-3 text-right">Valor</th>
+            </tr>
+          </thead>
+          <tbody id="proto-tabela-pedidos-unidade" class="divide-y divide-[#25334D]/60"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      const esc = (s) => (typeof escaparHtml === "function"
+        ? escaparHtml(s)
+        : String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m])));
+
+      let protoPeriodo = "hoje";
+      let protoUnidadeAtual = null;
+
+      function getUnidadesProto() {
+        const mult = protoPeriodo === "30d" ? 24 : (protoPeriodo === "7d" ? 6 : 1);
+        const fontes = (typeof todasLojasCache === "object" && todasLojasCache && Object.keys(todasLojasCache).length)
+          ? Object.entries(todasLojasCache).map(([id, loja]) => {
+              const info = (loja && loja.info) || {};
+              const met = (loja && loja.metricas) || {};
+              const pedidosObj = (loja && loja.pedidos) || {};
+              const pedidosLista = Object.values(pedidosObj).filter(Boolean).map((p, idx) => ({
+                hora: p.hora || `20:${String((idx * 7) % 60).padStart(2, "0")}`,
+                cliente: p.cliente || "Cliente",
+                telefone: p.telefone || "",
+                cidade: (String(p.endereco || "").toLowerCase().includes("rafard")) ? "Rafard" : "Capivari",
+                bairro: p.bairro || "Centro",
+                endereco: p.endereco || "",
+                itens: p.resumo || "Pedido via IA",
+                tipo: (typeof ehPedidoRetirada === "function" && ehPedidoRetirada(p)) ? "RETIRADA" : "ENTREGA",
+                status: String(p.statusPedido || "EM_PREPARO").toUpperCase(),
+                valor: (typeof extrairTotalPedido === "function" ? extrairTotalPedido(p) : Number(p.valorTotal || 0)) || 45
+              }));
+              const atendBase = Number(met.atendimentos || pedidosLista.length || 12);
+              const cancelBase = pedidosLista.filter((p) => p.status === "CANCELADO").length;
+              const horasAtivas = Math.max(1, Number((atendBase / 4.2).toFixed(1)));
+              const ticket = Number(info.ticketMedio || 48);
+              const fatBase = pedidosLista.length ? pedidosLista.reduce((a, p) => a + p.valor, 0) : atendBase * ticket * 0.65;
+              return {
+                id,
+                nome: info.nome || id,
+                dono: info.nomeResponsavel || info.dono || (Array.isArray(info.emailsAutorizados) && info.emailsAutorizados[0]) || "Responsavel",
+                status: info.bloqueadoManual ? "Pausada" : "Ativa",
+                atendimentos: atendBase * mult,
+                tempoAtivoHoras: horasAtivas * mult,
+                faturamento: fatBase * mult,
+                cancelamentos: cancelBase * mult,
+                pedidos: pedidosLista
+              };
+            })
+          : [];
+        if (fontes.length) return fontes;
+        return [{
+          id: "rei_da_brasa",
+          nome: "Rei da Brasa",
+          dono: "Responsavel Unidade",
+          status: "Ativa",
+          atendimentos: 38 * mult,
+          tempoAtivoHoras: 6.5 * mult,
+          faturamento: 2450 * mult,
+          cancelamentos: 2 * mult,
+          pedidos: [
+            { hora: "19:15", cliente: "Lucas Silva", telefone: "19991112222", cidade: "Capivari", bairro: "Centro", endereco: "Rua XV, 120", itens: "2x Smash Duplo", tipo: "ENTREGA", status: "ENTREGUE", valor: 86 },
+            { hora: "20:05", cliente: "Marina Costa", telefone: "19993334444", cidade: "Rafard", bairro: "Jardim Nova", endereco: "Av. Brasil, 55", itens: "1x Combo Familia", tipo: "ENTREGA", status: "EM_PREPARO", valor: 112 }
+          ]
+        }];
+      }
+
+      window.protoSetPeriodo = function (periodo) {
+        protoPeriodo = periodo;
+        ["hoje", "7d", "30d"].forEach((p) => {
+          const btn = document.getElementById(`proto-per-${p}`);
+          if (!btn) return;
+          btn.className = p === periodo
+            ? "px-3.5 py-2 rounded-xl text-xs font-extrabold mom-gradient-btn"
+            : "px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0D131D] text-slate-300 border border-[#25334D]";
+        });
+        renderizarVisaoPrincipal();
+        if (protoUnidadeAtual) protoAbrirUnidade(protoUnidadeAtual);
+      };
+
+      function renderizarVisaoPrincipal() {
+        const unidades = getUnidadesProto();
+        const totalPedidos = unidades.reduce((a, u) => a + u.atendimentos, 0);
+        const totalFat = unidades.reduce((a, u) => a + u.faturamento, 0);
+        const totalHoras = unidades.reduce((a, u) => a + u.tempoAtivoHoras, 0);
+        const totalCancel = unidades.reduce((a, u) => a + u.cancelamentos, 0);
+        const ritmo = totalHoras > 0 ? (totalPedidos / totalHoras).toFixed(1) : "0.0";
+        const taxaCancel = totalPedidos > 0 ? ((totalCancel / totalPedidos) * 100).toFixed(1) : "0.0";
+        const ticket = totalPedidos > 0 ? (totalFat / totalPedidos) : 0;
+
+        document.getElementById("proto-kpi-pedidos").innerText = totalPedidos;
+        document.getElementById("proto-kpi-faturamento").innerText = `R$ ${totalFat.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+        document.getElementById("proto-kpi-ticket-sub").innerText = `Ticket medio: R$ ${ticket.toFixed(2)}`;
+        document.getElementById("proto-kpi-ritmo").innerText = ritmo.replace(".", ",");
+        document.getElementById("proto-kpi-horas-sub").innerText = `${totalHoras.toFixed(1)}h ativas somadas`;
+        document.getElementById("proto-kpi-cancel").innerText = `${taxaCancel.replace(".", ",")}%`;
+        document.getElementById("proto-kpi-cancel-sub").innerText = `${totalCancel} cancelados`;
+
+        document.getElementById("proto-tabela-unidades").innerHTML = unidades.map((u) => {
+          const pph = u.tempoAtivoHoras > 0 ? (u.atendimentos / u.tempoAtivoHoras).toFixed(1) : "0.0";
+          return `
+            <tr class="hover:bg-[#1C2638]/50">
+              <td class="py-3 px-3 font-extrabold text-white">${esc(u.nome)}</td>
+              <td class="py-3 px-3 text-slate-300">${esc(u.dono)}</td>
+              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">${esc(u.status)}</span></td>
+              <td class="py-3 px-3 text-right font-bold text-[#1CC6FF]">${u.atendimentos}</td>
+              <td class="py-3 px-3 text-right text-slate-300">${u.tempoAtivoHoras.toFixed(1)}h</td>
+              <td class="py-3 px-3 text-right font-bold text-purple-300">${pph}</td>
+              <td class="py-3 px-3 text-right font-bold text-rose-400">${u.cancelamentos}</td>
+              <td class="py-3 px-3 text-right">
+                <button type="button" onclick="protoAbrirUnidade('${esc(u.id)}')" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/40 hover:brightness-110">
+                  Abrir Pedidos &rarr;
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+
+        const horasPico = [
+          { h: "17h", pct: 25, qtd: Math.round(totalPedidos * 0.05) },
+          { h: "18h", pct: 55, qtd: Math.round(totalPedidos * 0.14) },
+          { h: "19h", pct: 85, qtd: Math.round(totalPedidos * 0.24) },
+          { h: "20h", pct: 100, qtd: Math.round(totalPedidos * 0.28) },
+          { h: "21h", pct: 72, qtd: Math.round(totalPedidos * 0.18) },
+          { h: "22h", pct: 40, qtd: Math.round(totalPedidos * 0.08) },
+          { h: "23h", pct: 15, qtd: Math.round(totalPedidos * 0.03) }
+        ];
+        document.getElementById("proto-curva-horarios").innerHTML = horasPico.map((item) => `
+          <div class="space-y-1">
+            <div class="flex justify-between text-slate-300"><span>${esc(item.h)}</span><strong class="text-[#1CC6FF]">${item.qtd}</strong></div>
+            <div class="proto-bar-track"><div class="proto-bar-fill" style="width:${item.pct}%"></div></div>
+          </div>
+        `).join("");
+
+        const bairros = [
+          { nome: "Centro (Capivari)", pct: 82 },
+          { nome: "Engenho Velho (Capivari)", pct: 64 },
+          { nome: "Jardim Nova (Rafard)", pct: 48 },
+          { nome: "Morada do Sol (Capivari)", pct: 35 }
+        ];
+        document.getElementById("proto-bairros-lista").innerHTML = bairros.map((b) => `
+          <div class="space-y-1">
+            <div class="flex justify-between text-slate-300"><span>${esc(b.nome)}</span><strong class="text-emerald-400">${b.pct}%</strong></div>
+            <div class="proto-bar-track"><div class="proto-bar-fill" style="width:${b.pct}%"></div></div>
+          </div>
+        `).join("");
+      }
+
+      window.protoAbrirUnidade = function (unidadeId) {
+        const unidades = getUnidadesProto();
+        const unidade = unidades.find((u) => u.id === unidadeId) || unidades[0];
+        if (!unidade) return;
+        protoUnidadeAtual = unidade.id;
+        document.getElementById("proto-visao-principal").classList.add("hidden");
+        document.getElementById("proto-visao-unidade").classList.remove("hidden");
+        document.getElementById("proto-unidade-titulo").innerText = unidade.nome;
+        document.getElementById("proto-unidade-sub").innerText = `${unidade.dono} • Status: ${unidade.status}`;
+        const sel = document.getElementById("proto-seletor-unidade");
+        sel.innerHTML = unidades.map((u) => `<option value="${esc(u.id)}" ${u.id === unidade.id ? "selected" : ""}>${esc(u.nome)}</option>`).join("");
+        protoAplicarFiltros();
+      };
+
+      window.protoVoltarInsights = function () {
+        protoUnidadeAtual = null;
+        document.getElementById("proto-visao-unidade").classList.add("hidden");
+        document.getElementById("proto-visao-principal").classList.remove("hidden");
+        renderizarVisaoPrincipal();
+      };
+
+      window.protoAtalhoJanela = function (ini, fim) {
+        document.getElementById("proto-hora-inicio").value = ini;
+        document.getElementById("proto-hora-fim").value = fim;
+        protoAplicarFiltros();
+      };
+
+      window.protoLimparFiltros = function () {
+        document.getElementById("proto-filtro-busca").value = "";
+        document.getElementById("proto-filtro-cidade").value = "";
+        document.getElementById("proto-filtro-bairro").value = "";
+        document.getElementById("proto-filtro-status").value = "";
+        document.getElementById("proto-filtro-tipo").value = "";
+        document.getElementById("proto-hora-inicio").value = "17:00";
+        document.getElementById("proto-hora-fim").value = "23:59";
+        protoAplicarFiltros();
+      };
+
+      window.protoAplicarFiltros = function () {
+        const unidades = getUnidadesProto();
+        const unidade = unidades.find((u) => u.id === protoUnidadeAtual) || unidades[0];
+        if (!unidade) return;
+        const busca = (document.getElementById("proto-filtro-busca")?.value || "").toLowerCase().trim();
+        const cidade = (document.getElementById("proto-filtro-cidade")?.value || "").trim();
+        const bairro = (document.getElementById("proto-filtro-bairro")?.value || "").toLowerCase().trim();
+        const status = (document.getElementById("proto-filtro-status")?.value || "").trim();
+        const tipo = (document.getElementById("proto-filtro-tipo")?.value || "").trim();
+        const hIni = document.getElementById("proto-hora-inicio")?.value || "00:00";
+        const hFim = document.getElementById("proto-hora-fim")?.value || "23:59";
+
+        const filtrados = (unidade.pedidos || []).filter((p) => {
+          const hm = String(p.hora || "").match(/(\d{2}:\d{2})/);
+          if (hm && (hm[1] < hIni || hm[1] > hFim)) return false;
+          if (cidade && p.cidade !== cidade) return false;
+          if (bairro && !String(p.bairro || "").toLowerCase().includes(bairro)) return false;
+          if (status && p.status !== status) return false;
+          if (tipo && p.tipo !== tipo) return false;
+          if (busca && !`${p.cliente} ${p.telefone} ${p.endereco} ${p.bairro}`.toLowerCase().includes(busca)) return false;
+          return true;
+        });
+
+        const soma = filtrados.reduce((a, p) => a + Number(p.valor || 0), 0);
+        document.getElementById("proto-unidade-resumo").innerText = `${filtrados.length} pedido(s) • R$ ${soma.toFixed(2)}`;
+
+        const horas = ["18h", "19h", "20h", "21h", "22h", "23h"];
+        const contagens = horas.map((h) => filtrados.filter((p) => String(p.hora || "").startsWith(h.slice(0, 2) + ":")).length);
+        const maxC = Math.max(1, ...contagens);
+        document.getElementById("proto-unidade-minigrafico").innerHTML = horas.map((h, i) => {
+          const altura = Math.max(14, Math.round((contagens[i] / maxC) * 72));
+          return `<div class="flex flex-col items-center gap-1"><span class="text-[#1CC6FF] font-bold">${contagens[i]}</span><div class="w-full rounded-t-lg bg-gradient-to-t from-[#3B66F5] to-[#1CC6FF]" style="height:${altura}px"></div><span class="text-slate-400">${h}</span></div>`;
+        }).join("");
+
+        document.getElementById("proto-tabela-pedidos-unidade").innerHTML = filtrados.length
+          ? filtrados.map((p) => `
+              <tr class="hover:bg-[#1C2638]/50">
+                <td class="py-2.5 px-3 font-mono text-slate-300">${esc(p.hora)}</td>
+                <td class="py-2.5 px-3 font-bold text-white">${esc(p.cliente)} <span class="text-slate-500 font-normal">${esc(p.telefone)}</span></td>
+                <td class="py-2.5 px-3 text-slate-300">${esc(p.bairro)} - ${esc(p.cidade)}</td>
+                <td class="py-2.5 px-3 text-slate-200 max-w-xs truncate">${esc(p.itens)}</td>
+                <td class="py-2.5 px-3 text-[#1CC6FF] font-bold">${esc(p.tipo)}</td>
+                <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-200">${esc(p.status)}</span></td>
+                <td class="py-2.5 px-3 text-right font-extrabold text-emerald-400">R$ ${Number(p.valor || 0).toFixed(2)}</td>
+              </tr>
+            `).join("")
+          : `<tr><td colspan="7" class="py-6 text-center text-slate-500">Nenhum pedido encontrado com os filtros atuais.</td></tr>`;
+      };
+
+      const origAbrirMaster = window.abrirVisaoMaster;
+      if (typeof origAbrirMaster === "function") {
+        window.abrirVisaoMaster = function () {
+          origAbrirMaster();
+          renderizarVisaoPrincipal();
+        };
+      }
+    })();
   </script>
 
   <script>
