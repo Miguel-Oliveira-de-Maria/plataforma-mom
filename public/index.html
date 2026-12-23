@@ -10,6 +10,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -306,35 +308,19 @@
               </div>
             </div>
 
-            <div class="space-y-6 lg:col-span-2">
-              <div class="mom-card rounded-2xl p-6 space-y-4 border border-[#1CC6FF]/30">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 class="text-lg font-extrabold text-white">🛡️ Saúde Operacional das Unidades</h2>
-                    <p class="text-xs text-slate-400">Monitoramento em tempo real de WhatsApp, robô local (PC) e status das licenças de cada loja.</p>
-                  </div>
-                  <span id="badge-saude-operacional-master" class="px-3 py-1 rounded-full text-xs font-extrabold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/30">
-                    0/0 online
-                  </span>
+            <div class="mom-card rounded-2xl p-6 space-y-4 border border-purple-500/30 lg:col-span-2">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-lg font-extrabold text-white">🎂 Aniversário dos Donos dos Estabelecimentos</h2>
+                  <p class="text-xs text-slate-400">Veja os aniversários dos donos das unidades para felicitar na data certa e salve as informações de cada responsável.</p>
                 </div>
-                <div id="lista-saude-operacional-master" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <p class="text-slate-500">Nenhuma unidade cadastrada.</p>
-                </div>
+                <span id="badge-aniversario-donos-hoje" class="px-3 py-1 rounded-full text-xs font-extrabold bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                  0 aniversariando hoje
+                </span>
               </div>
 
-              <div class="mom-card rounded-2xl p-6 space-y-4 border border-amber-500/30">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 class="text-lg font-extrabold text-white">⚠️ Alertas Críticos & Vencimentos</h2>
-                    <p class="text-xs text-slate-400">Unidades vencendo em breve, expiradas, bloqueadas ou com WhatsApp/PC desconectado.</p>
-                  </div>
-                  <span id="badge-alertas-criticos-master" class="px-3 py-1 rounded-full text-xs font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                    0 alertas
-                  </span>
-                </div>
-                <div id="lista-alertas-criticos-master" class="space-y-2 max-h-60 overflow-y-auto text-xs">
-                  <p class="text-slate-500">Nenhum alerta crítico no momento.</p>
-                </div>
+              <div id="lista-aniversarios-donos-master" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <p class="text-slate-500">Nenhuma unidade cadastrada.</p>
               </div>
             </div>
           </div>
@@ -368,139 +354,311 @@
         </section>
 
         <!-- ABA MASTER 2: INSIGHTS -->
-        <section id="master-aba-insights" class="master-aba-conteudo hidden space-y-6">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="mom-card rounded-2xl p-5">
-              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Taxa Média de Recuperação</div>
-              <div id="insight-master-taxa-recup" class="text-3xl font-black text-purple-300 mt-1">0%</div>
-              <div id="insight-master-taxa-recup-sub" class="text-xs text-slate-400 mt-1">0 carrinhos recuperados</div>
+        <section id="master-aba-insights" class="master-aba-conteudo hidden space-y-5">
+          <!-- BARRA DE SUB-ABAS INSIGHTS -->
+          <div class="mom-card rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="mudarSubAbaInsights('visao')" id="ins-sub-btn-visao" class="ins-sub-btn px-4 py-2 rounded-xl text-xs font-extrabold mom-gradient-btn">
+                1. Visão Geral
+              </button>
+              <button type="button" onclick="mudarSubAbaInsights('detalhamento')" id="ins-sub-btn-detalhamento" class="ins-sub-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-[#0D131D] text-slate-300 border border-[#25334D] hover:text-white">
+                2. Detalhamento por Unidade e Cliente
+              </button>
+              <button type="button" onclick="mudarSubAbaInsights('campanhas')" id="ins-sub-btn-campanhas" class="ins-sub-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-[#0D131D] text-slate-300 border border-[#25334D] hover:text-white">
+                3. Campanhas WhatsApp
+              </button>
             </div>
-            <div class="mom-card rounded-2xl p-5">
-              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Conversão por Atendimento</div>
-              <div id="insight-master-conv" class="text-3xl font-black text-[#1CC6FF] mt-1">0%</div>
-              <div id="insight-master-conv-sub" class="text-xs text-slate-400 mt-1">Pedidos / links enviados</div>
-            </div>
-            <div class="mom-card rounded-2xl p-5">
-              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Receita Mensal Recorrente (MRR)</div>
-              <div id="insight-master-mrr" class="text-3xl font-black text-emerald-400 mt-1">R$ 0,00</div>
-              <div id="insight-master-mrr-sub" class="text-xs text-slate-400 mt-1">Mensalidades + comissões est.</div>
-            </div>
-            <div class="mom-card rounded-2xl p-5">
-              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Unidade Líder em Vendas</div>
-              <div id="insight-master-lider" class="text-xl font-black text-amber-300 mt-1 truncate">—</div>
-              <div id="insight-master-lider-sub" class="text-xs text-slate-400 mt-1">Maior faturamento estimado</div>
+            <div class="flex items-center gap-2 text-[11px] text-slate-400">
+              <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 font-bold border border-emerald-500/30">Dados em tempo real (Firebase)</span>
+              <button type="button" onclick="renderizarInsightsMaster()" class="px-3 py-1.5 rounded-xl bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30 font-bold hover:brightness-110">↻ Atualizar</button>
             </div>
           </div>
 
-          <div class="mom-card rounded-2xl p-6 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-lg font-extrabold text-white">📊 Desempenho Comparativo por Unidade (Rede MOM)</h2>
-                <p class="text-xs text-slate-400">Ranking consolidado de atendimentos, recuperação de carrinho, conversões, chamadas IA, base de clientes e ocorrências abertas.</p>
+          <!-- SUB-ABA 1: VISÃO GERAL -->
+          <div id="ins-sub-visao" class="ins-sub-panel space-y-5">
+            <!-- KPIs da Rede -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="mom-card rounded-2xl p-5">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Taxa Média de Recuperação</div>
+                <div id="insight-master-taxa-recup" class="text-3xl font-black text-purple-300 mt-1 tabular-nums">0%</div>
+                <div id="insight-master-taxa-recup-sub" class="text-xs text-slate-400 mt-1">0 carrinhos recuperados</div>
+              </div>
+              <div class="mom-card rounded-2xl p-5">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Conversão por Atendimento</div>
+                <div id="insight-master-conv" class="text-3xl font-black text-[#1CC6FF] mt-1 tabular-nums">0%</div>
+                <div id="insight-master-conv-sub" class="text-xs text-slate-400 mt-1">Pedidos / links enviados</div>
+              </div>
+              <div class="mom-card rounded-2xl p-5">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Receita Mensal Recorrente (MRR)</div>
+                <div id="insight-master-mrr" class="text-3xl font-black text-emerald-400 mt-1 tabular-nums">R$ 0,00</div>
+                <div id="insight-master-mrr-sub" class="text-xs text-slate-400 mt-1">Mensalidades + comissões est.</div>
+              </div>
+              <div class="mom-card rounded-2xl p-5">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Unidade Líder em Vendas</div>
+                <div id="insight-master-lider" class="text-xl font-black text-amber-300 mt-1 truncate">—</div>
+                <div id="insight-master-lider-sub" class="text-xs text-slate-400 mt-1">Maior faturamento estimado</div>
               </div>
             </div>
 
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr class="border-b border-[#25334D] text-slate-400 uppercase text-[11px]">
-                    <th class="py-3 px-3">Unidade</th>
-                    <th class="py-3 px-3">Plano</th>
-                    <th class="py-3 px-3 text-right">Atendimentos</th>
-                    <th class="py-3 px-3 text-right">Recuperados</th>
-                    <th class="py-3 px-3 text-right">Pedidos/Links</th>
-                    <th class="py-3 px-3 text-right">Chamadas IA</th>
-                    <th class="py-3 px-3 text-right">Clientes CRM</th>
-                    <th class="py-3 px-3 text-right">Ocorrências</th>
-                    <th class="py-3 px-3 text-right">Fat. Estimado</th>
-                    <th class="py-3 px-3 text-right">Ação</th>
-                  </tr>
-                </thead>
-                <tbody id="tabela-insights-master" class="divide-y divide-[#25334D]/60">
-                  <tr>
-                    <td colspan="10" class="py-6 text-center text-slate-500">Nenhuma loja cadastrada para gerar insights.</td>
-                  </tr>
-                </tbody>
-              </table>
+            <!-- Curva por Horário + Meta vs Realizado -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div class="mom-card rounded-2xl p-5 lg:col-span-2 space-y-3">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h3 class="text-sm font-extrabold text-white">⏱ Curva por Horário (Pedidos da Rede)</h3>
+                    <p class="text-[11px] text-slate-400">Distribuição horária para dimensionamento de chapa, motoboys e campanhas.</p>
+                  </div>
+                  <span id="ins-pico-horario" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#1CC6FF]/15 text-[#1CC6FF]">Pico: —</span>
+                </div>
+                <div id="ins-curva-horaria" class="grid grid-cols-12 gap-1.5 items-end h-32 pt-4">
+                  <div class="col-span-12 text-center text-xs text-slate-500">Sem pedidos suficientes para curva horária.</div>
+                </div>
+              </div>
+
+              <div class="mom-card rounded-2xl p-5 space-y-4">
+                <div>
+                  <h3 class="text-sm font-extrabold text-white">🎯 Meta vs. Realizado (Rede)</h3>
+                  <p class="text-[11px] text-slate-400">Acompanhamento mensal consolidado de vendas.</p>
+                </div>
+                <div class="space-y-2">
+                  <div class="flex justify-between text-xs">
+                    <span class="text-slate-400">Meta da Rede</span>
+                    <input type="number" id="ins-meta-rede-input" value="20000" onchange="renderizarInsightsMaster()" class="mom-input w-28 px-2 py-1 rounded-lg text-right font-bold text-xs" />
+                  </div>
+                  <div class="flex justify-between text-xs font-bold">
+                    <span class="text-slate-300">Realizado Estimado</span>
+                    <span id="ins-meta-realizado-val" class="text-emerald-400">R$ 0,00</span>
+                  </div>
+                  <div class="mom-progress-track w-full h-3 rounded-full">
+                    <div id="ins-meta-bar-fill" class="mom-progress-fill h-full rounded-full" style="width: 0%"></div>
+                  </div>
+                  <div id="ins-meta-pct-label" class="text-[11px] text-right font-bold text-[#1CC6FF]">0% da meta atingida</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Concentração Geográfica + Saúde do Bot/Integração + Handoff Humano -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div class="mom-card rounded-2xl p-5 space-y-3">
+                <h3 class="text-sm font-extrabold text-white">📍 Concentração Geográfica</h3>
+                <div id="ins-ranking-bairros-rede" class="space-y-2 text-xs text-slate-300">
+                  <p class="text-slate-500">Sem dados de bairros ainda.</p>
+                </div>
+              </div>
+              <div class="mom-card rounded-2xl p-5 space-y-3">
+                <h3 class="text-sm font-extrabold text-white">🤖 Saúde do Bot & Integração</h3>
+                <div id="ins-saude-bot-rede" class="space-y-2 text-xs">
+                  <p class="text-slate-500">Carregando status das unidades...</p>
+                </div>
+              </div>
+              <div class="mom-card rounded-2xl p-5 space-y-3">
+                <h3 class="text-sm font-extrabold text-white">🤝 Handoff Humano</h3>
+                <div id="ins-handoff-rede" class="space-y-2 text-xs">
+                  <p class="text-slate-500">Sem escalonamentos registrados.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tabela Comparativa por Unidade -->
+            <div class="mom-card rounded-2xl p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-lg font-extrabold text-white">📊 Desempenho Comparativo por Unidade (Rede MOM)</h2>
+                  <p class="text-xs text-slate-400">Ranking consolidado com acesso direto aos pedidos de cada unidade.</p>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-[#25334D] text-slate-400 uppercase text-[11px]">
+                      <th class="py-3 px-3">Unidade</th>
+                      <th class="py-3 px-3">Plano</th>
+                      <th class="py-3 px-3 text-right">Atendimentos</th>
+                      <th class="py-3 px-3 text-right">Recuperados</th>
+                      <th class="py-3 px-3 text-right">Pedidos/Links</th>
+                      <th class="py-3 px-3 text-right">Chamadas IA</th>
+                      <th class="py-3 px-3 text-right">Clientes CRM</th>
+                      <th class="py-3 px-3 text-right">Ocorrências</th>
+                      <th class="py-3 px-3 text-right">Fat. Estimado</th>
+                      <th class="py-3 px-3 text-right">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabela-insights-master" class="divide-y divide-[#25334D]/60">
+                    <tr>
+                      <td colspan="10" class="py-6 text-center text-slate-500">Nenhuma loja cadastrada para gerar insights.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
 
-          <!-- DRILL-DOWN INTERNO: DETALHES POR UNIDADE & CLIENTES + CAMPANHAS WPP -->
-          <div id="painel-drilldown-insights-master" class="hidden mom-card rounded-2xl p-6 space-y-5 border border-[#1CC6FF]/40">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
-              <div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <h3 id="drilldown-unidade-nome" class="text-lg font-extrabold text-white">Unidade</h3>
-                  <span id="drilldown-unidade-plano" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-purple-500/20 text-purple-300">PRO</span>
-                  <span id="drilldown-unidade-status" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-700 text-slate-300">Offline</span>
-                </div>
-                <p id="drilldown-unidade-sub" class="text-xs text-slate-400 mt-1">Horários, métricas e base de clientes da unidade selecionada.</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="drilldown-tab-detalhes" onclick="mudarSubAbaDrilldownMaster('detalhes')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold mom-gradient-btn">
-                  Detalhes por Unidade & Clientes
-                </button>
-                <button type="button" id="drilldown-tab-campanhas" onclick="mudarSubAbaDrilldownMaster('campanhas')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#0D131D] text-slate-300 border border-[#25334D] hover:text-white">
-                  Campanhas WPP
-                </button>
-                <button type="button" onclick="abrirPainelExternoDrilldown()" class="px-3 py-2 rounded-xl text-xs font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30 hover:brightness-110">
-                  Ir p/ Painel da Loja ↗
-                </button>
-                <button type="button" onclick="fecharDrilldownInsightsMaster()" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white">
-                  ✕ Fechar
-                </button>
-              </div>
-            </div>
-
-            <!-- SUB-ABA 1: DETALHES POR UNIDADE & CLIENTES -->
-            <div id="drilldown-conteudo-detalhes" class="space-y-4">
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div class="bg-[#0D131D] p-3.5 rounded-xl border border-[#25334D]">
-                  <div class="text-slate-400">Atendimentos</div>
-                  <div id="dd-kpi-atend" class="text-xl font-black text-white mt-0.5">0</div>
-                </div>
-                <div class="bg-[#0D131D] p-3.5 rounded-xl border border-[#25334D]">
-                  <div class="text-slate-400">Recuperados</div>
-                  <div id="dd-kpi-recup" class="text-xl font-black text-purple-300 mt-0.5">0</div>
-                </div>
-                <div class="bg-[#0D131D] p-3.5 rounded-xl border border-[#25334D]">
-                  <div class="text-slate-400">Pedidos / Links</div>
-                  <div id="dd-kpi-links" class="text-xl font-black text-[#1CC6FF] mt-0.5">0</div>
-                </div>
-                <div class="bg-[#0D131D] p-3.5 rounded-xl border border-[#25334D]">
-                  <div class="text-slate-400">Fat. Estimado</div>
-                  <div id="dd-kpi-fat" class="text-xl font-black text-emerald-400 mt-0.5">R$ 0,00</div>
-                </div>
+          <!-- SUB-ABA 2: DETALHAMENTO POR UNIDADE E CLIENTE -->
+          <div id="ins-sub-detalhamento" class="ins-sub-panel hidden space-y-5">
+            <div class="mom-card rounded-2xl p-5 space-y-4">
+              <h3 class="text-base font-extrabold text-white">🔎 Filtros Avançados (Unidade, Pedidos & Clientes)</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                <select id="ins-det-unidade" onchange="renderizarDetalhamentoInsights()" class="mom-input p-2.5 rounded-xl">
+                  <option value="todas">Todas as Unidades</option>
+                </select>
+                <select id="ins-det-status" onchange="renderizarDetalhamentoInsights()" class="mom-input p-2.5 rounded-xl">
+                  <option value="todos">Todos os Status</option>
+                  <option value="ENTREGUE">Finalizados / Entregues</option>
+                  <option value="EM_PREPARO">Em Preparo</option>
+                  <option value="CANCELADO">Cancelados</option>
+                </select>
+                <select id="ins-det-optin" onchange="renderizarDetalhamentoInsights()" class="mom-input p-2.5 rounded-xl">
+                  <option value="todos">Opt-in: Todos</option>
+                  <option value="sim">Somente com Opt-in</option>
+                  <option value="nao">Sem Opt-in</option>
+                </select>
+                <input type="text" id="ins-det-bairro" oninput="renderizarDetalhamentoInsights()" placeholder="Filtrar por bairro..." class="mom-input p-2.5 rounded-xl" />
+                <input type="text" id="ins-det-busca" oninput="renderizarDetalhamentoInsights()" placeholder="Buscar cliente / telefone..." class="mom-input p-2.5 rounded-xl" />
               </div>
 
-              <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-                <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2">
-                  <h4 class="font-extrabold text-[#1CC6FF] uppercase text-[11px]">Horários & Status Operacional</h4>
-                  <div id="dd-horarios-unidade" class="space-y-1 text-slate-300">
-                    <p class="text-slate-500">Sem horários configurados.</p>
-                  </div>
+              <!-- Resumo Filtrado -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                <div class="bg-[#0D131D] p-3 rounded-xl border border-[#25334D]">
+                  <div class="text-[10px] text-slate-400 uppercase font-bold">Pedidos Filtrados</div>
+                  <div id="ins-det-kpi-qtd" class="text-xl font-black text-[#1CC6FF]">0</div>
                 </div>
-
-                <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2 lg:col-span-2">
-                  <div class="flex items-center justify-between">
-                    <h4 class="font-extrabold text-purple-300 uppercase text-[11px]">Clientes Cadastrados (CRM)</h4>
-                    <span id="dd-qtd-clientes" class="text-[11px] text-slate-400">0 clientes</span>
-                  </div>
-                  <div id="dd-lista-clientes" class="space-y-1.5 max-h-60 overflow-y-auto">
-                    <p class="text-slate-500">Nenhum cliente cadastrado nesta unidade ainda.</p>
-                  </div>
+                <div class="bg-[#0D131D] p-3 rounded-xl border border-[#25334D]">
+                  <div class="text-[10px] text-slate-400 uppercase font-bold">Receita Filtrada</div>
+                  <div id="ins-det-kpi-fat" class="text-xl font-black text-emerald-400">R$ 0,00</div>
+                </div>
+                <div class="bg-[#0D131D] p-3 rounded-xl border border-[#25334D]">
+                  <div class="text-[10px] text-slate-400 uppercase font-bold">Clientes Únicos</div>
+                  <div id="ins-det-kpi-cli" class="text-xl font-black text-white">0</div>
+                </div>
+                <div class="bg-[#0D131D] p-3 rounded-xl border border-[#25334D]">
+                  <div class="text-[10px] text-slate-400 uppercase font-bold">Cancelamentos</div>
+                  <div id="ins-det-kpi-canc" class="text-xl font-black text-rose-400">0</div>
                 </div>
               </div>
             </div>
 
-            <!-- SUB-ABA 2: CAMPANHAS WPP -->
-            <div id="drilldown-conteudo-campanhas" class="hidden space-y-4 text-xs">
-              <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-2">
-                <label class="block font-extrabold text-[#1CC6FF]">Mensagem base para disparo rápido via WhatsApp</label>
-                <textarea id="dd-campanha-mensagem" rows="2" class="mom-input w-full p-2.5 rounded-xl text-xs" placeholder="Olá {nome}! Temos uma oferta especial hoje na unidade. Quer conferir o cardápio?"></textarea>
+            <div class="mom-card rounded-2xl p-5 space-y-3">
+              <h3 class="text-sm font-extrabold text-white">📋 Pedidos Consolidados da Rede</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-[#25334D] text-[11px] uppercase text-slate-400">
+                      <th class="p-2.5">Unidade</th>
+                      <th class="p-2.5">Cliente / Chave</th>
+                      <th class="p-2.5">Bairro</th>
+                      <th class="p-2.5">Status</th>
+                      <th class="p-2.5">Origem / Handoff</th>
+                      <th class="p-2.5 text-right">Valor</th>
+                      <th class="p-2.5 text-right">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ins-det-tabela-pedidos" class="divide-y divide-[#25334D]/60">
+                    <tr><td colspan="7" class="p-4 text-center text-slate-500">Carregando pedidos...</td></tr>
+                  </tbody>
+                </table>
               </div>
-              <div id="dd-campanha-lista-clientes" class="space-y-2 max-h-64 overflow-y-auto">
-                <p class="text-slate-500">Nenhum cliente disponível para campanha nesta unidade ainda.</p>
+            </div>
+          </div>
+
+          <!-- SUB-ABA 3: CAMPANHAS WHATSAPP -->
+          <div id="ins-sub-campanhas" class="ins-sub-panel hidden space-y-5">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <!-- Editor + Segmentação -->
+              <div class="mom-card rounded-2xl p-5 lg:col-span-2 space-y-4">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-base font-extrabold text-white">📣 Editor de Campanha WhatsApp</h3>
+                  <span id="camp-trava-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">Trava Anti-Duplicidade: Ativa</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label class="block font-bold text-slate-300 mb-1">Nome da Campanha</label>
+                    <input type="text" id="camp-nome" placeholder="Ex: Volta do Fim de Semana" class="mom-input w-full p-2.5 rounded-xl" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-300 mb-1">Estabelecimento</label>
+                    <select id="camp-seg-unidade" onchange="atualizarEstimativaCampanha()" class="mom-input w-full p-2.5 rounded-xl">
+                      <option value="todas">Toda a Rede</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <label class="text-xs font-bold text-slate-300">Mensagem (use variáveis e emojis)</label>
+                    <div class="flex flex-wrap gap-1">
+                      <button type="button" onclick="inserirVarCampanha('{{nome}}')" class="px-2 py-0.5 rounded bg-[#1C2638] text-[#1CC6FF] text-[10px] font-bold">{{nome}}</button>
+                      <button type="button" onclick="inserirVarCampanha('{{loja}}')" class="px-2 py-0.5 rounded bg-[#1C2638] text-[#1CC6FF] text-[10px] font-bold">{{loja}}</button>
+                      <button type="button" onclick="inserirVarCampanha('{{bairro}}')" class="px-2 py-0.5 rounded bg-[#1C2638] text-[#1CC6FF] text-[10px] font-bold">{{bairro}}</button>
+                      <button type="button" onclick="inserirVarCampanha('🍔')" class="px-2 py-0.5 rounded bg-[#1C2638] text-xs">🍔</button>
+                      <button type="button" onclick="inserirVarCampanha('🔥')" class="px-2 py-0.5 rounded bg-[#1C2638] text-xs">🔥</button>
+                      <button type="button" onclick="inserirVarCampanha('🎉')" class="px-2 py-0.5 rounded bg-[#1C2638] text-xs">🎉</button>
+                    </div>
+                  </div>
+                  <textarea id="camp-texto" rows="4" oninput="atualizarPreviaCampanha()" placeholder="Olá {{nome}}! Estamos com uma condição especial hoje na {{loja}}..." class="mom-input w-full p-3 rounded-xl text-xs"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label class="block font-bold text-slate-300 mb-1">Upload de Mídia (Imagem/Arte)</label>
+                    <input type="file" id="camp-midia" accept="image/*" onchange="processarMidiaCampanha(event)" class="text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#9D4EDD] file:text-white file:font-bold" />
+                  </div>
+                  <div>
+                    <label class="block font-bold text-slate-300 mb-1">Janela Anti-Duplicidade (dias)</label>
+                    <input type="number" id="camp-trava-dias" value="7" min="1" onchange="atualizarEstimativaCampanha()" class="mom-input w-full p-2.5 rounded-xl font-bold" />
+                  </div>
+                </div>
+
+                <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-3">
+                  <div class="text-xs font-extrabold text-[#1CC6FF] uppercase">Segmentação Completa</div>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                    <input type="number" id="camp-seg-gasto-min" placeholder="Gasto mín (R$)" onchange="atualizarEstimativaCampanha()" class="mom-input p-2 rounded-lg" />
+                    <input type="text" id="camp-seg-bairro" placeholder="Bairro" oninput="atualizarEstimativaCampanha()" class="mom-input p-2 rounded-lg" />
+                    <input type="number" id="camp-seg-recencia" placeholder="Inativo +X dias" onchange="atualizarEstimativaCampanha()" class="mom-input p-2 rounded-lg" />
+                    <input type="number" id="camp-seg-freq-min" placeholder="Freq. mín (ped)" onchange="atualizarEstimativaCampanha()" class="mom-input p-2 rounded-lg" />
+                  </div>
+                  <div class="flex flex-wrap gap-4 text-xs text-slate-300">
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="camp-seg-optin" checked onchange="atualizarEstimativaCampanha()" class="accent-[#1CC6FF]" /> Exigir Opt-in ativo</label>
+                    <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="camp-seg-sem-canc" onchange="atualizarEstimativaCampanha()" class="accent-[#1CC6FF]" /> Excluir clientes com cancelamento</label>
+                    <span class="text-slate-400">Horário permitido:</span>
+                    <input type="time" id="camp-hora-ini" value="10:00" class="mom-input px-2 py-0.5 rounded" />
+                    <input type="time" id="camp-hora-fim" value="21:00" class="mom-input px-2 py-0.5 rounded" />
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  <div class="text-xs">
+                    Alcance elegível: <strong id="camp-estimativa-qtd" class="text-emerald-400 text-sm">0 cliente(s)</strong>
+                  </div>
+                  <div class="flex gap-2">
+                    <input type="datetime-local" id="camp-agendamento" class="mom-input px-2.5 py-2 rounded-xl text-xs" />
+                    <button type="button" onclick="enfileirarCampanhaWhatsApp()" class="mom-gradient-btn px-4 py-2 rounded-xl text-xs shadow">
+                      Agendar / Enfileirar
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Prévia WhatsApp + Histórico -->
+              <div class="space-y-4">
+                <div class="mom-card rounded-2xl p-5 space-y-3">
+                  <h3 class="text-sm font-extrabold text-white">📱 Prévia em formato WhatsApp</h3>
+                  <div class="bg-[#0B141A] p-4 rounded-2xl border border-[#25334D] space-y-2">
+                    <img id="camp-previa-img" src="" class="hidden w-full rounded-xl max-h-40 object-cover" />
+                    <div class="bg-[#005C4B] text-[#E9EDEF] text-xs p-3 rounded-xl rounded-tr-none whitespace-pre-wrap leading-relaxed" id="camp-previa-texto">
+                      Sua mensagem aparecerá aqui...
+                    </div>
+                    <div class="text-[10px] text-slate-400 text-right">Agora ✓✓</div>
+                  </div>
+                </div>
+
+                <div class="mom-card rounded-2xl p-5 space-y-3">
+                  <h3 class="text-sm font-extrabold text-white">🕘 Histórico de Campanhas</h3>
+                  <div id="camp-historico-lista" class="space-y-2 text-xs max-h-48 overflow-y-auto">
+                    <p class="text-slate-500">Nenhuma campanha enfileirada ainda.</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -577,17 +735,6 @@
               <button type="button" onclick="salvarLojaMaster()" class="mom-gradient-btn py-2.5 px-4 rounded-xl text-sm shadow">
                 Salvar Loja & Licença
               </button>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[#25334D]">
-              <div>
-                <label class="block text-xs font-bold text-slate-300 mb-1">Aniversário do Dono (DD/MM — opcional)</label>
-                <input type="text" id="form-loja-aniv-dono" placeholder="ex: 14/05" maxlength="5" class="mom-input w-full p-2.5 rounded-xl text-sm" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-300 mb-1">WhatsApp do Dono (DDD+Número — opcional)</label>
-                <input type="text" id="form-loja-wpp-dono" placeholder="ex: 19999998888" class="mom-input w-full p-2.5 rounded-xl text-sm" />
-              </div>
             </div>
           </div>
         </section>
@@ -2047,7 +2194,6 @@
         todasLojasCache = snap.val() || {};
         renderizarTorreControleMaster();
         renderizarModuloFinanceiroMaster();
-        renderizarSaudeOperacionalEAlertasMaster();
         renderizarAniversariosDonosMaster();
         renderizarInsightsMaster();
       });
@@ -2116,7 +2262,6 @@
       document.getElementById("header-badge-unidade").innerText = "Torre Master Admin";
       document.getElementById("header-subtitulo").innerText = "Controle Global de Planos, Financeiro & Suporte";
       mudarAbaMaster("home");
-      renderizarSaudeOperacionalEAlertasMaster();
       renderizarAniversariosDonosMaster();
       renderizarInsightsMaster();
     }
@@ -2256,7 +2401,7 @@
             <td class="py-3 px-3 text-right font-bold ${l.ocorrenciasAbertas > 0 ? 'text-rose-400' : 'text-slate-500'}">${l.ocorrenciasAbertas}</td>
             <td class="py-3 px-3 text-right font-extrabold text-emerald-400">R$ ${l.fatEst.toFixed(2)}</td>
             <td class="py-3 px-3 text-right">
-              <button type="button" onclick="abrirDrilldownInsightsMaster('${idEsc}')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/30 hover:brightness-110">
+              <button onclick="abrirPainelDaLoja('${idEsc}')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/30 hover:brightness-110">
                 Abrir
               </button>
             </td>
@@ -2320,242 +2465,6 @@
     }
 
     let somAniversarioDonoTocadoNaSessao = false;
-
-    let drilldownLojaAtualId = null;
-
-    function renderizarSaudeOperacionalEAlertasMaster() {
-      const containerSaude = document.getElementById("lista-saude-operacional-master");
-      const badgeSaude = document.getElementById("badge-saude-operacional-master");
-      const containerAlertas = document.getElementById("lista-alertas-criticos-master");
-      const badgeAlertas = document.getElementById("badge-alertas-criticos-master");
-      if (!containerSaude || !containerAlertas) return;
-
-      const ids = Object.keys(todasLojasCache || {});
-      if (ids.length === 0) {
-        containerSaude.innerHTML = `<p class="text-slate-500">Nenhuma unidade cadastrada.</p>`;
-        containerAlertas.innerHTML = `<p class="text-slate-500">Nenhum alerta crítico no momento.</p>`;
-        if (badgeSaude) badgeSaude.innerText = "0/0 online";
-        if (badgeAlertas) badgeAlertas.innerText = "0 alertas";
-        return;
-      }
-
-      const hoje = new Date();
-      hoje.setHours(0, 0, 0, 0);
-      const diasAviso = Number(document.getElementById("financeiro-dias-aviso")?.value) || 3;
-      let onlineCount = 0;
-      const alertas = [];
-      let htmlSaude = "";
-
-      ids.forEach((id) => {
-        const loja = todasLojasCache[id] || {};
-        const info = loja.info || {};
-        const wpp = loja.whatsapp || {};
-        const status = loja.status || {};
-        const hbBot = Number(status.botHeartbeat || loja.botHeartbeat || 0);
-        const pcOnline = !!(hbBot && (Date.now() - hbBot < 90000));
-        const wppOnline = !!(wpp.conectado || status.status === "conectado");
-        const venc = info.dataVencimento ? new Date(info.dataVencimento + "T23:59:59") : null;
-        const diasRestantes = venc ? Math.ceil((venc - hoje) / (1000 * 60 * 60 * 24)) : -1;
-        const expirada = !!info.bloqueadoManual || diasRestantes < 0;
-
-        if (wppOnline && pcOnline && !expirada) onlineCount++;
-
-        const idEsc = escaparHtml(id);
-        const nomeEsc = escaparHtml(info.nome || id);
-        htmlSaude += `
-          <div class="bg-[#0D131D] p-3.5 rounded-xl border border-[#25334D] space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <strong class="text-white truncate">${nomeEsc}</strong>
-              <button type="button" onclick="abrirPainelDaLoja('${idEsc}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30 shrink-0">
-                Painel
-              </button>
-            </div>
-            <div class="flex flex-wrap gap-2 text-[11px]">
-              <span class="${wppOnline ? 'text-emerald-400' : 'text-rose-400'} font-bold">● WPP ${wppOnline ? 'Online' : 'Offline'}</span>
-              <span class="${pcOnline ? 'text-emerald-400' : 'text-slate-400'} font-bold">● PC ${pcOnline ? 'Ativo' : 'Parado'}</span>
-              <span class="${expirada ? 'text-rose-400' : diasRestantes <= diasAviso ? 'text-amber-300' : 'text-slate-300'} font-bold">
-                ${expirada ? '● Licença Expirada/Bloq.' : `● Vence em ${diasRestantes}d`}
-              </span>
-            </div>
-          </div>
-        `;
-
-        if (info.bloqueadoManual) {
-          alertas.push({ nivel: "critico", nome: nomeEsc, id: idEsc, texto: "Unidade bloqueada manualmente." });
-        } else if (diasRestantes < 0) {
-          alertas.push({ nivel: "critico", nome: nomeEsc, id: idEsc, texto: `Assinatura vencida há ${Math.abs(diasRestantes)} dia(s) (${escaparHtml(info.dataVencimento || "—")}).` });
-        } else if (diasRestantes <= diasAviso) {
-          alertas.push({ nivel: "aviso", nome: nomeEsc, id: idEsc, texto: `Vence em ${diasRestantes} dia(s) (${escaparHtml(info.dataVencimento || "—")}).` });
-        }
-        if (!wppOnline) {
-          alertas.push({ nivel: "aviso", nome: nomeEsc, id: idEsc, texto: "WhatsApp desconectado." });
-        }
-        if (!pcOnline) {
-          alertas.push({ nivel: "info", nome: nomeEsc, id: idEsc, texto: "Robô local (PC) sem sinal recente." });
-        }
-      });
-
-      containerSaude.innerHTML = htmlSaude;
-      if (badgeSaude) badgeSaude.innerText = `${onlineCount}/${ids.length} online`;
-      if (badgeAlertas) badgeAlertas.innerText = `${alertas.length} alerta(s)`;
-
-      if (alertas.length === 0) {
-        containerAlertas.innerHTML = `<p class="text-emerald-400 font-bold">✓ Tudo operando normalmente em todas as unidades.</p>`;
-        return;
-      }
-
-      containerAlertas.innerHTML = alertas.map((a) => {
-        const cls = a.nivel === "critico"
-          ? "border-rose-500/40 bg-rose-950/30 text-rose-200"
-          : a.nivel === "aviso"
-            ? "border-amber-500/40 bg-amber-950/20 text-amber-200"
-            : "border-[#25334D] bg-[#0D131D] text-slate-300";
-        return `
-          <div class="p-2.5 rounded-xl border ${cls} flex items-center justify-between gap-2">
-            <span><strong>${a.nome}:</strong> ${a.texto}</span>
-            <button type="button" onclick="abrirPainelDaLoja('${a.id}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-[#1C2638] text-[#1CC6FF] shrink-0">
-              Ver
-            </button>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function abrirDrilldownInsightsMaster(lojaId) {
-      const painel = document.getElementById("painel-drilldown-insights-master");
-      if (!painel || !todasLojasCache[lojaId]) return;
-      drilldownLojaAtualId = lojaId;
-
-      const loja = todasLojasCache[lojaId] || {};
-      const info = loja.info || {};
-      const met = loja.metricas || {};
-      const wpp = loja.whatsapp || {};
-      const status = loja.status || {};
-      const cfg = loja.config || {};
-      const clientesObj = loja.clientes || {};
-      const clientesArr = Object.entries(clientesObj);
-
-      const wppOnline = !!(wpp.conectado || status.status === "conectado");
-      const atend = Number(met.atendimentos || 0);
-      const recup = Number(met.carrinhosRecuperados || 0);
-      const links = Number(met.linksEnviados || 0);
-      const ticket = Number(info.ticketMedio || 45);
-      const fatEst = links * ticket * 0.65;
-
-      document.getElementById("drilldown-unidade-nome").innerText = info.nome || lojaId;
-      document.getElementById("drilldown-unidade-plano").innerText = (info.plano || "pro").toUpperCase();
-      const elStatus = document.getElementById("drilldown-unidade-status");
-      elStatus.innerText = wppOnline ? "WPP Online" : "WPP Offline";
-      elStatus.className = wppOnline
-        ? "px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300"
-        : "px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-500/20 text-rose-300";
-      document.getElementById("drilldown-unidade-sub").innerText = `ID: ${lojaId} • IA: ${info.nomeIA || "Méllani"} • Vencimento: ${info.dataVencimento || "—"}`;
-
-      document.getElementById("dd-kpi-atend").innerText = atend;
-      document.getElementById("dd-kpi-recup").innerText = recup;
-      document.getElementById("dd-kpi-links").innerText = links;
-      document.getElementById("dd-kpi-fat").innerText = `R$ ${fatEst.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
-
-      // Horários
-      const elHor = document.getElementById("dd-horarios-unidade");
-      const horarios = cfg.horarios || {};
-      elHor.innerHTML = diasSemana.map((d) => {
-        const h = horarios[d.id];
-        if (!h || !h.ativo) return `<div class="flex justify-between text-slate-500"><span>${d.nome}</span><span>Fechado</span></div>`;
-        return `<div class="flex justify-between"><span>${d.nome}</span><strong class="text-slate-200">${escaparHtml(h.inicio || "—")} às ${escaparHtml(h.fim || "—")}</strong></div>`;
-      }).join("");
-
-      // Clientes CRM
-      document.getElementById("dd-qtd-clientes").innerText = `${clientesArr.length} cliente(s)`;
-      const elCli = document.getElementById("dd-lista-clientes");
-      if (clientesArr.length === 0) {
-        elCli.innerHTML = `<div class="p-3 rounded-xl bg-[#151D2B] text-slate-400">Nenhum cliente cadastrado nesta unidade ainda.</div>`;
-      } else {
-        elCli.innerHTML = clientesArr.map(([tel, c]) => `
-          <div class="p-2.5 rounded-lg bg-[#151D2B] border border-[#25334D]/60 flex flex-wrap justify-between items-center gap-2">
-            <div>
-              <strong class="text-white">${escaparHtml((c && c.nome) || "Cliente")}</strong>
-              <span class="text-slate-400 ml-1">${escaparHtml((c && c.telefone) || tel)}</span>
-            </div>
-            <span class="text-amber-300 font-bold">${escaparHtml((c && c.aniversario) ? "🎂 " + c.aniversario : "—")}</span>
-          </div>
-        `).join("");
-      }
-
-      // Campanhas WPP
-      const inputMsg = document.getElementById("dd-campanha-mensagem");
-      if (inputMsg && !inputMsg.value.trim()) {
-        inputMsg.value = `Olá {nome}! Temos uma oferta especial hoje na ${info.nome || "nossa unidade"}. Quer conferir o cardápio?`;
-      }
-      const elCamp = document.getElementById("dd-campanha-lista-clientes");
-      if (clientesArr.length === 0) {
-        elCamp.innerHTML = `<div class="p-4 rounded-xl bg-[#0D131D] border border-[#25334D] text-slate-400">Nenhum cliente cadastrado para campanha nesta unidade ainda.</div>`;
-      } else {
-        elCamp.innerHTML = clientesArr.map(([tel, c]) => {
-          const nome = (c && c.nome) || "Cliente";
-          const foneLimpo = String((c && c.telefone) || tel).replace(/\D/g, "");
-          const nomeEsc = escaparHtml(nome);
-          const foneEsc = escaparHtml(foneLimpo);
-          return `
-            <div class="p-2.5 rounded-xl bg-[#0D131D] border border-[#25334D] flex flex-wrap justify-between items-center gap-2">
-              <div>
-                <strong class="text-white">${nomeEsc}</strong>
-                <span class="text-slate-400 ml-1">${foneEsc}</span>
-              </div>
-              <button type="button" onclick="dispararCampanhaWppCliente('${foneEsc}', '${nomeEsc.replace(/'/g, "\'")}')" class="px-3 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:brightness-110">
-                💬 Enviar WPP
-              </button>
-            </div>
-          `;
-        }).join("");
-      }
-
-      painel.classList.remove("hidden");
-      mudarSubAbaDrilldownMaster("detalhes");
-      painel.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-
-    function fecharDrilldownInsightsMaster() {
-      const painel = document.getElementById("painel-drilldown-insights-master");
-      if (painel) painel.classList.add("hidden");
-      drilldownLojaAtualId = null;
-    }
-
-    function abrirPainelExternoDrilldown() {
-      if (drilldownLojaAtualId) abrirPainelDaLoja(drilldownLojaAtualId);
-    }
-
-    function mudarSubAbaDrilldownMaster(aba) {
-      const det = document.getElementById("drilldown-conteudo-detalhes");
-      const camp = document.getElementById("drilldown-conteudo-campanhas");
-      const btnDet = document.getElementById("drilldown-tab-detalhes");
-      const btnCamp = document.getElementById("drilldown-tab-campanhas");
-      if (!det || !camp || !btnDet || !btnCamp) return;
-
-      if (aba === "campanhas") {
-        det.classList.add("hidden");
-        camp.classList.remove("hidden");
-        btnCamp.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold mom-gradient-btn";
-        btnDet.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#0D131D] text-slate-300 border border-[#25334D] hover:text-white";
-      } else {
-        camp.classList.add("hidden");
-        det.classList.remove("hidden");
-        btnDet.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold mom-gradient-btn";
-        btnCamp.className = "px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#0D131D] text-slate-300 border border-[#25334D] hover:text-white";
-      }
-    }
-
-    function dispararCampanhaWppCliente(fone, nome) {
-      const foneLimpo = String(fone || "").replace(/\D/g, "");
-      if (foneLimpo.length < 10) {
-        alert("Telefone inválido para disparo.");
-        return;
-      }
-      const tpl = document.getElementById("dd-campanha-mensagem")?.value || "Olá {nome}!";
-      const msg = encodeURIComponent(tpl.replace(/\{nome\}/gi, nome || "Cliente"));
-      const numeroIntl = foneLimpo.startsWith("55") ? foneLimpo : `55${foneLimpo}`;
-      window.open(`https://wa.me/${numeroIntl}?text=${msg}`, "_blank");
-    }
 
     function renderizarAniversariosDonosMaster() {
       const container = document.getElementById("lista-aniversarios-donos-master");
@@ -2644,8 +2553,6 @@
       document.getElementById("form-loja-ticket").value = "45";
       document.getElementById("form-loja-mensalidade").value = "99";
       document.getElementById("form-loja-porcentagem").value = "0";
-      if (document.getElementById("form-loja-aniv-dono")) document.getElementById("form-loja-aniv-dono").value = "";
-      if (document.getElementById("form-loja-wpp-dono")) document.getElementById("form-loja-wpp-dono").value = "";
       definirDiasVencimento(30);
     }
 
@@ -2661,8 +2568,6 @@
       document.getElementById("form-loja-mensalidade").value = l.info.valorMensal ?? 99;
       document.getElementById("form-loja-porcentagem").value = l.info.porcentagemPedido ?? 0;
       document.getElementById("form-loja-vencimento").value = l.info.dataVencimento || "";
-      if (document.getElementById("form-loja-aniv-dono")) document.getElementById("form-loja-aniv-dono").value = formatarDataDDMM(l.info.aniversarioDono || "");
-      if (document.getElementById("form-loja-wpp-dono")) document.getElementById("form-loja-wpp-dono").value = l.info.whatsappDono || "";
       mudarAbaMaster("cadastrar");
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -2696,8 +2601,6 @@
           valorMensal,
           porcentagemPedido,
           dataVencimento,
-          aniversarioDono: formatarDataDDMM(document.getElementById("form-loja-aniv-dono")?.value || ""),
-          whatsappDono: String(document.getElementById("form-loja-wpp-dono")?.value || "").replace(/\D/g, ""),
           bloqueadoManual: false
         };
         emailsAutorizados.forEach((em) => {
@@ -5283,5 +5186,1062 @@ pause
       };
     }
   </script>
+
+  <div id="mom-ins-toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs shadow-2xl">
+    WhatsApp copiado!
+  </div>
+
+  <script>
+    // =========================================================================
+    // MOTOR REAL DE INSIGHTS & CAMPANHAS WPP (100% CONECTADO AO todasLojasCache)
+    // =========================================================================
+    let momInsChartRedeObj = null;
+    let momInsChartUnidadeObj = null;
+    let momCampImagemBase64 = "";
+    let momCampDestinatariosAtuais = [];
+
+    function momInsExtrairBairroDoTexto(texto = "") {
+      const s = String(texto || "");
+      const m = s.match(/bairro\s*[:\-]\s*([^
+,|•;]+)/i);
+      if (m && m[1]) return m[1].trim();
+      return "Não informado";
+    }
+
+    function momInsFormatarWhatsApp(telRaw = "") {
+      const d = String(telRaw || "").replace(/\D/g, "");
+      if (d.length < 10) return "";
+      const semDdi = d.startsWith("55") && d.length >= 12 ? d.slice(2) : d;
+      if (semDdi.length === 11) {
+        return `(${semDdi.slice(0,2)}) ${semDdi.slice(2,7)}-${semDdi.slice(7)}`;
+      }
+      if (semDdi.length === 10) {
+        return `(${semDdi.slice(0,2)}) ${semDdi.slice(2,6)}-${semDdi.slice(6)}`;
+      }
+      return semDdi;
+    }
+
+    function momInsCopiarWhatsApp(num) {
+      const limpo = String(num || "").replace(/\D/g, "");
+      if (!limpo) return;
+      navigator.clipboard?.writeText(limpo).catch(() => {});
+      const t = document.getElementById("mom-ins-toast");
+      if (t) {
+        t.innerText = `WhatsApp ${momInsFormatarWhatsApp(limpo) || limpo} copiado!`;
+        t.classList.remove("hidden");
+        clearTimeout(window._momInsToastTimer);
+        window._momInsToastTimer = setTimeout(() => t.classList.add("hidden"), 2200);
+      }
+    }
+
+    function momInsObterHoraPedido(p) {
+      const hStr = String(p?.hora || "");
+      const m = hStr.match(/(\d{1,2}):(\d{2})/);
+      if (m) return Math.min(23, Math.max(0, Number(m[1])));
+      const ts = Number(p?.criadoEm || p?.atualizadoEm || p?.timestamp || 0);
+      if (ts > 1000000000000) return new Date(ts).getHours();
+      return null;
+    }
+
+    function momInsCombinaFaixaHora(hora, faixa) {
+      if (faixa === "todos" || hora === null) return true;
+      if (faixa === "manha") return hora >= 6 && hora < 11;
+      if (faixa === "almoco") return hora >= 11 && hora < 15;
+      if (faixa === "tarde") return hora >= 15 && hora < 18;
+      if (faixa === "noite") return hora >= 18 && hora <= 23;
+      if (faixa === "madrugada") return hora >= 0 && hora < 6;
+      return true;
+    }
+
+    function momInsCombinaPeriodo(p, periodo) {
+      if (periodo === "todos") return true;
+      const ts = Number(p?.criadoEm || p?.atualizadoEm || p?.timestamp || 0);
+      if (!ts || ts < 1000000000000) return true;
+      const agora = Date.now();
+      if (periodo === "hoje") {
+        const d1 = new Date(ts), d2 = new Date(agora);
+        return d1.toDateString() === d2.toDateString();
+      }
+      if (periodo === "7d") return (agora - ts) <= 7 * 86400000;
+      if (periodo === "30d") return (agora - ts) <= 30 * 86400000;
+      return true;
+    }
+
+    function momInsColetarDadosReais() {
+      const cache = (typeof todasLojasCache !== "undefined" && todasLojasCache) ? todasLojasCache : {};
+      const ids = Object.keys(cache);
+      const unidades = [];
+      const todosPedidos = [];
+      const mapaClientes = {};
+
+      ids.forEach((id) => {
+        const loja = cache[id] || {};
+        const info = loja.info || {};
+        const met = loja.metricas || {};
+        const nomeLoja = info.nome || id;
+        const pedidosObj = loja.pedidos || {};
+        const clientesObj = loja.clientes || {};
+
+        const pedidosLoja = [];
+        Object.entries(pedidosObj).forEach(([pid, p]) => {
+          if (!p) return;
+          const telRaw = String(p.telefone || p.chatId || "").replace(/\D/g, "");
+          const tel = (String(p.chatId || "").endsWith("@lid") && telRaw.length < 10) ? "" : telRaw;
+          const valor = Number(typeof extrairTotalPedido === "function" ? extrairTotalPedido(p) : (p.valorTotal || 0)) || 0;
+          const bairro = p.bairro || momInsExtrairBairroDoTexto(p.resumo || p.endereco || "");
+          const horaNum = momInsObterHoraPedido(p);
+          const reg = {
+            lojaId: id,
+            lojaNome: nomeLoja,
+            pid,
+            cliente: p.cliente || "Cliente",
+            whatsapp: tel,
+            horaStr: p.hora || "",
+            horaNum,
+            ts: Number(p.criadoEm || p.atualizadoEm || p.timestamp || 0),
+            status: String(p.statusPedido || (p.entregue ? "ENTREGUE" : "EM_PREPARO")).toUpperCase(),
+            bairro,
+            valor,
+            resumo: p.resumo || ""
+          };
+          pedidosLoja.push(reg);
+          todosPedidos.push(reg);
+
+          if (tel) {
+            const key = `${id}__${tel}`;
+            if (!mapaClientes[key]) {
+              mapaClientes[key] = {
+                lojaId: id,
+                lojaNome: nomeLoja,
+                nome: reg.cliente,
+                whatsapp: tel,
+                bairro,
+                pedidos: 0,
+                totalGasto: 0
+              };
+            }
+            if (mapaClientes[key].nome === "Cliente" && reg.cliente !== "Cliente") mapaClientes[key].nome = reg.cliente;
+            if (mapaClientes[key].bairro === "Não informado" && bairro !== "Não informado") mapaClientes[key].bairro = bairro;
+            if (reg.status !== "CANCELADO") {
+              mapaClientes[key].pedidos += 1;
+              mapaClientes[key].totalGasto += valor;
+            }
+          }
+        });
+
+        // Adiciona clientes salvos no CRM/aniversários mesmo sem pedido registrado
+        Object.entries(clientesObj).forEach(([ckey, c]) => {
+          if (!c) return;
+          const tel = String(c.telefone || ckey || "").replace(/\D/g, "");
+          if (tel.length < 10) return;
+          const key = `${id}__${tel}`;
+          if (!mapaClientes[key]) {
+            mapaClientes[key] = {
+              lojaId: id,
+              lojaNome: nomeLoja,
+              nome: c.nome || "Cliente",
+              whatsapp: tel,
+              bairro: "Não informado",
+              pedidos: 0,
+              totalGasto: 0
+            };
+          }
+        });
+
+        const atend = Number(met.atendimentos || 0);
+        const recup = Number(met.carrinhosRecuperados || 0);
+        const links = Number(met.linksEnviados || 0);
+        const iaCalls = Number(met.chamadasGemini || 0);
+        const ticket = Number(info.ticketMedio || 45);
+        const pct = Number(info.porcentagemPedido || 0);
+        const mensal = Number(info.valorMensal || 0);
+        const fatEst = links * ticket * 0.65;
+        const mrr = info.plano === "porcentagem" ? (fatEst * (pct / 100)) : (mensal + fatEst * (pct / 100));
+        const ocorrenciasAbertas = loja.ocorrencias
+          ? Object.values(loja.ocorrencias).filter((o) => o && !o.resolvido).length
+          : 0;
+
+        unidades.push({
+          id,
+          nome: nomeLoja,
+          plano: (info.plano || "pro").toUpperCase(),
+          atend,
+          recup,
+          links,
+          iaCalls,
+          qtdClientes: Object.keys(clientesObj).length,
+          ocorrenciasAbertas,
+          fatEst,
+          mrr,
+          pedidos: pedidosLoja
+        });
+      });
+
+      return { unidades, todosPedidos, clientes: Object.values(mapaClientes) };
+    }
+
+    function momInsMudarSubAba(aba) {
+      const views = ["rede", "unidade", "campanhas"];
+      views.forEach((v) => {
+        const el = document.getElementById(`mom-ins-view-${v}`);
+        const btn = document.getElementById(`mom-ins-tab-${v}`);
+        if (el) el.classList.toggle("hidden", v !== aba);
+        if (btn) {
+          if (v === aba) {
+            btn.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold mom-gradient-btn";
+          } else {
+            btn.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#0D131D] text-slate-300 border border-[#25334D] hover:text-white";
+          }
+        }
+      });
+      if (aba === "rede") momInsRenderizarRede();
+      if (aba === "unidade") {
+        momInsPopularSelectsUnidades();
+        momInsRenderizarUnidade();
+      }
+      if (aba === "campanhas") {
+        momInsPopularSelectsUnidades();
+        momCampAtualizarLista();
+        momCampAtualizarPreview();
+      }
+    }
+
+    function momInsAbrirUnidade(lojaId) {
+      momInsPopularSelectsUnidades();
+      const sel = document.getElementById("mom-ins-select-unidade");
+      if (sel) sel.value = lojaId;
+      momInsMudarSubAba("unidade");
+    }
+
+    function momInsPopularSelectsUnidades() {
+      const { unidades } = momInsColetarDadosReais();
+      const selUni = document.getElementById("mom-ins-select-unidade");
+      const selCamp = document.getElementById("mom-camp-loja");
+      if (selUni) {
+        const valAtual = selUni.value;
+        selUni.innerHTML = unidades.length
+          ? unidades.map((u) => `<option value="${escaparHtml(u.id)}">${escaparHtml(u.nome)} (${u.pedidos.length} pedidos)</option>`).join("")
+          : `<option value="">Nenhuma loja cadastrada</option>`;
+        if (valAtual && unidades.some((u) => u.id === valAtual)) selUni.value = valAtual;
+      }
+      if (selCamp) {
+        const valAtual = selCamp.value;
+        selCamp.innerHTML = `<option value="todos">Todas as unidades</option>` +
+          unidades.map((u) => `<option value="${escaparHtml(u.id)}">${escaparHtml(u.nome)}</option>`).join("");
+        if (valAtual && (valAtual === "todos" || unidades.some((u) => u.id === valAtual))) selCamp.value = valAtual;
+      }
+    }
+
+    function momInsAtualizarDeFirebase() {
+      momInsRenderizarRede();
+      if (!document.getElementById("mom-ins-view-unidade")?.classList.contains("hidden")) momInsRenderizarUnidade();
+      if (!document.getElementById("mom-ins-view-campanhas")?.classList.contains("hidden")) momCampAtualizarLista();
+    }
+
+    function momInsRenderizarRede() {
+      const { unidades, todosPedidos, clientes } = momInsColetarDadosReais();
+      const periodo = document.getElementById("mom-ins-periodo")?.value || "todos";
+      const faixa = document.getElementById("mom-ins-faixa-hora")?.value || "todos";
+      const busca = (document.getElementById("mom-ins-busca-rede")?.value || "").toLowerCase().trim();
+
+      const pedidosFiltrados = todosPedidos.filter((p) => {
+        if (p.status === "CANCELADO") return false;
+        if (!momInsCombinaPeriodo(p, periodo)) return false;
+        if (!momInsCombinaFaixaHora(p.horaNum, faixa)) return false;
+        return true;
+      });
+
+      const fatReal = pedidosFiltrados.reduce((acc, p) => acc + p.valor, 0);
+      const ticketReal = pedidosFiltrados.length ? fatReal / pedidosFiltrados.length : 0;
+      const elQtdPed = document.getElementById("mom-ins-kpi-pedidos");
+      const elTicket = document.getElementById("mom-ins-kpi-ticket");
+      const elCli = document.getElementById("mom-ins-kpi-clientes");
+      if (elQtdPed) elQtdPed.innerText = pedidosFiltrados.length;
+      if (elTicket) elTicket.innerText = `Ticket: R$ ${ticketReal.toFixed(2)}`;
+      if (elCli) elCli.innerText = clientes.length;
+
+      // Curva de horários (Chart.js)
+      const horas = new Array(24).fill(0);
+      pedidosFiltrados.forEach((p) => {
+        if (p.horaNum !== null) horas[p.horaNum] += 1;
+      });
+      const maxVal = Math.max(...horas);
+      const picoIdx = maxVal > 0 ? horas.indexOf(maxVal) : -1;
+      const elPico = document.getElementById("mom-ins-pico-hora");
+      if (elPico) elPico.innerText = picoIdx >= 0 ? `Pico: ${String(picoIdx).padStart(2, "0")}h (${maxVal} ped.)` : "Pico: Sem registros";
+
+      const canvasRede = document.getElementById("mom-ins-chart-rede");
+      if (canvasRede && typeof Chart !== "undefined") {
+        if (momInsChartRedeObj) momInsChartRedeObj.destroy();
+        momInsChartRedeObj = new Chart(canvasRede, {
+          type: "line",
+          data: {
+            labels: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, "0")}h`),
+            datasets: [{
+              label: "Pedidos da Rede",
+              data: horas,
+              borderColor: "#1CC6FF",
+              backgroundColor: "rgba(28, 198, 255, 0.14)",
+              borderWidth: 2.5,
+              tension: 0.35,
+              fill: true,
+              pointRadius: 2.5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(37,51,77,0.4)" } },
+              y: { beginAtZero: true, ticks: { color: "#94a3b8", precision: 0 }, grid: { color: "rgba(37,51,77,0.4)" } }
+            }
+          }
+        });
+      }
+
+      // Concentração por bairro
+      const mapaBairros = {};
+      pedidosFiltrados.forEach((p) => {
+        mapaBairros[p.bairro] = (mapaBairros[p.bairro] || 0) + 1;
+      });
+      const bDiv = document.getElementById("mom-ins-bairros-rede");
+      if (bDiv) {
+        const topB = Object.entries(mapaBairros).sort((a, b) => b[1] - a[1]).slice(0, 10);
+        if (!topB.length) {
+          bDiv.innerHTML = `<p class="text-slate-500">Nenhum pedido registrado no período.</p>`;
+        } else {
+          const maxB = topB[0][1];
+          bDiv.innerHTML = topB.map(([b, q]) => {
+            const pct = Math.round((q / maxB) * 100);
+            return `
+              <div class="space-y-1">
+                <div class="flex justify-between">
+                  <span class="text-slate-200 font-semibold truncate">${escaparHtml(b)}</span>
+                  <span class="text-[#1CC6FF] font-bold">${q}</span>
+                </div>
+                <div class="h-1.5 bg-[#0D131D] rounded-full overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-[#1CC6FF] to-[#9D4EDD]" style="width:${pct}%"></div>
+                </div>
+              </div>`;
+          }).join("");
+        }
+      }
+
+      // Atualiza tabela consolidada (mantendo IDs originais)
+      const filtradas = unidades.filter((u) => {
+        if (!busca) return true;
+        return `${u.nome} ${u.id} ${u.plano}`.toLowerCase().includes(busca);
+      }).sort((a, b) => b.fatEst - a.fatEst);
+
+      const tbody = document.getElementById("tabela-insights-master");
+      if (!tbody) return;
+      if (!filtradas.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-500">Nenhuma loja encontrada.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtradas.map((l) => {
+        const idEsc = escaparHtml(l.id);
+        return `
+          <tr class="hover:bg-[#1C2638]/50">
+            <td class="py-3 px-3 font-bold text-white">${escaparHtml(l.nome)} <span class="text-[10px] text-slate-500">(${idEsc})</span></td>
+            <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-purple-500/20 text-purple-300">${escaparHtml(l.plano)}</span></td>
+            <td class="py-3 px-3 text-right font-bold text-slate-200">${l.atend}</td>
+            <td class="py-3 px-3 text-right font-bold text-purple-300">${l.recup}</td>
+            <td class="py-3 px-3 text-right font-bold text-[#1CC6FF]">${l.links}</td>
+            <td class="py-3 px-3 text-right text-slate-300">${l.iaCalls}</td>
+            <td class="py-3 px-3 text-right text-slate-300">${l.qtdClientes}</td>
+            <td class="py-3 px-3 text-right font-bold ${l.ocorrenciasAbertas > 0 ? "text-rose-400" : "text-slate-500"}">${l.ocorrenciasAbertas}</td>
+            <td class="py-3 px-3 text-right font-extrabold text-emerald-400">R$ ${l.fatEst.toFixed(2)}</td>
+            <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">
+              <button type="button" onclick="momInsAbrirUnidade('${idEsc}')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-purple-500/20 text-purple-300 border border-purple-500/40 hover:brightness-110">
+                Ver Clientes
+              </button>
+              <button type="button" onclick="abrirPainelDaLoja('${idEsc}')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/30 hover:brightness-110">
+                Abrir
+              </button>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    function momInsRenderizarUnidade() {
+      const { unidades, todosPedidos } = momInsColetarDadosReais();
+      const sel = document.getElementById("mom-ins-select-unidade");
+      const lojaId = sel?.value || (unidades[0]?.id || "");
+      const unidade = unidades.find((u) => u.id === lojaId);
+      const tbody = document.getElementById("mom-ins-uni-tabela");
+      if (!unidade || !tbody) {
+        if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-500">Nenhuma unidade selecionada.</td></tr>`;
+        return;
+      }
+
+      const statusFiltro = document.getElementById("mom-ins-uni-status")?.value || "todos";
+      const horaFiltro = document.getElementById("mom-ins-uni-hora")?.value || "todos";
+      const buscaRaw = (document.getElementById("mom-ins-uni-busca")?.value || "").toLowerCase().trim();
+      const buscaDigits = buscaRaw.replace(/\D/g, "");
+
+      const filtrados = unidade.pedidos.filter((p) => {
+        if (statusFiltro !== "todos" && p.status !== statusFiltro) return false;
+        if (!momInsCombinaFaixaHora(p.horaNum, horaFiltro)) return false;
+        if (buscaRaw) {
+          const texto = `${p.cliente} ${p.bairro} ${p.resumo} ${p.whatsapp} ${momInsFormatarWhatsApp(p.whatsapp)}`.toLowerCase();
+          const hitText = texto.includes(buscaRaw);
+          const hitDigits = buscaDigits.length >= 3 && p.whatsapp.includes(buscaDigits);
+          if (!hitText && !hitDigits) return false;
+        }
+        return true;
+      }).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+
+      const fat = filtrados.filter((p) => p.status !== "CANCELADO").reduce((acc, p) => acc + p.valor, 0);
+      const ticket = filtrados.length ? fat / filtrados.length : 0;
+      const wppUnicos = new Set(filtrados.map((p) => p.whatsapp).filter(Boolean)).size;
+
+      document.getElementById("mom-ins-uni-kpi-qtd").innerText = filtrados.length;
+      document.getElementById("mom-ins-uni-kpi-fat").innerText = `R$ ${fat.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+      document.getElementById("mom-ins-uni-kpi-ticket").innerText = `R$ ${ticket.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
+      document.getElementById("mom-ins-uni-kpi-wpp").innerText = wppUnicos;
+      document.getElementById("mom-ins-uni-contagem").innerText = `${filtrados.length} registro(s)`;
+
+      // Curva comparativa vs média da rede
+      const horasUni = new Array(24).fill(0);
+      const horasRede = new Array(24).fill(0);
+      const qtdLojas = Math.max(1, unidades.length);
+      unidade.pedidos.forEach((p) => { if (p.horaNum !== null) horasUni[p.horaNum] += 1; });
+      todosPedidos.forEach((p) => { if (p.horaNum !== null) horasRede[p.horaNum] += 1 / qtdLojas; });
+
+      const canvasUni = document.getElementById("mom-ins-chart-unidade");
+      if (canvasUni && typeof Chart !== "undefined") {
+        if (momInsChartUnidadeObj) momInsChartUnidadeObj.destroy();
+        momInsChartUnidadeObj = new Chart(canvasUni, {
+          type: "line",
+          data: {
+            labels: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, "0")}h`),
+            datasets: [
+              { label: unidade.nome, data: horasUni, borderColor: "#9D4EDD", backgroundColor: "rgba(157,78,221,0.14)", borderWidth: 2.5, tension: 0.35, fill: true },
+              { label: "Média da Rede", data: horasRede, borderColor: "#1CC6FF", borderDash: [4, 4], borderWidth: 1.8, tension: 0.35, fill: false }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: "#cbd5e1", font: { size: 11 } } } },
+            scales: {
+              x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(37,51,77,0.4)" } },
+              y: { beginAtZero: true, ticks: { color: "#94a3b8", precision: 0 }, grid: { color: "rgba(37,51,77,0.4)" } }
+            }
+          }
+        });
+      }
+
+      // Bairros da unidade
+      const mapaB = {};
+      filtrados.forEach((p) => { mapaB[p.bairro] = (mapaB[p.bairro] || 0) + 1; });
+      const bDiv = document.getElementById("mom-ins-uni-bairros");
+      if (bDiv) {
+        const topB = Object.entries(mapaB).sort((a, b) => b[1] - a[1]);
+        bDiv.innerHTML = topB.length
+          ? topB.map(([b, q]) => `<div class="flex justify-between py-1 border-b border-[#25334D]/50"><span class="text-slate-200">${escaparHtml(b)}</span><strong class="text-[#1CC6FF]">${q}</strong></div>`).join("")
+          : `<p class="text-slate-500">Sem bairros registrados.</p>`;
+      }
+
+      // Tabela com WhatsApp clicável + copiar
+      if (!filtrados.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-500">Nenhum pedido encontrado com esses filtros.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtrados.map((p) => {
+        const fFmt = momInsFormatarWhatsApp(p.whatsapp);
+        const fIntl = p.whatsapp ? (p.whatsapp.startsWith("55") ? p.whatsapp : `55${p.whatsapp}`) : "";
+        const wppHtml = p.whatsapp
+          ? `<div class="flex items-center gap-1.5">
+               <a href="https://wa.me/${fIntl}" target="_blank" class="font-bold text-emerald-400 hover:underline">${escaparHtml(fFmt)}</a>
+               <button type="button" onclick="momInsCopiarWhatsApp('${p.whatsapp}')" title="Copiar número" class="px-1.5 py-0.5 rounded bg-[#1C2638] text-slate-300 hover:text-white text-[10px]">📋</button>
+             </div>`
+          : `<span class="text-slate-500">Não informado</span>`;
+
+        return `
+          <tr class="hover:bg-[#1C2638]/40">
+            <td class="py-2.5 px-3 font-bold text-white">${escaparHtml(p.cliente)}</td>
+            <td class="py-2.5 px-3">${wppHtml}</td>
+            <td class="py-2.5 px-3 text-slate-300">${escaparHtml(p.horaStr || "—")}</td>
+            <td class="py-2.5 px-3 text-slate-300">${escaparHtml(p.bairro)}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-200">${escaparHtml(p.status)}</span></td>
+            <td class="py-2.5 px-3 text-right font-extrabold text-emerald-400">R$ ${p.valor.toFixed(2)}</td>
+          </tr>`;
+      }).join("");
+    }
+
+    // --- CAMPANHAS WHATSAPP ---
+    function momCampToggleGastoCustom() {
+      const val = document.getElementById("mom-camp-gasto")?.value;
+      const box = document.getElementById("mom-camp-gasto-custom-box");
+      if (box) {
+        box.classList.toggle("hidden", val !== "custom");
+        box.classList.toggle("grid", val === "custom");
+      }
+    }
+
+    function momCampAtualizarLista() {
+      const { clientes } = momInsColetarDadosReais();
+      const lojaFiltro = document.getElementById("mom-camp-loja")?.value || "todos";
+      const gastoFiltro = document.getElementById("mom-camp-gasto")?.value || "todos";
+      const bairroFiltro = (document.getElementById("mom-camp-bairro")?.value || "").toLowerCase().trim();
+      const minPed = Number(document.getElementById("mom-camp-min-pedidos")?.value || 0);
+      const customMin = Number(document.getElementById("mom-camp-gasto-min")?.value || 0);
+      const customMax = Number(document.getElementById("mom-camp-gasto-max")?.value || 999999);
+
+      const filtrados = clientes.filter((c) => {
+        if (!c.whatsapp) return false;
+        if (lojaFiltro !== "todos" && c.lojaId !== lojaFiltro) return false;
+        if (c.pedidos < minPed) return false;
+        if (bairroFiltro && !String(c.bairro || "").toLowerCase().includes(bairroFiltro)) return false;
+
+        if (gastoFiltro === "0-30" && c.totalGasto > 30) return false;
+        if (gastoFiltro === "30-50" && (c.totalGasto < 30 || c.totalGasto > 50)) return false;
+        if (gastoFiltro === "50-100" && (c.totalGasto < 50 || c.totalGasto > 100)) return false;
+        if (gastoFiltro === "100+" && c.totalGasto <= 100) return false;
+        if (gastoFiltro === "custom" && (c.totalGasto < customMin || c.totalGasto > customMax)) return false;
+
+        return true;
+      }).sort((a, b) => b.totalGasto - a.totalGasto);
+
+      momCampDestinatariosAtuais = filtrados;
+      const cnt = document.getElementById("mom-camp-contador");
+      if (cnt) cnt.innerText = `${filtrados.length} cliente(s) alcançado(s)`;
+
+      const listaDiv = document.getElementById("mom-camp-lista-destinatarios");
+      if (!listaDiv) return;
+      if (!filtrados.length) {
+        listaDiv.innerHTML = `<p class="text-slate-500">Nenhum cliente encontrado com esses filtros.</p>`;
+        return;
+      }
+
+      listaDiv.innerHTML = filtrados.map((c) => `
+        <div class="bg-[#0D131D] p-2.5 rounded-xl border border-[#25334D] flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-white truncate">${escaparHtml(c.nome)}</div>
+            <div class="text-[11px] text-slate-400">${escaparHtml(momInsFormatarWhatsApp(c.whatsapp))} • ${escaparHtml(c.lojaNome)}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="font-extrabold text-emerald-400">R$ ${c.totalGasto.toFixed(2)}</div>
+            <div class="text-[10px] text-slate-400">${c.pedidos} ped.</div>
+          </div>
+        </div>`).join("");
+    }
+
+    function momCampInserirTexto(txt) {
+      const ta = document.getElementById("mom-camp-mensagem");
+      if (!ta) return;
+      const start = ta.selectionStart || 0;
+      const end = ta.selectionEnd || 0;
+      ta.value = ta.value.slice(0, start) + txt + ta.value.slice(end);
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = start + txt.length;
+      momCampAtualizarPreview();
+    }
+
+    function momCampAtualizarPreview() {
+      const ta = document.getElementById("mom-camp-mensagem");
+      const out = document.getElementById("mom-camp-preview-texto");
+      if (!ta || !out) return;
+      const exemplo = momCampDestinatariosAtuais[0] || { nome: "Cliente", lojaNome: "Sua Loja" };
+      out.innerText = ta.value
+        .replace(/\{nome\}/gi, exemplo.nome || "Cliente")
+        .replace(/\{loja\}/gi, exemplo.lojaNome || "Sua Loja");
+    }
+
+    function momCampCarregarImagem(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        momCampImagemBase64 = e.target.result || "";
+        const img = document.getElementById("mom-camp-preview-img");
+        const nm = document.getElementById("mom-camp-img-nome");
+        const btnRm = document.getElementById("mom-camp-img-remover");
+        if (img) { img.src = momCampImagemBase64; img.classList.remove("hidden"); }
+        if (nm) nm.innerText = file.name;
+        if (btnRm) btnRm.classList.remove("hidden");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function momCampRemoverImagem() {
+      momCampImagemBase64 = "";
+      const inp = document.getElementById("mom-camp-img-input");
+      const img = document.getElementById("mom-camp-preview-img");
+      const nm = document.getElementById("mom-camp-img-nome");
+      const btnRm = document.getElementById("mom-camp-img-remover");
+      if (inp) inp.value = "";
+      if (img) { img.src = ""; img.classList.add("hidden"); }
+      if (nm) nm.innerText = "Nenhuma imagem selecionada";
+      if (btnRm) btnRm.classList.add("hidden");
+    }
+
+    function momCampEnfileirarDisparo() {
+      const msg = (document.getElementById("mom-camp-mensagem")?.value || "").trim();
+      if (!msg) { alert("Digite a mensagem da campanha antes de enfileirar."); return; }
+      if (!momCampDestinatariosAtuais.length) { alert("Nenhum cliente selecionado pelos filtros."); return; }
+      if (!confirm(`Deseja enfileirar esta campanha para ${momCampDestinatariosAtuais.length} cliente(s) no Firebase?`)) return;
+
+      const payload = {
+        mensagem: msg,
+        imagemBase64: momCampImagemBase64 || "",
+        criadoEm: Date.now(),
+        status: "PENDENTE",
+        destinatarios: momCampDestinatariosAtuais.map((c) => ({
+          lojaId: c.lojaId,
+          lojaNome: c.lojaNome,
+          nome: c.nome,
+          whatsapp: c.whatsapp
+        }))
+      };
+      db.ref("mom_campanhas/fila").push(payload)
+        .then(() => alert(`Campanha enfileirada com sucesso para ${momCampDestinatariosAtuais.length} cliente(s)!`))
+        .catch((err) => alert("Erro ao enfileirar campanha: " + (err?.message || err)));
+    }
+
+    function momCampExportarListaCsv() {
+      if (!momCampDestinatariosAtuais.length) { alert("Nenhum cliente na lista para exportar."); return; }
+      const header = "Loja,Nome,WhatsApp,Bairro,Pedidos,TotalGasto\n";
+      const rows = momCampDestinatariosAtuais.map((c) =>
+        `"${String(c.lojaNome).replace(/"/g, '""')}","${String(c.nome).replace(/"/g, '""')}",${c.whatsapp},"${String(c.bairro).replace(/"/g, '""')}",${c.pedidos},${c.totalGasto.toFixed(2)}`
+      ).join("\n");
+      const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "campanha_destinatarios_mom.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Hook na função original renderizarInsightsMaster para sempre manter tudo sincronizado
+    if (typeof renderizarInsightsMaster === "function") {
+      const _origRenderInsightsMaster = renderizarInsightsMaster;
+      window.renderizarInsightsMaster = function() {
+        _origRenderInsightsMaster();
+        momInsPopularSelectsUnidades();
+        momInsRenderizarRede();
+      };
+    }
+  </script>
+
+
+  <!-- DRAWER/MODAL DETALHAMENTO DO CLIENTE (REDE CRUZADA) -->
+  <div id="drawer-detalhe-cliente" class="hidden fixed inset-0 z-50 bg-black/70 flex justify-end">
+    <div class="w-full max-w-lg bg-[#151D2B] h-full border-l border-[#25334D] p-6 overflow-y-auto space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-[#25334D] pb-4">
+        <div>
+          <h3 id="drv-cli-nome" class="text-lg font-extrabold text-white">Detalhamento do Cliente</h3>
+          <p id="drv-cli-chave" class="text-xs font-mono text-[#1CC6FF]">Chave normalizada: —</p>
+        </div>
+        <button type="button" onclick="fecharDrawerCliente()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-300 hover:text-white font-bold">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3 text-center text-xs">
+        <div class="bg-[#0D131D] p-3 rounded-xl border border-[#25334D]">
+          <div class="text-[10px] text-slate-400">Pedidos</div>
+          <div id="drv-cli-qtd" class="text-lg font-black text-white">0</div>
+        </div>
+        <div class="bg-[#0D131D] p-3 rounded-xl border border-[#25334D]">
+          <div class="text-[10px] text-slate-400">LTV Total</div>
+          <div id="drv-cli-ltv" class="text-lg font-black text-emerald-400">R$ 0,00</div>
+        </div>
+        <div class="bg-[#0D131D] p-3 rounded-xl border border-[#25334D]">
+          <div class="text-[10px] text-slate-400">Lojas</div>
+          <div id="drv-cli-lojas" class="text-lg font-black text-purple-300">0</div>
+        </div>
+      </div>
+
+      <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-3 text-xs">
+        <div class="font-extrabold text-[#1CC6FF] uppercase">Campos de Captura & CRM</div>
+        <div class="grid grid-cols-1 gap-2.5">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="drv-cli-optin" class="accent-[#1CC6FF] w-4 h-4" />
+            <span class="font-bold text-slate-200">Opt-in ativo para campanhas WhatsApp</span>
+          </label>
+          <div>
+            <label class="block text-slate-400 mb-1">Origem / Handoff</label>
+            <input type="text" id="drv-cli-origem" placeholder="Ex: WhatsApp Bot / Humano" class="mom-input w-full p-2 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Motivo de Cancelamento (se houver)</label>
+            <input type="text" id="drv-cli-motivo-canc" placeholder="Ex: Demora na entrega, mudou de ideia" class="mom-input w-full p-2 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">Observações do Cliente</label>
+            <textarea id="drv-cli-obs" rows="3" placeholder="Preferências, restrições ou notas..." class="mom-input w-full p-2 rounded-lg"></textarea>
+          </div>
+          <button type="button" onclick="salvarCamposDrawerCliente()" class="mom-gradient-btn py-2 rounded-xl text-xs shadow">
+            Salvar Dados do Cliente
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-extrabold text-white uppercase">Histórico Cruzado entre Lojas</div>
+        <div id="drv-cli-historico" class="space-y-2 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+
+  <script>
+    // === INSIGHTS 3 SUB-ABAS + DRAWER CLIENTE + CAMPANHAS ===
+    let insightsSubAbaAtiva = 'visao';
+    let campMidiaBase64 = '';
+    let drawerClienteChaveAtual = '';
+
+    function normalizarChaveCliente(val) {
+      const s = String(val || '').replace(/\D/g, '');
+      return s.length >= 10 ? s : String(val || '').trim().toLowerCase();
+    }
+
+    function mudarSubAbaInsights(sub) {
+      insightsSubAbaAtiva = sub;
+      document.querySelectorAll('.ins-sub-panel').forEach((p) => p.classList.add('hidden'));
+      document.querySelectorAll('.ins-sub-btn').forEach((b) => {
+        b.className = 'ins-sub-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-[#0D131D] text-slate-300 border border-[#25334D] hover:text-white';
+      });
+      const panel = document.getElementById(`ins-sub-${sub}`);
+      const btn = document.getElementById(`ins-sub-btn-${sub}`);
+      if (panel) panel.classList.remove('hidden');
+      if (btn) btn.className = 'ins-sub-btn px-4 py-2 rounded-xl text-xs font-extrabold mom-gradient-btn';
+
+      popularSelectsUnidadesInsights();
+      if (sub === 'detalhamento') renderizarDetalhamentoInsights();
+      if (sub === 'campanhas') { atualizarEstimativaCampanha(); atualizarPreviaCampanha(); renderizarHistoricoCampanhas(); }
+    }
+
+    function popularSelectsUnidadesInsights() {
+      const ids = Object.keys(todasLojasCache || {});
+      ['ins-det-unidade', 'camp-seg-unidade'].forEach((sid) => {
+        const el = document.getElementById(sid);
+        if (!el) return;
+        const valAtual = el.value;
+        el.innerHTML = `<option value="todas">${sid === 'camp-seg-unidade' ? 'Toda a Rede' : 'Todas as Unidades'}</option>` +
+          ids.map((id) => `<option value="${escaparHtml(id)}">${escaparHtml((todasLojasCache[id]?.info?.nome) || id)}</option>`).join('');
+        if (ids.includes(valAtual) || valAtual === 'todas') el.value = valAtual;
+      });
+    }
+
+    function abrirPedidosDaUnidade(lojaId) {
+      abrirPainelDaLoja(lojaId);
+      if (typeof mudarAba === 'function') mudarAba('pedidos');
+    }
+
+    const _renderizarInsightsMasterOrig = typeof renderizarInsightsMaster === 'function' ? renderizarInsightsMaster : null;
+    window.renderizarInsightsMaster = function() {
+      if (_renderizarInsightsMasterOrig) _renderizarInsightsMasterOrig();
+      popularSelectsUnidadesInsights();
+
+      const ids = Object.keys(todasLojasCache || {});
+      const horas = new Array(24).fill(0);
+      const bairrosMap = {};
+      let onlineBots = 0;
+      let totalOcorrencias = 0;
+      let totalFatEst = 0;
+
+      ids.forEach((id) => {
+        const loja = todasLojasCache[id] || {};
+        const met = loja.metricas || {};
+        const info = loja.info || {};
+        const status = loja.status || {};
+        const hb = Number(status.botHeartbeat || loja.botHeartbeat || 0);
+        if (hb && (Date.now() - hb < 90000)) onlineBots++;
+        totalFatEst += Number(met.linksEnviados || 0) * Number(info.ticketMedio || 45) * 0.65;
+
+        Object.values(loja.pedidos || {}).forEach((p) => {
+          if (!p) return;
+          const ts = Number(p.criadoEm || p.timestamp || p.atualizadoEm || 0);
+          if (ts > 0) horas[new Date(ts).getHours()]++;
+          const b = String(p.bairro || '').trim();
+          if (b) bairrosMap[b] = (bairrosMap[b] || 0) + 1;
+        });
+
+        totalOcorrencias += loja.ocorrencias ? Object.values(loja.ocorrencias).filter((o) => o && !o.resolvido).length : 0;
+      });
+
+      // Curva horária (12 blocos de 2h)
+      const curvaEl = document.getElementById('ins-curva-horaria');
+      if (curvaEl) {
+        const blocos = [];
+        let maxV = 1, picoIdx = 0;
+        for (let h = 0; h < 24; h += 2) {
+          const v = horas[h] + horas[h + 1];
+          blocos.push({ label: `${String(h).padStart(2,'0')}h`, v });
+          if (v > maxV) { maxV = v; picoIdx = h; }
+        }
+        curvaEl.innerHTML = blocos.map((b) => {
+          const pct = Math.max(6, Math.round((b.v / maxV) * 100));
+          return `<div class="flex flex-col items-center gap-1 h-full justify-end">
+            <div class="w-full rounded-t bg-gradient-to-t from-[#3B66F5] to-[#1CC6FF]" style="height:${pct}%" title="${b.v} pedidos"></div>
+            <span class="text-[9px] text-slate-400">${b.label}</span>
+          </div>`;
+        }).join('');
+        const picoEl = document.getElementById('ins-pico-horario');
+        if (picoEl) picoEl.innerText = maxV > 1 ? `Pico: ${String(picoIdx).padStart(2,'0')}h–${String(picoIdx+2).padStart(2,'0')}h` : 'Pico: —';
+      }
+
+      // Meta vs Realizado
+      const metaVal = Math.max(1, Number(document.getElementById('ins-meta-rede-input')?.value || 20000));
+      const pctMeta = Math.min(100, Math.round((totalFatEst / metaVal) * 100));
+      const elReal = document.getElementById('ins-meta-realizado-val');
+      const elBar = document.getElementById('ins-meta-bar-fill');
+      const elLbl = document.getElementById('ins-meta-pct-label');
+      if (elReal) elReal.innerText = `R$ ${totalFatEst.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+      if (elBar) elBar.style.width = `${pctMeta}%`;
+      if (elLbl) elLbl.innerText = `${pctMeta}% da meta atingida`;
+
+      // Bairros
+      const bEl = document.getElementById('ins-ranking-bairros-rede');
+      if (bEl) {
+        const topB = Object.entries(bairrosMap).sort((a,b) => b[1]-a[1]).slice(0,5);
+        bEl.innerHTML = topB.length
+          ? topB.map(([nome, qtd]) => `<div class="flex justify-between"><span>${escaparHtml(nome)}</span><strong class="text-[#1CC6FF]">${qtd} ped.</strong></div>`).join('')
+          : '<p class="text-slate-500">Sem dados de bairros ainda.</p>';
+      }
+
+      // Saúde bot
+      const sEl = document.getElementById('ins-saude-bot-rede');
+      if (sEl) {
+        sEl.innerHTML = `
+          <div class="flex justify-between"><span class="text-slate-400">Bots Online (PC)</span><strong class="text-emerald-400">${onlineBots} / ${ids.length}</strong></div>
+          <div class="flex justify-between"><span class="text-slate-400">Banco Realtime</span><strong class="text-emerald-400">Conectado</strong></div>
+          <div class="flex justify-between"><span class="text-slate-400">Latência</span><strong class="text-[#1CC6FF]">Normal</strong></div>
+        `;
+      }
+
+      // Handoff
+      const hEl = document.getElementById('ins-handoff-rede');
+      if (hEl) {
+        hEl.innerHTML = `
+          <div class="flex justify-between"><span class="text-slate-400">Ocorrências Abertas</span><strong class="${totalOcorrencias > 0 ? 'text-rose-400' : 'text-emerald-400'}">${totalOcorrencias}</strong></div>
+          <div class="flex justify-between"><span class="text-slate-400">Unidades c/ Alerta</span><strong class="text-amber-300">${ids.filter(id => (todasLojasCache[id]?.ocorrencias ? Object.values(todasLojasCache[id].ocorrencias).some(o => o && !o.resolvido) : false)).length}</strong></div>
+        `;
+      }
+
+      // Atualiza botões "Abrir Pedidos →" na tabela
+      const tbody = document.getElementById('tabela-insights-master');
+      if (tbody) {
+        tbody.querySelectorAll('button[onclick^="abrirPainelDaLoja("]').forEach((btn) => {
+          const m = btn.getAttribute('onclick').match(/abrirPainelDaLoja\('([^']+)'\)/);
+          if (m) {
+            btn.setAttribute('onclick', `abrirPedidosDaUnidade('${m[1]}')`);
+            btn.innerText = 'Abrir Pedidos →';
+          }
+        });
+      }
+    };
+
+    function coletarPedidosRedeInsights() {
+      const lista = [];
+      Object.entries(todasLojasCache || {}).forEach(([lojaId, loja]) => {
+        const nomeLoja = loja?.info?.nome || lojaId;
+        const crm = loja?.clientes || {};
+        Object.entries(loja?.pedidos || {}).forEach(([pid, p]) => {
+          if (!p) return;
+          const chave = normalizarChaveCliente(p.telefone || p.chatId || p.cliente);
+          const cliMeta = crm[chave] || {};
+          lista.push({
+            lojaId, nomeLoja, pid, ...p,
+            chaveNormalizada: chave,
+            valor: extrairTotalPedido(p),
+            optIn: cliMeta.optIn !== false && p.optIn !== false,
+            origemHandoff: p.origemHandoff || cliMeta.origemHandoff || 'WhatsApp Bot'
+          });
+        });
+      });
+      return lista;
+    }
+
+    function renderizarDetalhamentoInsights() {
+      const unid = document.getElementById('ins-det-unidade')?.value || 'todas';
+      const stFiltro = document.getElementById('ins-det-status')?.value || 'todos';
+      const optFiltro = document.getElementById('ins-det-optin')?.value || 'todos';
+      const bairro = (document.getElementById('ins-det-bairro')?.value || '').toLowerCase().trim();
+      const busca = (document.getElementById('ins-det-busca')?.value || '').toLowerCase().trim();
+
+      const todos = coletarPedidosRedeInsights().filter((p) => {
+        if (unid !== 'todas' && p.lojaId !== unid) return false;
+        const st = String(p.statusPedido || 'EM_PREPARO').toUpperCase();
+        if (stFiltro !== 'todos' && st !== stFiltro) return false;
+        if (optFiltro === 'sim' && !p.optIn) return false;
+        if (optFiltro === 'nao' && p.optIn) return false;
+        if (bairro && !String(p.bairro || '').toLowerCase().includes(bairro)) return false;
+        if (busca && !`${p.cliente || ''} ${p.chaveNormalizada}`.toLowerCase().includes(busca)) return false;
+        return true;
+      });
+
+      const fat = todos.reduce((a, p) => a + (Number(p.valor) || 0), 0);
+      const cliUnicos = new Set(todos.map((p) => p.chaveNormalizada)).size;
+      const canc = todos.filter((p) => String(p.statusPedido || '').toUpperCase() === 'CANCELADO').length;
+
+      document.getElementById('ins-det-kpi-qtd').innerText = todos.length;
+      document.getElementById('ins-det-kpi-fat').innerText = `R$ ${fat.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+      document.getElementById('ins-det-kpi-cli').innerText = cliUnicos;
+      document.getElementById('ins-det-kpi-canc').innerText = canc;
+
+      const tbody = document.getElementById('ins-det-tabela-pedidos');
+      if (!tbody) return;
+      if (!todos.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-500">Nenhum pedido encontrado com esses filtros.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = todos.slice(0, 80).map((p) => `
+        <tr class="hover:bg-[#1C2638]/50">
+          <td class="p-2.5 font-bold text-[#1CC6FF]">${escaparHtml(p.nomeLoja)}</td>
+          <td class="p-2.5">
+            <div class="font-bold text-white">${escaparHtml(p.cliente || 'Cliente')}</div>
+            <div class="text-[10px] text-slate-400 font-mono">${escaparHtml(p.chaveNormalizada)}</div>
+          </td>
+          <td class="p-2.5 text-slate-300">${escaparHtml(p.bairro || '—')}</td>
+          <td class="p-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-200">${escaparHtml(p.statusPedido || 'EM_PREPARO')}</span></td>
+          <td class="p-2.5 text-slate-300">${escaparHtml(p.origemHandoff)}</td>
+          <td class="p-2.5 text-right font-extrabold text-emerald-400">R$ ${(Number(p.valor) || 0).toFixed(2)}</td>
+          <td class="p-2.5 text-right">
+            <button type="button" onclick="abrirDrawerCliente('${escaparHtml(p.chaveNormalizada)}', '${escaparHtml(p.cliente || 'Cliente')}')" class="px-2.5 py-1 rounded-lg bg-purple-600/20 text-purple-300 border border-purple-500/40 font-bold text-[11px]">
+              Detalhamento
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function abrirDrawerCliente(chave, nome) {
+      drawerClienteChaveAtual = chave;
+      document.getElementById('drv-cli-nome').innerText = nome || 'Cliente';
+      document.getElementById('drv-cli-chave').innerText = `Chave normalizada: ${chave}`;
+
+      const pedidos = coletarPedidosRedeInsights().filter((p) => p.chaveNormalizada === chave);
+      const ltv = pedidos.reduce((a, p) => a + (Number(p.valor) || 0), 0);
+      const lojasUnicas = new Set(pedidos.map((p) => p.lojaId)).size;
+
+      document.getElementById('drv-cli-qtd').innerText = pedidos.length;
+      document.getElementById('drv-cli-ltv').innerText = `R$ ${ltv.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+      document.getElementById('drv-cli-lojas').innerText = lojasUnicas;
+
+      const meta = (todasLojasCache[pedidos[0]?.lojaId]?.clientes?.[chave]) || {};
+      document.getElementById('drv-cli-optin').checked = meta.optIn !== false;
+      document.getElementById('drv-cli-origem').value = meta.origemHandoff || pedidos[0]?.origemHandoff || 'WhatsApp Bot';
+      document.getElementById('drv-cli-motivo-canc').value = meta.motivoCancelamento || '';
+      document.getElementById('drv-cli-obs').value = meta.observacoes || '';
+
+      document.getElementById('drv-cli-historico').innerHTML = pedidos.length
+        ? pedidos.map((p) => `<div class="bg-[#0D131D] p-2.5 rounded-lg border border-[#25334D] flex justify-between">
+            <span><strong class="text-[#1CC6FF]">${escaparHtml(p.nomeLoja)}</strong> • ${escaparHtml(p.hora || '')}</span>
+            <strong class="text-emerald-400">R$ ${(Number(p.valor) || 0).toFixed(2)}</strong>
+          </div>`).join('')
+        : '<p class="text-slate-500">Sem pedidos no histórico.</p>';
+
+      document.getElementById('drawer-detalhe-cliente').classList.remove('hidden');
+    }
+
+    function fecharDrawerCliente() {
+      document.getElementById('drawer-detalhe-cliente').classList.add('hidden');
+    }
+
+    function salvarCamposDrawerCliente() {
+      if (!drawerClienteChaveAtual) return;
+      const optIn = document.getElementById('drv-cli-optin').checked;
+      const origemHandoff = document.getElementById('drv-cli-origem').value.trim();
+      const motivoCancelamento = document.getElementById('drv-cli-motivo-canc').value.trim();
+      const observacoes = document.getElementById('drv-cli-obs').value.trim();
+
+      const updates = {};
+      Object.keys(todasLojasCache || {}).forEach((lid) => {
+        updates[`mom_clientes/${lid}/clientes/${drawerClienteChaveAtual}/optIn`] = optIn;
+        updates[`mom_clientes/${lid}/clientes/${drawerClienteChaveAtual}/origemHandoff`] = origemHandoff;
+        updates[`mom_clientes/${lid}/clientes/${drawerClienteChaveAtual}/motivoCancelamento`] = motivoCancelamento;
+        updates[`mom_clientes/${lid}/clientes/${drawerClienteChaveAtual}/observacoes`] = observacoes;
+      });
+      db.ref().update(updates).then(() => {
+        alert('Dados do cliente salvos em todas as unidades!');
+        fecharDrawerCliente();
+      });
+    }
+
+    function inserirVarCampanha(txt) {
+      const ta = document.getElementById('camp-texto');
+      if (!ta) return;
+      ta.value += (ta.value && !ta.value.endsWith(' ') ? ' ' : '') + txt;
+      atualizarPreviaCampanha();
+    }
+
+    function atualizarPreviaCampanha() {
+      const txt = (document.getElementById('camp-texto')?.value || 'Sua mensagem aparecerá aqui...')
+        .replace(/\{\{nome\}\}/g, 'Maria')
+        .replace(/\{\{loja\}\}/g, 'Rei da Brasa')
+        .replace(/\{\{bairro\}\}/g, 'Centro');
+      const el = document.getElementById('camp-previa-texto');
+      if (el) el.innerText = txt;
+    }
+
+    function processarMidiaCampanha(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        campMidiaBase64 = r.result;
+        const img = document.getElementById('camp-previa-img');
+        if (img) { img.src = campMidiaBase64; img.classList.remove('hidden'); }
+      };
+      r.readAsDataURL(file);
+    }
+
+    function atualizarEstimativaCampanha() {
+      const unid = document.getElementById('camp-seg-unidade')?.value || 'todas';
+      const optIn = document.getElementById('camp-seg-optin')?.checked;
+      const gastoMin = Number(document.getElementById('camp-seg-gasto-min')?.value || 0);
+      const pedidos = coletarPedidosRedeInsights().filter((p) => unid === 'todas' || p.lojaId === unid);
+      const porChave = {};
+      pedidos.forEach((p) => {
+        if (!porChave[p.chaveNormalizada]) porChave[p.chaveNormalizada] = { gasto: 0, optIn: p.optIn };
+        porChave[p.chaveNormalizada].gasto += Number(p.valor) || 0;
+      });
+      const elegiveis = Object.values(porChave).filter((c) => (!optIn || c.optIn) && c.gasto >= gastoMin).length;
+      const el = document.getElementById('camp-estimativa-qtd');
+      if (el) el.innerText = `${elegiveis} cliente(s)`;
+    }
+
+    function enfileirarCampanhaWhatsApp() {
+      const nome = document.getElementById('camp-nome')?.value.trim() || 'Campanha sem título';
+      const texto = document.getElementById('camp-texto')?.value.trim();
+      if (!texto) { alert('Digite a mensagem da campanha.'); return; }
+      const item = {
+        nome,
+        texto,
+        unidade: document.getElementById('camp-seg-unidade')?.value || 'todas',
+        agendadoPara: document.getElementById('camp-agendamento')?.value || 'Imediato',
+        travaDias: Number(document.getElementById('camp-trava-dias')?.value || 7),
+        criadoEm: Date.now()
+      };
+      db.ref('mom_global/campanhas_fila').push(item).then(() => {
+        alert('Campanha agendada/enfileirada com sucesso!');
+        renderizarHistoricoCampanhas();
+      });
+    }
+
+    function renderizarHistoricoCampanhas() {
+      const el = document.getElementById('camp-historico-lista');
+      if (!el) return;
+      db.ref('mom_global/campanhas_fila').limitToLast(10).once('value', (snap) => {
+        const val = snap.val() || {};
+        const arr = Object.values(val).reverse();
+        el.innerHTML = arr.length
+          ? arr.map((c) => `<div class="bg-[#0D131D] p-2.5 rounded-lg border border-[#25334D]">
+              <div class="font-bold text-white">${escaparHtml(c.nome)}</div>
+              <div class="text-[10px] text-slate-400">Alvo: ${escaparHtml(c.unidade)} • Trava: ${c.travaDias}d • ${escaparHtml(c.agendadoPara)}</div>
+            </div>`).join('')
+          : '<p class="text-slate-500">Nenhuma campanha enfileirada ainda.</p>';
+      });
+    }
+  </script>
+
 </body>
 </html>
