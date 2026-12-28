@@ -90,12 +90,14 @@
         position: fixed;
         left: 0;
         top: 0;
-        width: 80mm;
+        width: var(--print-largura, 80mm);
         background: #fff !important;
         color: #000 !important;
-        padding: 8px;
+        padding: var(--print-padding, 8px);
+        padding-bottom: var(--print-padding-bottom, 28px);
         font-family: monospace;
-        font-size: 12px;
+        font-size: var(--print-fonte, 12px);
+        box-sizing: border-box;
       }
     }
   </style>
@@ -1771,6 +1773,95 @@
           </div>
         </section>
 
+        <!-- ABA: IMPRESSORA TÉRMICA (ESTILO IFOOD) -->
+        <section id="sec-impressora" class="aba-sec hidden space-y-6">
+          <div class="mom-card rounded-2xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">🖨️ Impressora Térmica &amp; Comandas</h2>
+                <p class="text-xs text-slate-400">Configure o modelo de referência, largura da bobina, tamanho da fonte, vias por setor e impressão automática — no padrão do Gestor de Pedidos do iFood.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="testarImpressaoComanda()" class="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40 hover:bg-[#1CC6FF]/15 transition">
+                  🖨️ Testar Impressão
+                </button>
+                <button type="button" onclick="salvarConfigImpressora()" class="mom-gradient-btn px-5 py-2.5 rounded-xl text-xs sm:text-sm shadow">
+                  Salvar Impressora
+                </button>
+              </div>
+            </div>
+
+            <div id="status-salvar-impressora" class="hidden rounded-xl px-4 py-2.5 text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/40"></div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-[#0D131D] p-5 rounded-xl border border-[#25334D]">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">Modelo de Referência</label>
+                <select id="imp-modelo" class="mom-input w-full p-3 rounded-xl text-sm font-bold">
+                  <option value="Térmica Genérica ESC/POS">Térmica Genérica ESC/POS</option>
+                  <option value="Epson TM-T20/TM-T20X">Epson TM-T20/TM-T20X</option>
+                  <option value="Elgin i7/i9">Elgin i7/i9</option>
+                  <option value="Bematech MP-4200 TH">Bematech MP-4200 TH</option>
+                  <option value="Daruma DR800">Daruma DR800</option>
+                  <option value="Mini Impressora 58mm">Mini Impressora 58mm</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">Largura da Bobina</label>
+                <select id="imp-largura" class="mom-input w-full p-3 rounded-xl text-sm font-bold">
+                  <option value="80mm">80mm (Padrão Balcão)</option>
+                  <option value="58mm">58mm (Compacta / Mini)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">Tamanho da Fonte</label>
+                <select id="imp-fonte" class="mom-input w-full p-3 rounded-xl text-sm font-bold">
+                  <option value="pequena">Pequena</option>
+                  <option value="media" selected>Média</option>
+                  <option value="grande">Grande</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="bg-[#0D131D] p-5 rounded-xl border border-[#25334D] space-y-3">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-[#1CC6FF]">Número de Vias por Setor</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Balcão / Caixa</label>
+                  <input type="number" id="imp-vias-caixa" min="0" max="5" value="1" class="mom-input w-full p-3 rounded-xl text-sm font-bold text-center" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Cozinha</label>
+                  <input type="number" id="imp-vias-cozinha" min="0" max="5" value="1" class="mom-input w-full p-3 rounded-xl text-sm font-bold text-center" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1">Entrega</label>
+                  <input type="number" id="imp-vias-entrega" min="0" max="5" value="1" class="mom-input w-full p-3 rounded-xl text-sm font-bold text-center" />
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-[#0D131D] p-5 rounded-xl border border-[#25334D]">
+              <label class="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" id="imp-automatica" class="w-5 h-5 mt-0.5 accent-[#1CC6FF]" />
+                <div>
+                  <div class="text-sm font-extrabold text-white">Impressão imediata</div>
+                  <div class="text-xs text-slate-400">Imprime automaticamente a comanda assim que entrar um novo pedido.</div>
+                </div>
+              </label>
+
+              <label class="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" id="imp-corte-auto" checked class="w-5 h-5 mt-0.5 accent-[#9D4EDD]" />
+                <div>
+                  <div class="text-sm font-extrabold text-white">Corte automático / avanço de papel</div>
+                  <div class="text-xs text-slate-400">Adiciona margem inferior extra ao final da comanda para facilitar o corte/guilhotina.</div>
+                </div>
+              </label>
+            </div>
+          </div>
+        </section>
+
         <!-- ABA: REGISTROS -->
         <section id="sec-registros" class="aba-sec hidden space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
@@ -2060,6 +2151,16 @@
         favorecidoManual: "",
         msgConfirmado: "Pagamento confirmado com sucesso! ✅ Muito obrigada! Seu pedido já foi enviado para a cozinha e está sendo preparado. 😋",
         cupons: ""
+      },
+      impressao: {
+        modelo: "Térmica Genérica ESC/POS",
+        largura: "80mm",
+        fonte: "media",
+        viasCaixa: 1,
+        viasCozinha: 1,
+        viasEntrega: 1,
+        impressaoImediata: false,
+        corteAutomatico: true
       },
       horarios: {
         "0": { ativo: true, inicio: "18:00", fim: "23:00" },
@@ -4260,6 +4361,7 @@ pause
         document.getElementById("pix-msg-confirmado").value = configAtual.pagamentos.msgConfirmado || "";
         document.getElementById("cuponsAtivos").value = configAtual.pagamentos.cupons || "";
         selecionarProvedorPixVisual(configAtual.pagamentos.provedorPix || "mercadopago");
+        carregarConfigImpressoraNoFormulario(configAtual.impressao);
 
         atualizarBotoesDemandaVisual(configAtual.modoDemanda || "normal");
         atualizarVisualPausaEmergencia();
@@ -4851,6 +4953,10 @@ pause
       configAtual.pagamentos.favorecidoManual = document.getElementById("pix-favorecido-manual").value.trim();
       configAtual.pagamentos.msgConfirmado = document.getElementById("pix-msg-confirmado").value.trim();
       configAtual.pagamentos.cupons = document.getElementById("cuponsAtivos").value.trim();
+
+      if (document.getElementById("imp-modelo")) {
+        configAtual.impressao = coletarConfigImpressoraDaTela();
+      }
     }
 
     function salvarConfigLoja(notificar = false, labelCustom = "Salvando configurações na nuvem") {
@@ -4990,8 +5096,117 @@ pause
       atualizarStatusVisual();
     }
 
-    function imprimirComanda(pedido) {
+    function coletarConfigImpressoraDaTela() {
+      const base = configAtual.impressao || {};
+      return {
+        modelo: document.getElementById("imp-modelo")?.value || base.modelo || "Térmica Genérica ESC/POS",
+        largura: document.getElementById("imp-largura")?.value === "58mm" ? "58mm" : "80mm",
+        fonte: ["pequena", "media", "grande"].includes(document.getElementById("imp-fonte")?.value)
+          ? document.getElementById("imp-fonte").value
+          : (base.fonte || "media"),
+        viasCaixa: Math.max(0, Math.min(5, Number(document.getElementById("imp-vias-caixa")?.value ?? base.viasCaixa ?? 1))),
+        viasCozinha: Math.max(0, Math.min(5, Number(document.getElementById("imp-vias-cozinha")?.value ?? base.viasCozinha ?? 1))),
+        viasEntrega: Math.max(0, Math.min(5, Number(document.getElementById("imp-vias-entrega")?.value ?? base.viasEntrega ?? 1))),
+        impressaoImediata: document.getElementById("imp-automatica")
+          ? document.getElementById("imp-automatica").checked
+          : !!base.impressaoImediata,
+        corteAutomatico: document.getElementById("imp-corte-auto")
+          ? document.getElementById("imp-corte-auto").checked
+          : (base.corteAutomatico !== false)
+      };
+    }
+
+    function carregarConfigImpressoraNoFormulario(impObj) {
+      let salvoLocal = null;
+      try {
+        const raw = localStorage.getItem(`mom_impressao_${lojaAtualId || "default"}`);
+        if (raw) salvoLocal = JSON.parse(raw);
+      } catch (_) {}
+
+      const imp = {
+        modelo: "Térmica Genérica ESC/POS",
+        largura: "80mm",
+        fonte: "media",
+        viasCaixa: 1,
+        viasCozinha: 1,
+        viasEntrega: 1,
+        impressaoImediata: false,
+        corteAutomatico: true,
+        ...(salvoLocal || {}),
+        ...(impObj || {})
+      };
+      configAtual.impressao = imp;
+
+      if (document.getElementById("imp-modelo")) document.getElementById("imp-modelo").value = imp.modelo;
+      if (document.getElementById("imp-largura")) document.getElementById("imp-largura").value = imp.largura === "58mm" ? "58mm" : "80mm";
+      if (document.getElementById("imp-fonte")) document.getElementById("imp-fonte").value = imp.fonte || "media";
+      if (document.getElementById("imp-vias-caixa")) document.getElementById("imp-vias-caixa").value = imp.viasCaixa ?? 1;
+      if (document.getElementById("imp-vias-cozinha")) document.getElementById("imp-vias-cozinha").value = imp.viasCozinha ?? 1;
+      if (document.getElementById("imp-vias-entrega")) document.getElementById("imp-vias-entrega").value = imp.viasEntrega ?? 1;
+      if (document.getElementById("imp-automatica")) document.getElementById("imp-automatica").checked = !!imp.impressaoImediata;
+      if (document.getElementById("imp-corte-auto")) document.getElementById("imp-corte-auto").checked = imp.corteAutomatico !== false;
+    }
+
+    function salvarConfigImpressora() {
+      const imp = coletarConfigImpressoraDaTela();
+      configAtual.impressao = imp;
+
+      try {
+        localStorage.setItem(`mom_impressao_${lojaAtualId || "default"}`, JSON.stringify(imp));
+      } catch (_) {}
+
+      const msgEl = document.getElementById("status-salvar-impressora");
+      const exibirConfirmacao = (texto) => {
+        if (!msgEl) return;
+        msgEl.innerText = texto;
+        msgEl.classList.remove("hidden");
+        setTimeout(() => msgEl.classList.add("hidden"), 4000);
+      };
+
+      if (lojaAtualId) {
+        executarComProgresso("Salvando configurações da impressora", "Impressora salva!", () =>
+          db.ref(`mom_clientes/${lojaAtualId}/config/impressao`).set(imp)
+        ).then(() => {
+          exibirConfirmacao(`✅ Preferências de impressora salvas (${imp.modelo} • ${imp.largura} • Fonte ${imp.fonte}).`);
+        });
+      } else {
+        exibirConfirmacao(`✅ Preferências de impressora salvas localmente (${imp.modelo} • ${imp.largura}).`);
+      }
+    }
+
+    function testarImpressaoComanda() {
+      const impTela = coletarConfigImpressoraDaTela();
+      configAtual.impressao = impTela;
+      const pedidoTeste = {
+        cliente: "Cliente Teste (Exemplo)",
+        telefone: "(19) 99999-9999",
+        hora: new Date().toLocaleString("pt-BR"),
+        tipo: "DELIVERY",
+        statusPagamento: "PAGO",
+        resumo: "1x X-Tudo Especial - R$ 32,00\n1x Batata Frita M - R$ 15,00\n1x Refrigerante Lata - R$ 7,00\n\nTaxa de Entrega: R$ 5,00\nTotal: R$ 59,00\nObs: Sem cebola (TESTE)"
+      };
+      imprimirComanda(pedidoTeste, impTela);
+    }
+
+    function imprimirComanda(pedido, configOverride = null) {
       const area = document.getElementById("area-impressao-comanda");
+      const imp = configOverride || configAtual.impressao || {};
+      const largura = imp.largura === "58mm" ? "58mm" : "80mm";
+      const mapaFonte = { pequena: "10px", media: "12px", grande: "14px" };
+      const mapaFontePre = { pequena: "9px", media: "11px", grande: "13px" };
+      const mapaTitulo = { pequena: "13px", media: "15px", grande: "17px" };
+      const fonteKey = imp.fonte || "media";
+      const fontePx = mapaFonte[fonteKey] || "12px";
+      const fontePrePx = mapaFontePre[fonteKey] || "11px";
+      const fonteTituloPx = mapaTitulo[fonteKey] || "15px";
+      const paddingPx = largura === "58mm" ? "5px" : "8px";
+      const paddingBottomPx = imp.corteAutomatico !== false ? "48px" : "8px";
+
+      document.documentElement.style.setProperty("--print-largura", largura);
+      document.documentElement.style.setProperty("--print-fonte", fontePx);
+      document.documentElement.style.setProperty("--print-padding", paddingPx);
+      document.documentElement.style.setProperty("--print-padding-bottom", paddingBottomPx);
+
       const resumo = pedido.resumo || "";
       const nomeLoja = infoLojaAtual.nome || "MOM DELIVERY";
       const pgtoTxt = obterRotuloPagamentoPedido(pedido).comanda;
@@ -4999,7 +5214,7 @@ pause
 
       area.innerHTML = `
         <div style="text-align:center; border-bottom:1px dashed #000; padding-bottom:6px; margin-bottom:6px;">
-          <strong style="font-size:15px;">${escaparHtml(nomeLoja.toUpperCase())}</strong><br>
+          <strong style="font-size:${fonteTituloPx};">${escaparHtml(nomeLoja.toUpperCase())}</strong><br>
           <span>${tipoTxt}</span><br>
           <span>${escaparHtml(pedido.hora || new Date().toLocaleString("pt-BR"))}</span>
         </div>
@@ -5009,9 +5224,9 @@ pause
           <strong>Pagamento:</strong> ${escaparHtml(pgtoTxt)}
         </div>
         <hr style="border:none; border-top:1px dashed #000; margin:6px 0;" />
-        <pre style="white-space:pre-wrap; font-family:monospace; font-size:11px;">${escaparHtml(resumo)}</pre>
+        <pre style="white-space:pre-wrap; font-family:monospace; font-size:${fontePrePx};">${escaparHtml(resumo)}</pre>
         <div style="text-align:center; border-top:1px dashed #000; padding-top:6px; margin-top:6px; font-size:10px;">
-          Atendimento Autonomo MOM
+          Atendimento Autonomo MOM • ${escaparHtml(largura)}
         </div>
       `;
       area.classList.remove("hidden");
@@ -5278,6 +5493,7 @@ pause
         { id: "operacao", label: "Operação & Horários" },
         { id: "entrega", label: "Entrega & Taxas" },
         { id: "pagamentos", label: "Pagamentos, Pix & Cupons" },
+        { id: "impressora", label: "Impressora" },
         { id: "registros", label: "Ocorrências & Logs" }
       ]
     };
