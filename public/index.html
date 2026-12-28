@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -4146,7 +4145,8 @@ pause
             atendimento: { ...configAtual.atendimento, ...(v.atendimento || {}) },
             fontes: { ...configAtual.fontes, ...(v.fontes || {}) },
             entrega: { ...configAtual.entrega, ...(v.entrega || {}) },
-            pagamentos: { ...configAtual.pagamentos, ...(v.pagamentos || {}) }
+            pagamentos: { ...configAtual.pagamentos, ...(v.pagamentos || {}) },
+            impressao: { ...configAtual.impressao, ...(v.impressao || {}) }
           };
         } else {
           db.ref(`mom_clientes/${id}/config`).set(configAtual);
@@ -5429,7 +5429,8 @@ pause
 
     function momInsExtrairBairroDoTexto(texto = "") {
       const s = String(texto || "");
-      const m = a.match(/bairro\s*[:\-]\s*([^,\n|;]+)/i);
+      const m = s.match(/bairro\s*[:\-]\s*([^
+,|•;]+)/i);
       if (m && m[1]) return m[1].trim();
       return "Não informado";
     }
