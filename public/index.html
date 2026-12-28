@@ -5429,8 +5429,7 @@ pause
 
     function momInsExtrairBairroDoTexto(texto = "") {
       const s = String(texto || "");
-      const m = s.match(/bairro\s*[:\-]\s*([^
-,|•;]+)/i);
+      const m = a.match(/bairro\s*[:\-]\s*([^,\n|;]+)/i);
       if (m && m[1]) return m[1].trim();
       return "Não informado";
     }
