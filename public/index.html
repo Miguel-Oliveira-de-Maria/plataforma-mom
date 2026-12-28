@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -308,19 +309,45 @@
               </div>
             </div>
 
-            <div class="mom-card rounded-2xl p-6 space-y-4 border border-purple-500/30 lg:col-span-2">
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 class="text-lg font-extrabold text-white">🎂 Aniversário dos Donos dos Estabelecimentos</h2>
-                  <p class="text-xs text-slate-400">Veja os aniversários dos donos das unidades para felicitar na data certa e salve as informações de cada responsável.</p>
+            <!-- 3 CARDS OPERACIONAIS -->
+            <div class="lg:col-span-2 space-y-6">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="mom-card rounded-2xl p-5 border border-emerald-500/30">
+                  <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Bots / WhatsApp Online</div>
+                  <div id="master-kpi-bots-online" class="text-3xl font-black tabular-nums text-emerald-400 mt-1">0 / 0</div>
+                  <div id="master-kpi-bots-offline" class="text-xs text-slate-400 mt-1">0 offline</div>
                 </div>
-                <span id="badge-aniversario-donos-hoje" class="px-3 py-1 rounded-full text-xs font-extrabold bg-purple-500/20 text-purple-300 border border-purple-500/40">
-                  0 aniversariando hoje
-                </span>
+                <div class="mom-card rounded-2xl p-5 border border-amber-500/30">
+                  <div class="text-xs font-bold uppercase tracking-wider text-slate-400">QR Codes / Troca Pendente</div>
+                  <div id="master-kpi-qr-pendente" class="text-3xl font-black tabular-nums text-amber-300 mt-1">0</div>
+                  <div class="text-xs text-slate-400 mt-1">Aguardando leitura ou reinício</div>
+                </div>
+                <div class="mom-card rounded-2xl p-5 border border-rose-500/30">
+                  <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Vencendo / Bloqueadas</div>
+                  <div id="master-kpi-licencas-alerta" class="text-3xl font-black tabular-nums text-rose-400 mt-1">0 / 0</div>
+                  <div class="text-xs text-slate-400 mt-1">Vencem ≤5d / bloqueio manual</div>
+                </div>
               </div>
 
-              <div id="lista-aniversarios-donos-master" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <p class="text-slate-500">Nenhuma unidade cadastrada.</p>
+              <!-- GRÁFICO GRANDE DE FLUXO DE VENDAS POR LOJA (R$ / HORÁRIO) -->
+              <div class="mom-card rounded-2xl p-6 space-y-4 border border-[#1CC6FF]/30">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 class="text-lg font-extrabold text-white">Fluxo de Vendas por Loja (R$ / Horário)</h2>
+                    <p class="text-xs text-slate-400">Barras: total consolidado da rede (R$) • Linhas: vendas por loja no período selecionado.</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <input type="datetime-local" id="filtro-grafico-inicio" onchange="renderizarGraficoVendasMaster()" class="mom-input px-2.5 py-1.5 rounded-lg text-xs" />
+                    <span class="text-slate-400">até</span>
+                    <input type="datetime-local" id="filtro-grafico-fim" onchange="renderizarGraficoVendasMaster()" class="mom-input px-2.5 py-1.5 rounded-lg text-xs" />
+                    <button type="button" onclick="definirFiltroGraficoHoje()" class="px-3 py-1.5 rounded-lg font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40 hover:brightness-110">
+                      Hoje (00h–23h)
+                    </button>
+                  </div>
+                </div>
+                <div class="relative w-full" style="height: 420px;">
+                  <canvas id="chart-vendas-master"></canvas>
+                </div>
               </div>
             </div>
           </div>
@@ -712,6 +739,10 @@
               <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1">Ticket Médio Estimado (R$)</label>
                 <input type="number" id="form-loja-ticket" value="45" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Aniversário do Dono (DD/MM)</label>
+                <input type="text" id="form-loja-aniversario-dono" placeholder="DD/MM" maxlength="5" class="mom-input w-full p-2.5 rounded-xl text-sm" />
               </div>
             </div>
 
@@ -2194,7 +2225,8 @@
         todasLojasCache = snap.val() || {};
         renderizarTorreControleMaster();
         renderizarModuloFinanceiroMaster();
-        renderizarAniversariosDonosMaster();
+        atualizarCardsOperacionaisMaster();
+        renderizarGraficoVendasMaster();
         renderizarInsightsMaster();
       });
 
@@ -2262,7 +2294,8 @@
       document.getElementById("header-badge-unidade").innerText = "Torre Master Admin";
       document.getElementById("header-subtitulo").innerText = "Controle Global de Planos, Financeiro & Suporte";
       mudarAbaMaster("home");
-      renderizarAniversariosDonosMaster();
+      atualizarCardsOperacionaisMaster();
+      renderizarGraficoVendasMaster();
       renderizarInsightsMaster();
     }
 
@@ -2466,6 +2499,194 @@
 
     let somAniversarioDonoTocadoNaSessao = false;
 
+
+    let chartVendasMasterObj = null;
+    let filtroGraficoInicializado = false;
+
+    function atualizarCardsOperacionaisMaster() {
+      const ids = Object.keys(todasLojasCache || {});
+      const total = ids.length;
+      let botsOnline = 0;
+      let botsOffline = 0;
+      let qrPendente = 0;
+      let vencendo5d = 0;
+      let bloqueadas = 0;
+
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+
+      ids.forEach((id) => {
+        const loja = todasLojasCache[id] || {};
+        const info = loja.info || {};
+        const wpp = loja.whatsapp || {};
+        const status = loja.status || {};
+
+        const hbBot = Number(status.botHeartbeat || loja.botHeartbeat || 0);
+        const pcOnline = hbBot && (Date.now() - hbBot < 90000);
+        const wppOnline = !!(wpp.conectado || status.status === "conectado" || status.status === "autenticado");
+
+        if (pcOnline || wppOnline) botsOnline++;
+        else botsOffline++;
+
+        const qrAtivo = String(loja.qrCode || wpp.qr || "").trim();
+        const st = String(status.status || "").toLowerCase();
+        if (qrAtivo || wpp.trocando || st === "reiniciando_qr" || st === "trocando") {
+          qrPendente++;
+        }
+
+        if (info.bloqueadoManual) {
+          bloqueadas++;
+        } else if (info.dataVencimento) {
+          const venc = new Date(info.dataVencimento + "T23:59:59");
+          const diasRestantes = Math.ceil((venc - hoje) / (1000 * 60 * 60 * 24));
+          if (diasRestantes >= 0 && diasRestantes <= 5) vencendo5d++;
+        }
+      });
+
+      const elOnline = document.getElementById("master-kpi-bots-online");
+      const elOffline = document.getElementById("master-kpi-bots-offline");
+      const elQr = document.getElementById("master-kpi-qr-pendente");
+      const elLic = document.getElementById("master-kpi-licencas-alerta");
+
+      if (elOnline) elOnline.innerText = `${botsOnline} / ${total}`;
+      if (elOffline) elOffline.innerText = `${botsOffline} offline`;
+      if (elQr) elQr.innerText = qrPendente;
+      if (elLic) elLic.innerText = `${vencendo5d} / ${bloqueadas}`;
+    }
+
+    function formatarParaDateTimeLocal(dateObj) {
+      const pad = (n) => String(n).padStart(2, "0");
+      return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+    }
+
+    function definirFiltroGraficoHoje() {
+      const ini = new Date();
+      ini.setHours(0, 0, 0, 0);
+      const fim = new Date();
+      fim.setHours(23, 59, 0, 0);
+      const elIni = document.getElementById("filtro-grafico-inicio");
+      const elFim = document.getElementById("filtro-grafico-fim");
+      if (elIni) elIni.value = formatarParaDateTimeLocal(ini);
+      if (elFim) elFim.value = formatarParaDateTimeLocal(fim);
+      filtroGraficoInicializado = true;
+      renderizarGraficoVendasMaster();
+    }
+
+    function renderizarGraficoVendasMaster() {
+      const canvas = document.getElementById("chart-vendas-master");
+      if (!canvas || typeof Chart === "undefined") return;
+
+      if (!filtroGraficoInicializado) {
+        definirFiltroGraficoHoje();
+        return;
+      }
+
+      const elIni = document.getElementById("filtro-grafico-inicio");
+      const elFim = document.getElementById("filtro-grafico-fim");
+      let tsIni = elIni && elIni.value ? new Date(elIni.value).getTime() : 0;
+      let tsFim = elFim && elFim.value ? new Date(elFim.value).getTime() : Date.now();
+      if (!tsIni || isNaN(tsIni)) {
+        const d = new Date(); d.setHours(0, 0, 0, 0); tsIni = d.getTime();
+      }
+      if (!tsFim || isNaN(tsFim) || tsFim < tsIni) {
+        tsFim = tsIni + (23 * 3600000) + (59 * 60000);
+      }
+
+      // Build up to 48 hourly buckets
+      const horaMs = 3600000;
+      const inicioHora = Math.floor(tsIni / horaMs) * horaMs;
+      const totalHoras = Math.min(48, Math.max(1, Math.ceil((tsFim - inicioHora) / horaMs)));
+
+      const labels = [];
+      const bucketStarts = [];
+      for (let i = 0; i < totalHoras; i++) {
+        const bTs = inicioHora + i * horaMs;
+        bucketStarts.push(bTs);
+        const dt = new Date(bTs);
+        labels.push(`${String(dt.getHours()).padStart(2, "0")}h`);
+      }
+
+      const redeTotais = new Array(totalHoras).fill(0);
+      const cores = ["#1CC6FF", "#9D4EDD", "#34D399", "#FBBF24", "#FB7185", "#60A5FA", "#A78BFA", "#F97316"];
+      const datasetsLojas = [];
+
+      Object.keys(todasLojasCache || {}).forEach((lojaId, idx) => {
+        const loja = todasLojasCache[lojaId] || {};
+        const info = loja.info || {};
+        const nomeLoja = info.nome || lojaId;
+        const ticketFallback = Number(info.ticketMedio || 0);
+        const valoresLoja = new Array(totalHoras).fill(0);
+
+        Object.values(loja.pedidos || {}).forEach((p) => {
+          if (!p || String(p.statusPedido || "").toUpperCase() === "CANCELADO") return;
+          const ts = Number(p.criadoEm || p.timestamp || p.atualizadoEm || 0);
+          if (!ts || ts < tsIni || ts > tsFim) return;
+
+          const bIdx = Math.floor((ts - inicioHora) / horaMs);
+          if (bIdx < 0 || bIdx >= totalHoras) return;
+
+          const val = Number(p.valorTotal) > 0 ? Number(p.valorTotal) : ticketFallback;
+          valoresLoja[bIdx] += val;
+          redeTotais[bIdx] += val;
+        });
+
+        const cor = cores[idx % cores.length];
+        datasetsLojas.push({
+          type: "line",
+          label: nomeLoja,
+          data: valoresLoja,
+          borderColor: cor,
+          backgroundColor: cor,
+          borderWidth: 2.5,
+          tension: 0.3,
+          fill: false,
+          pointRadius: 3
+        });
+      });
+
+      const datasets = [
+        {
+          type: "bar",
+          label: "Total Rede (R$)",
+          data: redeTotais,
+          backgroundColor: "rgba(28, 198, 255, 0.22)",
+          borderColor: "rgba(28, 198, 255, 0.55)",
+          borderWidth: 1,
+          borderRadius: 4
+        },
+        ...datasetsLojas
+      ];
+
+      if (chartVendasMasterObj) chartVendasMasterObj.destroy();
+      chartVendasMasterObj = new Chart(canvas, {
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: {
+            legend: { labels: { color: "#cbd5e1", font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: R$ ${Number(ctx.parsed.y || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(37,51,77,0.35)" } },
+            y: {
+              beginAtZero: true,
+              ticks: {
+                color: "#94a3b8",
+                callback: (v) => `R$ ${Number(v).toLocaleString("pt-BR")}`
+              },
+              grid: { color: "rgba(37,51,77,0.35)" }
+            }
+          }
+        }
+      });
+    }
+
     function renderizarAniversariosDonosMaster() {
       const container = document.getElementById("lista-aniversarios-donos-master");
       const badgeHoje = document.getElementById("badge-aniversario-donos-hoje");
@@ -2553,6 +2774,8 @@
       document.getElementById("form-loja-ticket").value = "45";
       document.getElementById("form-loja-mensalidade").value = "99";
       document.getElementById("form-loja-porcentagem").value = "0";
+      const elAnivLimpar = document.getElementById("form-loja-aniversario-dono");
+      if (elAnivLimpar) elAnivLimpar.value = "";
       definirDiasVencimento(30);
     }
 
@@ -2568,6 +2791,8 @@
       document.getElementById("form-loja-mensalidade").value = l.info.valorMensal ?? 99;
       document.getElementById("form-loja-porcentagem").value = l.info.porcentagemPedido ?? 0;
       document.getElementById("form-loja-vencimento").value = l.info.dataVencimento || "";
+      const elAnivEditar = document.getElementById("form-loja-aniversario-dono");
+      if (elAnivEditar) elAnivEditar.value = l.info.aniversarioDono || "";
       mudarAbaMaster("cadastrar");
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -2582,6 +2807,7 @@
       const valorMensal = Number(document.getElementById("form-loja-mensalidade").value) || 0;
       const porcentagemPedido = Number(document.getElementById("form-loja-porcentagem").value) || 0;
       const dataVencimento = document.getElementById("form-loja-vencimento").value;
+      const aniversarioDono = formatarDataDDMM((document.getElementById("form-loja-aniversario-dono")?.value || "").trim());
 
       if (!id || !nome || !dataVencimento) {
         alert("Preencha o ID da loja, o Nome e a Data de Vencimento.");
@@ -2601,6 +2827,7 @@
           valorMensal,
           porcentagemPedido,
           dataVencimento,
+          aniversarioDono,
           bloqueadoManual: false
         };
         emailsAutorizados.forEach((em) => {
