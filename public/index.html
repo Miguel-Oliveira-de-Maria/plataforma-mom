@@ -727,6 +727,10 @@
                 <input type="text" id="form-loja-emails" placeholder="reidabrasa@gmail.com, caixa@loja.com" class="mom-input w-full p-2.5 rounded-xl text-sm" />
               </div>
               <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">Senha do 1º E-mail (cria login no Auth sem deslogar)</label>
+                <input type="password" id="form-loja-senha" placeholder="Mín. 6 dígitos (opcional)" class="mom-input w-full p-2.5 rounded-xl text-sm" />
+              </div>
+              <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1">Modelo / Plano</label>
                 <select id="form-loja-plano" onchange="atualizarCamposPlanoMaster()" class="mom-input w-full p-2.5 rounded-xl text-sm font-bold">
                   <option value="essencial">Degrau: Essencial</option>
@@ -2769,6 +2773,7 @@
       document.getElementById("form-loja-nome").value = "";
       document.getElementById("form-loja-ia").value = "Méllani";
       document.getElementById("form-loja-emails").value = "";
+      if (document.getElementById("form-loja-senha")) document.getElementById("form-loja-senha").value = "";
       document.getElementById("form-loja-plano").value = "pro";
       document.getElementById("form-loja-ticket").value = "45";
       document.getElementById("form-loja-mensalidade").value = "99";
@@ -2785,6 +2790,7 @@
       document.getElementById("form-loja-nome").value = l.info.nome || "";
       document.getElementById("form-loja-ia").value = l.info.nomeIA || "Méllani";
       document.getElementById("form-loja-emails").value = (l.info.emailsAutorizados || []).join(", ");
+      if (document.getElementById("form-loja-senha")) document.getElementById("form-loja-senha").value = "";
       document.getElementById("form-loja-plano").value = l.info.plano || "pro";
       document.getElementById("form-loja-ticket").value = l.info.ticketMedio || 45;
       document.getElementById("form-loja-mensalidade").value = l.info.valorMensal ?? 99;
@@ -2815,9 +2821,39 @@
 
       const emailsAutorizados = emailsRaw.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
-      executarComProgresso("Salvando loja e licença", "Loja salva!", () => {
+      const senhaNovoUsuario = (document.getElementById("form-loja-senha")?.value || "").trim();
+      const emailPrincipal = emailsAutorizados[0] || "";
+
+      if (senhaNovoUsuario && (!emailPrincipal || senhaNovoUsuario.length < 6)) {
+        alert("Para criar o login automaticamente, informe o 1º e-mail autorizado e uma senha de pelo menos 6 caracteres.");
+        return;
+      }
+
+      let uidCriado = "";
+      let avisoAuth = "";
+
+      executarComProgresso("Salvando loja e licença", "Loja salva!", async () => {
+        if (senhaNovoUsuario && emailPrincipal) {
+          const appCriador = firebase.apps.find((a) => a.name === "appCriador")
+            || firebase.initializeApp(firebaseConfig, "appCriador");
+          const authCriador = appCriador.auth();
+          try {
+            const cred = await authCriador.createUserWithEmailAndPassword(emailPrincipal, senhaNovoUsuario);
+            uidCriado = cred.user ? cred.user.uid : "";
+            avisoAuth = uidCriado ? ` • Login Auth criado (UID: ${uidCriado})` : "";
+          } catch (errAuth) {
+            if (errAuth && errAuth.code === "auth/email-already-in-use") {
+              avisoAuth = " • E-mail já existia no Authentication.";
+            } else {
+              throw errAuth;
+            }
+          } finally {
+            try { await authCriador.signOut(); } catch (_) {}
+          }
+        }
+
         const updates = {};
-        updates[`mom_clientes/${id}/info`] = {
+        const infoPayload = {
           nome,
           nomeIA,
           emailsAutorizados,
@@ -2829,11 +2865,27 @@
           aniversarioDono,
           bloqueadoManual: false
         };
+        if (uidCriado) infoPayload.uid = uidCriado;
+
+        updates[`mom_clientes/${id}/info`] = infoPayload;
         emailsAutorizados.forEach((em) => {
           updates[`mom_emails_lojas/${em.replace(/\./g, "_")}`] = id;
         });
+        if (uidCriado) {
+          updates[`mom_usuarios/${uidCriado}`] = {
+            email: emailPrincipal,
+            lojaId: id,
+            nome,
+            criadoEm: Date.now()
+          };
+        }
         return db.ref().update(updates);
-      }).then(() => alert(`Loja "${nome}" salva! Plano: ${plano.toUpperCase()} • Válido até ${dataVencimento}.`));
+      }).then(() => {
+        if (document.getElementById("form-loja-senha")) document.getElementById("form-loja-senha").value = "";
+        alert(`Loja "${nome}" salva! Plano: ${plano.toUpperCase()} • Válido até ${dataVencimento}.${avisoAuth}`);
+      }).catch((err) => {
+        alert("Erro ao salvar loja / criar usuário: " + (err && err.message ? err.message : err));
+      });
     }
 
     function salvarFinanceiroConfig() {
