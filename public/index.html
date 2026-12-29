@@ -7077,6 +7077,32 @@ pause
         if (btn) btn.disabled = false;
       }
     }
+    let momChatPollTimer = null;
+    let momChatPollController = null;
+
+    function iniciarPollingChatLateral(atualizarFn, intervaloMs = 2500) {
+      pararPollingChatLateral();
+      const tick = async () => {
+        if (document.hidden) return;
+        if (momChatPollController) momChatPollController.abort();
+        momChatPollController = new AbortController();
+        try {
+          await atualizarFn(momChatPollController.signal);
+        } catch (err) {
+          if (err?.name !== "AbortError") console.warn("[MOM] Poll chat:", err);
+        }
+      };
+      tick();
+      momChatPollTimer = setInterval(tick, intervaloMs);
+    }
+
+    function pararPollingChatLateral() {
+      if (momChatPollTimer) clearInterval(momChatPollTimer);
+      momChatPollTimer = null;
+      if (momChatPollController) momChatPollController.abort();
+      momChatPollController = null;
+    }
+
   </script>
 
 </body>
