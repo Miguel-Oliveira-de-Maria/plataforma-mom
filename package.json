@@ -9,8 +9,11 @@
   "dependencies": {
     "@google/generative-ai": "^0.21.0",
     "@whiskeysockets/baileys": "^6.7.8",
+    "dotenv": "^18.0.10",
     "firebase-admin": "^12.5.0",
     "pino": "^9.4.0",
-    "puppeteer": "^23.6.0"
+    "puppeteer": "^23.6.0",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.34.8"
   }
 }
