@@ -3923,6 +3923,31 @@ pause
         ? `<button type="button" onclick="confirmarPixManualmente('${pidEsc}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✓ Confirmar Pix</button>`
         : "";
 
+      const chatIdPedido = String(p.chatId || p.remoteJid || p.chat || "").trim();
+      const telefonePedido = String(p.telefone || "").trim();
+      const clientePedido = String(p.cliente || "Cliente").trim();
+      const pedidoIdVal = String(p.id || p.pedidoId || pid || "").trim();
+      const temContatoChat = !!(chatIdPedido || telefonePedido);
+      const chatTravadoCard = (typeof isChatTravadoPixLockMOM === "function" && chatIdPedido)
+        ? isChatTravadoPixLockMOM(chatIdPedido)
+        : false;
+      const badgeChatTravado = chatTravadoCard
+        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40" title="Bot pausado para este chat (Pix/Humano)">🔒 Chat travado</span>`
+        : "";
+      const payloadChatAttr = escaparHtml(JSON.stringify({
+        chatId: chatIdPedido,
+        telefone: telefonePedido,
+        cliente: clientePedido,
+        pedidoId: pedidoIdVal
+      }));
+      const btnAbrirChat = temContatoChat
+        ? `<button type="button" onclick='abrirChatLateralMOM(${payloadChatAttr})' class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-[#1CC6FF]/15 text-[#1CC6FF] border border-[#1CC6FF]/40 hover:bg-[#1CC6FF]/25" title="Abrir conversa lateral no WhatsApp">
+             💬 Abrir Chat
+           </button>`
+        : `<button type="button" disabled class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800/70 text-slate-500 border border-slate-700 cursor-not-allowed" title="Sem chatId ou telefone neste pedido">
+             💬 Sem contato
+           </button>`;
+
       let statusWppHtml = "";
       if (p.erroNotificacaoWpp) {
         statusWppHtml = `<div class="text-[11px] text-rose-300 bg-rose-950/50 border border-rose-500/40 px-2.5 py-1 rounded-lg flex items-center justify-between gap-2">
@@ -3986,7 +4011,10 @@ pause
           </div>
 
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            ${badgePagamento}
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${badgePagamento}
+              ${badgeChatTravado}
+            </div>
             ${etapa !== "entregue" ? `<button type="button" onclick="cancelarPedidoPainel('${pidEsc}')" class="text-[10px] font-bold text-rose-400/80 hover:text-rose-300">Cancelar</button>` : ""}
           </div>
 
@@ -3998,6 +4026,7 @@ pause
             <button type="button" onclick="imprimirComandaPorId('${pidEsc}')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40 hover:bg-[#1CC6FF]/15" title="Imprimir etiqueta térmica 80mm">
               🖨️ Etiqueta
             </button>
+            ${btnAbrirChat}
             ${botoesFluxo}
             ${btnConfirmarPix}
           </div>
@@ -4443,6 +4472,17 @@ pause
         }
       });
 
+      const refPixLocks = db.ref(`mom_clientes/${id}/pixLocks`);
+      registrarListenerLoja(refPixLocks, "value", (snap) => {
+        window.momPixLocksCache = snap.val() || {};
+        if (typeof renderizarQuadrantesPedidos === "function") {
+          renderizarQuadrantesPedidos();
+        }
+        if (typeof atualizarIndicadorLockDrawerMOM === "function") {
+          atualizarIndicadorLockDrawerMOM();
+        }
+      });
+
       const refLogs = db.ref(`mom_clientes/${id}/logs`).limitToLast(40);
       registrarListenerLoja(refLogs, "value", (snap) => {
         const container = document.getElementById("lista-logs");
@@ -4530,6 +4570,10 @@ pause
 
     function confirmarPixManualmente(pid) {
       if (!lojaAtualId) return;
+      const pedido = (pedidosLojaCache && pedidosLojaCache[pid]) || {};
+      const chatId = String(pedido.chatId || pedido.remoteJid || pedido.chat || "").trim();
+      const pedidoIdVal = String(pedido.id || pedido.pedidoId || pid || "").trim();
+
       executarComProgresso("Confirmando pagamento Pix e avisando cliente", "Pix confirmado!", () =>
         db.ref(`mom_clientes/${lojaAtualId}/pedidos/${pid}`).update({
           statusPagamento: "PAGO",
@@ -4538,7 +4582,22 @@ pause
           pixConfirmadoEm: Date.now(),
           atualizadoEm: Date.now()
         })
-      );
+      ).then(() => {
+        if (chatId) {
+          fetch("http://127.0.0.1:3001/api/pix-lock", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chatId,
+              pedidoId: pedidoIdVal,
+              motivo: "liberado_painel",
+              ativo: false
+            })
+          }).catch((err) => {
+            console.warn("[MOM] Bot local offline ao liberar pix-lock na confirmação do Pix:", err);
+          });
+        }
+      });
     }
 
     function salvarNomeAtendente() {
@@ -6734,6 +6793,289 @@ pause
             </div>`).join('')
           : '<p class="text-slate-500">Nenhuma campanha enfileirada ainda.</p>';
       });
+    }
+  </script>
+
+
+  <!-- BARRA LATERAL FIXA DE CHAT (DRAWER) MOM -->
+  <aside id="momChatDrawer" class="hidden fixed top-0 right-0 h-screen w-full sm:w-[390px] max-w-[100vw] z-[9999] bg-[#151D2B] border-l border-[#25334D] shadow-2xl flex flex-col">
+    <!-- Cabeçalho -->
+    <div class="p-4 bg-[#0D131D] border-b border-[#25334D] flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h3 id="momChatClienteNome" class="text-sm font-extrabold text-white truncate">Cliente</h3>
+          <span id="momChatLockBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">🔒 Travado</span>
+        </div>
+        <p id="momChatIdentificador" class="text-[11px] font-mono text-[#1CC6FF] truncate mt-0.5">—</p>
+      </div>
+      <button type="button" onclick="fecharChatLateralMOM()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white font-bold text-sm shrink-0" title="Fechar chat">✕</button>
+    </div>
+
+    <!-- Barra de ações -->
+    <div class="px-3 py-2 bg-[#111827] border-b border-[#25334D] flex flex-wrap items-center gap-1.5">
+      <button type="button" onclick="travarChatLateralMOM()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30">
+        🔒 Travar chat (RTDB)
+      </button>
+      <button type="button" onclick="liberarChatLateralMOM()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30">
+        🔓 Liberar chat
+      </button>
+      <button type="button" onclick="carregarHistoricoChatMOM()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40 hover:bg-[#1CC6FF]/15 ml-auto">
+        ↻ Atualizar
+      </button>
+    </div>
+
+    <!-- Status discreto -->
+    <div id="momChatStatus" class="hidden px-3 py-1.5 text-[11px] font-semibold bg-[#0D131D] border-b border-[#25334D] text-slate-300"></div>
+
+    <!-- Área rolável de mensagens -->
+    <div id="momChatMensagens" class="flex-1 overflow-y-auto p-3 space-y-2 bg-[#0D131D]">
+      <p class="text-xs text-slate-500 text-center py-6">Nenhuma mensagem carregada.</p>
+    </div>
+
+    <!-- Formulário de envio -->
+    <form id="momChatForm" onsubmit="enviarMensagemChatLateralMOM(event)" class="p-3 bg-[#151D2B] border-t border-[#25334D] flex items-center gap-2">
+      <input type="text" id="momChatInput" autocomplete="off" placeholder="Digite sua mensagem..." class="mom-input flex-1 px-3 py-2.5 rounded-xl text-xs" />
+      <button type="submit" id="momChatEnviarBtn" class="mom-gradient-btn px-4 py-2.5 rounded-xl text-xs shrink-0 shadow">
+        Enviar
+      </button>
+    </form>
+  </aside>
+
+  <script>
+    // === CHAT LATERAL MOM (DRAWER) & PIX LOCKS ===
+    window.momPixLocksCache = window.momPixLocksCache || {};
+    let momChatContextoAtual = { chatId: "", telefone: "", cliente: "Cliente", pedidoId: "" };
+
+    function escapeHtmlMOM(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function normalizarChavePixLockMOM(chatId) {
+      return String(chatId || "").replace(/[.#$\[\]/]/g, "_");
+    }
+
+    function isChatTravadoPixLockMOM(chatId) {
+      if (!chatId || !window.momPixLocksCache) return false;
+      const cache = window.momPixLocksCache;
+      const lock = cache[chatId] || cache[normalizarChavePixLockMOM(chatId)];
+      if (!lock) return false;
+      return lock.ativo === true && Number(lock.expiraEm || 0) > Date.now();
+    }
+
+    function atualizarIndicadorLockDrawerMOM() {
+      const badge = document.getElementById("momChatLockBadge");
+      if (!badge) return;
+      const travado = isChatTravadoPixLockMOM(momChatContextoAtual.chatId);
+      if (travado) {
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+
+    function setStatusChatMOM(texto, corClasse = "text-slate-300") {
+      const el = document.getElementById("momChatStatus");
+      if (!el) return;
+      if (!texto) {
+        el.classList.add("hidden");
+        el.innerText = "";
+        return;
+      }
+      el.className = `px-3 py-1.5 text-[11px] font-semibold bg-[#0D131D] border-b border-[#25334D] ${corClasse}`;
+      el.innerText = texto;
+      el.classList.remove("hidden");
+    }
+
+    function obterPausaHumanaMinRTDBMOM() {
+      const fromConfig = Number(
+        (typeof configAtual !== "undefined" && configAtual && (configAtual.pausaHumanaMin ?? configAtual.atendimento?.pausaHumanaMin)) || 0
+      );
+      if (fromConfig > 0) return fromConfig;
+      const inputEl = document.getElementById("pausaHumanaMin");
+      const fromInput = Number(inputEl ? inputEl.value : 0);
+      return fromInput > 0 ? fromInput : undefined;
+    }
+
+    function abrirChatLateralMOM(dados = {}) {
+      const drawer = document.getElementById("momChatDrawer");
+      if (!drawer) return;
+
+      momChatContextoAtual = {
+        chatId: String(dados.chatId || "").trim(),
+        telefone: String(dados.telefone || "").trim(),
+        cliente: String(dados.cliente || "Cliente").trim(),
+        pedidoId: String(dados.pedidoId || "").trim()
+      };
+
+      const nomeEl = document.getElementById("momChatClienteNome");
+      const idEl = document.getElementById("momChatIdentificador");
+      if (nomeEl) nomeEl.innerText = momChatContextoAtual.cliente || "Cliente";
+      if (idEl) {
+        const identificador = [momChatContextoAtual.chatId, momChatContextoAtual.telefone].filter(Boolean).join(" • ");
+        idEl.innerText = identificador || "Sem identificador";
+      }
+
+      drawer.classList.remove("hidden");
+      atualizarIndicadorLockDrawerMOM();
+      carregarHistoricoChatMOM();
+    }
+
+    function fecharChatLateralMOM() {
+      const drawer = document.getElementById("momChatDrawer");
+      if (drawer) drawer.classList.add("hidden");
+    }
+
+    async function carregarHistoricoChatMOM() {
+      const container = document.getElementById("momChatMensagens");
+      if (!container) return;
+
+      const { chatId, telefone } = momChatContextoAtual;
+      if (!chatId && !telefone) {
+        container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Sem chatId ou telefone para carregar o histórico.</p>`;
+        return;
+      }
+
+      setStatusChatMOM("Carregando histórico...", "text-[#1CC6FF]");
+      try {
+        const params = new URLSearchParams();
+        if (chatId) params.set("chatId", chatId);
+        if (telefone) params.set("telefone", telefone);
+        const res = await fetch(`http://127.0.0.1:3001/api/mensagens?${params.toString()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const msgs = Array.isArray(data) ? data : (data.mensagens || data.messages || []);
+
+        if (!msgs.length) {
+          container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Nenhuma mensagem encontrada ainda.</p>`;
+        } else {
+          container.innerHTML = msgs.map((m) => {
+            const fromMe = !!(m.fromMe || m.deMim || m.autor === "loja" || m.autor === "bot");
+            const texto = escapeHtmlMOM(m.texto || m.body || m.text || "");
+            const hora = escapeHtmlMOM(m.hora || (m.timestamp ? new Date(Number(m.timestamp)).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""));
+            return `
+              <div class="flex ${fromMe ? "justify-end" : "justify-start"}">
+                <div class="max-w-[82%] px-3 py-2 rounded-2xl text-xs whitespace-pre-wrap break-words ${
+                  fromMe
+                    ? "bg-[#1C2638] text-[#E6F7FF] border border-[#1CC6FF]/35 rounded-br-sm"
+                    : "bg-[#151D2B] text-slate-200 border border-[#25334D] rounded-bl-sm"
+                }">
+                  <div>${texto}</div>
+                  ${hora ? `<div class="text-[9px] text-slate-400 text-right mt-1">${hora}</div>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("");
+          container.scrollTop = container.scrollHeight;
+        }
+        setStatusChatMOM("", "");
+      } catch (err) {
+        console.warn("[MOM] Falha ao carregar histórico do chat local:", err);
+        setStatusChatMOM("Não foi possível carregar o histórico (verifique se o bot local está ativo).", "text-amber-300");
+      }
+    }
+
+    async function travarChatLateralMOM() {
+      const { chatId, pedidoId } = momChatContextoAtual;
+      if (!chatId) {
+        setStatusChatMOM("Este contato não possui chatId válido para travar.", "text-amber-300");
+        return;
+      }
+      const pausaHumanaMin = obterPausaHumanaMinRTDBMOM();
+      const payload = {
+        chatId,
+        pedidoId,
+        motivo: "aguardando_pix_humano",
+        ativo: true
+      };
+      if (pausaHumanaMin !== undefined) {
+        payload.pausaHumanaMin = pausaHumanaMin;
+        payload.minutos = pausaHumanaMin;
+      }
+
+      setStatusChatMOM("Travando chat...", "text-amber-300");
+      try {
+        const res = await fetch("http://127.0.0.1:3001/api/pix-lock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setStatusChatMOM("Chat travado com sucesso.", "text-emerald-400");
+        atualizarIndicadorLockDrawerMOM();
+      } catch (err) {
+        console.warn("[MOM] Erro ao travar chat:", err);
+        setStatusChatMOM("Erro ao travar chat (bot local offline?).", "text-rose-400");
+      }
+    }
+
+    async function liberarChatLateralMOM() {
+      const { chatId, pedidoId } = momChatContextoAtual;
+      if (!chatId) {
+        setStatusChatMOM("Este contato não possui chatId válido para liberar.", "text-amber-300");
+        return;
+      }
+
+      setStatusChatMOM("Liberando chat...", "text-[#1CC6FF]");
+      try {
+        const res = await fetch("http://127.0.0.1:3001/api/pix-lock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chatId,
+            pedidoId,
+            motivo: "liberado_painel",
+            ativo: false
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setStatusChatMOM("Chat liberado para o bot.", "text-emerald-400");
+        atualizarIndicadorLockDrawerMOM();
+      } catch (err) {
+        console.warn("[MOM] Erro ao liberar chat:", err);
+        setStatusChatMOM("Erro ao liberar chat (bot local offline?).", "text-rose-400");
+      }
+    }
+
+    async function enviarMensagemChatLateralMOM(event) {
+      if (event) event.preventDefault();
+      const input = document.getElementById("momChatInput");
+      const btn = document.getElementById("momChatEnviarBtn");
+      const texto = (input ? input.value : "").trim();
+      if (!texto) return;
+
+      const { chatId, telefone, pedidoId } = momChatContextoAtual;
+      if (!chatId && !telefone) {
+        setStatusChatMOM("Sem chatId ou telefone para enviar mensagem.", "text-amber-300");
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      setStatusChatMOM("Enviando mensagem...", "text-[#1CC6FF]");
+      try {
+        const res = await fetch("http://127.0.0.1:3001/api/enviar-mensagem", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chatId, telefone, pedidoId, texto })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data && data.ok === true) {
+          if (input) input.value = "";
+          setStatusChatMOM("Mensagem enviada!", "text-emerald-400");
+          carregarHistoricoChatMOM();
+        } else {
+          setStatusChatMOM("Não foi possível confirmar o envio da mensagem.", "text-rose-400");
+        }
+      } catch (err) {
+        console.warn("[MOM] Erro ao enviar mensagem:", err);
+        setStatusChatMOM("Erro ao enviar mensagem (bot local offline?).", "text-rose-400");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
   </script>
 
