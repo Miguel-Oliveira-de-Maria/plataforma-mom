@@ -7248,5 +7248,634 @@ pause
     });
   </script>
 
+
+<!-- MOM PATCH CONSOLIDADO: Drawer de Turno, Datas DD-MM-AAAA, Minimização 1/2/3 e Chat WPP -->
+<style>
+  .mom-btn-ver-pedidos {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(99, 102, 241, 0.18);
+    color: #e0e7ff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .mom-btn-ver-pedidos:hover {
+    background: rgba(99, 102, 241, 0.35);
+  }
+
+  .mom-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.72);
+    backdrop-filter: blur(2px);
+    z-index: 9998;
+    display: none;
+  }
+  .mom-drawer-backdrop.open {
+    display: block;
+  }
+
+  .mom-drawer {
+    position: fixed;
+    top: 0;
+    right: -520px;
+    width: min(500px, 100vw);
+    height: 100vh;
+    background: #0b1220;
+    border-left: 1px solid rgba(148, 163, 184, 0.2);
+    box-shadow: -16px 0 40px rgba(0, 0, 0, 0.55);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    transition: right 0.22s ease;
+    color: #e2e8f0;
+  }
+  .mom-drawer.open {
+    right: 0;
+  }
+
+  .mom-drawer-header {
+    padding: 18px 20px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    background: #0f172a;
+  }
+  .mom-drawer-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mom-drawer-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .mom-drawer-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    background: transparent;
+    color: #e2e8f0;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .mom-drawer-total-box {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .mom-drawer-total-label {
+    font-size: 12px;
+    color: #a7f3d0;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .mom-drawer-total-value {
+    font-size: 22px;
+    font-weight: 800;
+    color: #34d399;
+  }
+  .mom-drawer-meta {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #94a3b8;
+  }
+
+  .mom-drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mom-pedido-card {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #111827;
+    border: 1px solid rgba(148, 163, 184, 0.15);
+  }
+  .mom-pedido-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .mom-pedido-sub {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .mom-pedido-itens {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #cbd5e1;
+    white-space: pre-line;
+  }
+</style>
+
+<div id="momDrawerBackdrop" class="mom-drawer-backdrop"></div>
+<aside id="momTurnoDrawer" class="mom-drawer" aria-hidden="true">
+  <div class="mom-drawer-header">
+    <div class="mom-drawer-top">
+      <h3 id="momDrawerTitulo" class="mom-drawer-title">Pedidos do Turno</h3>
+      <button id="momDrawerFechar" class="mom-drawer-close" type="button" aria-label="Fechar">×</button>
+    </div>
+    <div class="mom-drawer-total-box">
+      <span class="mom-drawer-total-label">Valor total do turno</span>
+      <span id="momDrawerTotal" class="mom-drawer-total-value">R$ 0,00</span>
+    </div>
+    <div id="momDrawerMeta" class="mom-drawer-meta">0 pedidos</div>
+  </div>
+  <div id="momDrawerLista" class="mom-drawer-body"></div>
+</aside>
+
+<script>
+  (() => {
+    // 1. CONFIGURAÇÃO E ESTADO DE TURNO / EXPEDIENTE
+    const MOM_CONFIG = {
+      modoFiltro: 'expediente', // 'dia' | 'expediente'
+      horaInicioExpediente: '17:00',
+      cruzaMeiaNoite: true,
+      storageKeyTurnoAtivo: 'mom_turno_ativo_id'
+    };
+
+    function escapeHtmlMOM(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatBRL(valor) {
+      const num = Number(valor) || 0;
+      return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function extrairValorPedido(pedido) {
+      const raw = pedido?.totalEstimado ?? pedido?.total ?? pedido?.valorTotal ?? 0;
+      if (typeof raw === 'number') return raw;
+      const limpo = String(raw).replace(/[^\d,.-]/g, '').replace(',', '.');
+      return Number(limpo) || 0;
+    }
+
+    function formatarTurnoBR(valor) {
+      if (!valor) return '';
+      if (valor instanceof Date && !Number.isNaN(valor.getTime())) {
+        const dd = String(valor.getDate()).padStart(2, '0');
+        const mm = String(valor.getMonth() + 1).padStart(2, '0');
+        const aaaa = valor.getFullYear();
+        return `${dd}-${mm}-${aaaa}`;
+      }
+      if (typeof valor === 'number') return formatarTurnoBR(new Date(valor));
+
+      const str = String(valor).trim();
+      let m = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+
+      m = str.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
+      if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+
+      m = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+      if (m) return `${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}-${m[3]}`;
+
+      const dt = new Date(str);
+      return Number.isNaN(dt.getTime()) ? str : formatarTurnoBR(dt);
+    }
+
+    function getChaveTurnoHoje(date = new Date()) {
+      return formatarTurnoBR(date);
+    }
+
+    function getInicioJanelaAtual(agora = new Date()) {
+      if (MOM_CONFIG.modoFiltro === 'dia') {
+        return new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), 0, 0, 0, 0);
+      }
+      const [hh, mm] = MOM_CONFIG.horaInicioExpediente.split(':').map(Number);
+      const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate(), hh || 0, mm || 0, 0, 0);
+      if (MOM_CONFIG.cruzaMeiaNoite && agora < inicioHoje) {
+        inicioHoje.setDate(inicioHoje.getDate() - 1);
+      }
+      return inicioHoje;
+    }
+
+    const state = {
+      pedidos: [],
+      turnos: [],
+      turnoAtivoId: localStorage.getItem(MOM_CONFIG.storageKeyTurnoAtivo) || getChaveTurnoHoje()
+    };
+
+    function pedidoPertenceAoPeriodoAtual(pedido) {
+      if (pedido.caixaFechado === true || pedido.fechado === true) return false;
+      if (pedido.turnoId && formatarTurnoBR(pedido.turnoId) !== formatarTurnoBR(state.turnoAtivoId) && pedido.turnoId !== state.turnoAtivoId) {
+        return false;
+      }
+      const ts = pedido.createdAt || pedido.criadoEm || pedido.timestamp || pedido.dataHora;
+      if (!ts) return true;
+      const dataPedido = ts instanceof Date ? ts : new Date(ts);
+      if (Number.isNaN(dataPedido.getTime())) return true;
+      return dataPedido >= getInicioJanelaAtual(new Date());
+    }
+
+    function renderColunaFinalizadosFiltrada() {
+      const pedidosAtivos = state.pedidos.filter(pedidoPertenceAoPeriodoAtual);
+      const entreguesAtivos = pedidosAtivos.filter((p) =>
+        ['entregue', 'finalizado', 'concluido', 'concluído'].includes(String(p.status || '').toLowerCase())
+      );
+      if (typeof window.renderColunaEntregues === 'function') {
+        window.renderColunaEntregues(entreguesAtivos);
+      }
+    }
+
+    function injetarBotoesVerPedidosNoHistorico() {
+      const cards = document.querySelectorAll('[data-turno-id], .turno-card, .historico-turno-item');
+      cards.forEach((card) => {
+        if (card.querySelector('.mom-btn-ver-pedidos')) return;
+        const texto = card.textContent || '';
+        const match = texto.match(/Turno\s+(\d{2,4}[-/]\d{2}[-/]\d{2,4}(?:-[\w]+)?)/i);
+        const turnoId = card.dataset.turnoId || (match ? match[1] : null);
+        if (!turnoId) return;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mom-btn-ver-pedidos';
+        btn.textContent = 'Ver pedidos';
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          window.MOM_abrirDrawerTurno(turnoId);
+        });
+        card.appendChild(btn);
+      });
+    }
+
+    window.MOM_syncPainel = function ({ pedidos, turnos, turnoAtivoId } = {}) {
+      if (Array.isArray(pedidos)) state.pedidos = pedidos;
+      if (Array.isArray(turnos)) state.turnos = turnos;
+      if (turnoAtivoId) {
+        state.turnoAtivoId = turnoAtivoId;
+        localStorage.setItem(MOM_CONFIG.storageKeyTurnoAtivo, turnoAtivoId);
+      }
+      renderColunaFinalizadosFiltrada();
+      injetarBotoesVerPedidosNoHistorico();
+    };
+
+    window.MOM_aposFecharCaixa = function (novoTurnoId) {
+      const proximoTurno = novoTurnoId || `${getChaveTurnoHoje()}-${Date.now().toString().slice(-4)}`;
+      state.turnoAtivoId = proximoTurno;
+      localStorage.setItem(MOM_CONFIG.storageKeyTurnoAtivo, proximoTurno);
+
+      state.pedidos = state.pedidos.map((p) => ({
+        ...p,
+        caixaFechado: p.caixaFechado || ['entregue', 'finalizado', 'concluido', 'concluído'].includes(String(p.status || '').toLowerCase())
+      }));
+
+      renderColunaFinalizadosFiltrada();
+      injetarBotoesVerPedidosNoHistorico();
+    };
+
+    window.MOM_abrirDrawerTurno = function (turnoId) {
+      const drawer = document.getElementById('momTurnoDrawer');
+      const backdrop = document.getElementById('momDrawerBackdrop');
+      const tituloEl = document.getElementById('momDrawerTitulo');
+      const totalEl = document.getElementById('momDrawerTotal');
+      const metaEl = document.getElementById('momDrawerMeta');
+      const listaEl = document.getElementById('momDrawerLista');
+      if (!drawer || !backdrop || !tituloEl || !totalEl || !metaEl || !listaEl) return;
+
+      const turnoAlvoBR = formatarTurnoBR(turnoId);
+      const pedidosDoTurno = state.pedidos.filter((p) => {
+        if (p.turnoId === turnoId) return true;
+        const pTurnoBR = formatarTurnoBR(p.turnoData || p.turno || p.createdAt || p.dataHora || 0);
+        return Boolean(turnoAlvoBR && pTurnoBR && turnoAlvoBR.startsWith(pTurnoBR));
+      });
+
+      const totalTurno = pedidosDoTurno.reduce((acc, p) => acc + extrairValorPedido(p), 0);
+      tituloEl.textContent = `Turno ${turnoAlvoBR || turnoId}`;
+      totalEl.textContent = formatBRL(totalTurno);
+      metaEl.textContent = `${pedidosDoTurno.length} pedido(s) encontrado(s)`;
+
+      if (!pedidosDoTurno.length) {
+        listaEl.innerHTML = '<div class="mom-pedido-sub">Nenhum pedido vinculado a este turno.</div>';
+      } else {
+        listaEl.innerHTML = pedidosDoTurno.map((p) => {
+          const valor = formatBRL(extrairValorPedido(p));
+          const itensTexto = Array.isArray(p.itens)
+            ? p.itens.map((i) => `${i.qtd || 1}x ${i.nome || i.titulo || 'Item'}`).join('\n')
+            : (p.itensTexto || p.resumo || '');
+
+          return `
+            <article class="mom-pedido-card">
+              <div class="mom-pedido-head">
+                <span>${escapeHtmlMOM(p.cliente || p.nomeCliente || 'Cliente')}</span>
+                <span>${escapeHtmlMOM(valor)}</span>
+              </div>
+              <div class="mom-pedido-sub">
+                ${escapeHtmlMOM(p.tipo || 'Entrega')} • ${escapeHtmlMOM(p.pagamento || 'Pagamento não informado')} • ${escapeHtmlMOM(p.status || 'Finalizado')}
+              </div>
+              ${itensTexto ? `<div class="mom-pedido-itens">${escapeHtmlMOM(itensTexto)}</div>` : ''}
+            </article>
+          `;
+        }).join('');
+      }
+
+      backdrop.classList.add('open');
+      drawer.classList.add('open');
+      drawer.setAttribute('aria-hidden', 'false');
+    };
+
+    function fecharDrawer() {
+      const drawer = document.getElementById('momTurnoDrawer');
+      const backdrop = document.getElementById('momDrawerBackdrop');
+      drawer?.classList.remove('open');
+      backdrop?.classList.remove('open');
+      drawer?.setAttribute('aria-hidden', 'true');
+    }
+
+    document.getElementById('momDrawerFechar')?.addEventListener('click', fecharDrawer);
+    document.getElementById('momDrawerBackdrop')?.addEventListener('click', fecharDrawer);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') fecharDrawer();
+    });
+
+    // 2. MINIMIZAÇÃO PADRÃO EM TODAS AS LISTAS (1, 2 E 3)
+    const pedidosMinimizadosMOM = new Set();
+
+    window.pedidoEstaMinimizadoMOM = function (pedidoId) {
+      const key = String(pedidoId || '');
+      return !key ? true : !pedidosMinimizadosMOM.has(`expandido:${key}`);
+    };
+
+    window.alternarMinimizarPedidoMOM = function (pedidoId, btnEl) {
+      const key = String(pedidoId || '');
+      const corpo = document.getElementById(`pedido-corpo-${key}`);
+      if (!corpo) return;
+
+      const expandidoKey = `expandido:${key}`;
+      const vaiExpandir = window.pedidoEstaMinimizadoMOM(key);
+
+      if (vaiExpandir) pedidosMinimizadosMOM.add(expandidoKey);
+      else pedidosMinimizadosMOM.delete(expandidoKey);
+
+      corpo.classList.toggle('hidden', !vaiExpandir);
+      if (btnEl) {
+        btnEl.textContent = vaiExpandir ? 'Minimizar' : 'Expandir';
+        btnEl.setAttribute('aria-expanded', String(vaiExpandir));
+      }
+    };
+
+    window.renderCardPedidoMOM = function (pedido) {
+      const minimizado = window.pedidoEstaMinimizadoMOM(pedido.id);
+      const idEsc = escapeHtmlMOM(pedido.id);
+      return `
+        <div class="rounded-xl border border-[#25334D] bg-[#121926] p-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-semibold text-white">${escapeHtmlMOM(pedido.cliente || 'Cliente')}</div>
+              <div class="text-[11px] text-slate-400">${escapeHtmlMOM(pedido.statusLabel || '')}</div>
+            </div>
+            <div class="text-sm font-bold text-emerald-400">${escapeHtmlMOM(pedido.totalFormatado || '')}</div>
+          </div>
+          <div id="pedido-corpo-${idEsc}" class="${minimizado ? 'hidden' : ''} mt-2 rounded-lg bg-[#0D131E] p-2.5 text-xs text-slate-200 whitespace-pre-line">
+            ${escapeHtmlMOM(pedido.resumoTexto || '')}
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" onclick="imprimirEtiqueta('${idEsc}')">Etiqueta</button>
+            <button type="button" onclick="abrirChatLateralMOM({ pedidoId: '${idEsc}' })">Abrir Chat</button>
+            <button type="button" onclick="reabrirPedido('${idEsc}')">Reabrir</button>
+            <button type="button" aria-expanded="${String(!minimizado)}" onclick="alternarMinimizarPedidoMOM('${idEsc}', this)">
+              ${minimizado ? 'Expandir' : 'Minimizar'}
+            </button>
+          </div>
+        </div>
+      `;
+    };
+
+    // 3. CHAT LATERAL WPP (PEDIDOS + CARTEIRA "CHAMAR WPP")
+    if (typeof window.momChatContextoAtual === 'undefined') {
+      window.momChatContextoAtual = { chatId: '', telefone: '', cliente: 'Cliente', pedidoId: '' };
+    }
+
+    let momChatAbortController = null;
+    let momChatPollTimer = null;
+
+    function pararPollingChatLateral() {
+      if (momChatPollTimer) {
+        clearInterval(momChatPollTimer);
+        momChatPollTimer = null;
+      }
+      if (momChatAbortController) {
+        momChatAbortController.abort();
+        momChatAbortController = null;
+      }
+    }
+
+    function iniciarPollingChatLateral(fnCarregar, intervaloMs = 2500) {
+      pararPollingChatLateral();
+      const executar = () => {
+        momChatAbortController = new AbortController();
+        fnCarregar(momChatAbortController.signal);
+      };
+      executar();
+      momChatPollTimer = setInterval(executar, intervaloMs);
+    }
+
+    function setStatusChatMOM(texto, classeCor = '') {
+      const el = document.getElementById('momChatStatus');
+      if (!el) return;
+      el.textContent = texto;
+      el.className = `text-[11px] ${classeCor}`.trim();
+    }
+
+    window.normalizarContatoChatMOM = function (raw) {
+      const txt = String(raw || '').trim();
+      if (!txt) return { chatId: '', telefone: '' };
+      if (txt.includes('@')) return { chatId: txt, telefone: '' };
+      const digitos = txt.replace(/\D/g, '');
+      if (digitos.length >= 14 && !digitos.startsWith('55')) {
+        return { chatId: `${digitos}@lid`, telefone: digitos };
+      }
+      return { chatId: '', telefone: digitos };
+    };
+
+    window.carregarHistoricoChatMOM = async function (signal = null) {
+      const container = document.getElementById('momChatMensagens');
+      if (!container) return;
+
+      const { chatId, telefone } = window.momChatContextoAtual;
+      if (!chatId && !telefone) {
+        container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Sem chatId ou telefone para carregar o histórico.</p>`;
+        return;
+      }
+
+      setStatusChatMOM('Carregando histórico...', 'text-[#1CC6FF]');
+      try {
+        const params = new URLSearchParams();
+        if (chatId) params.set('chatId', chatId);
+        if (telefone) params.set('telefone', telefone);
+        const res = await fetch(`http://127.0.0.1:3001/api/mensagens?${params.toString()}`, signal ? { signal } : {});
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const msgs = Array.isArray(data) ? data : (data.mensagens || data.messages || []);
+
+        if (!msgs.length) {
+          container.innerHTML = `<p class="text-xs text-slate-500 text-center py-6">Nenhuma mensagem encontrada ainda.</p>`;
+        } else {
+          const pertoDoFim = (container.scrollHeight - container.scrollTop - container.clientHeight) < 80;
+          container.innerHTML = msgs.map((m) => {
+            const fromMe = !!(m.fromMe || m.deMim || m.autor === 'loja' || m.autor === 'bot');
+            const texto = escapeHtmlMOM(m.texto || m.body || m.text || '');
+            const hora = escapeHtmlMOM(m.hora || (m.timestamp ? new Date(Number(m.timestamp)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''));
+            return `
+              <div class="flex ${fromMe ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[82%] px-3 py-2 rounded-2xl text-xs whitespace-pre-wrap break-words ${
+                  fromMe
+                    ? 'bg-[#1C2638] text-[#E6F7FF] border border-[#1CC6FF]/35 rounded-br-sm'
+                    : 'bg-[#151D2B] text-slate-200 border border-[#25334D] rounded-bl-sm'
+                }">
+                  <div>${texto}</div>
+                  ${hora ? `<div class="text-[9px] text-slate-400 text-right mt-1">${hora}</div>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+          if (pertoDoFim) container.scrollTop = container.scrollHeight;
+        }
+        setStatusChatMOM('', '');
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        console.warn('[MOM] Falha ao carregar histórico do chat local:', err);
+        setStatusChatMOM('Não foi possível carregar o histórico (verifique se o bot local está ativo).', 'text-amber-300');
+      }
+    };
+
+    window.abrirChatLateralMOM = function (dados = {}) {
+      const drawer = document.getElementById('momChatDrawer');
+      if (!drawer) return;
+
+      window.momChatContextoAtual = {
+        chatId: String(dados.chatId || '').trim(),
+        telefone: String(dados.telefone || '').trim(),
+        cliente: String(dados.cliente || 'Cliente').trim(),
+        pedidoId: String(dados.pedidoId || '').trim()
+      };
+
+      const nomeEl = document.getElementById('momChatClienteNome');
+      const idEl = document.getElementById('momChatIdentificador');
+      if (nomeEl) nomeEl.innerText = window.momChatContextoAtual.cliente || 'Cliente';
+      if (idEl) {
+        idEl.innerText = [window.momChatContextoAtual.chatId, window.momChatContextoAtual.telefone].filter(Boolean).join(' • ') || 'Sem identificador';
+      }
+
+      drawer.classList.remove('hidden');
+      if (typeof atualizarIndicadorLockDrawerMOM === 'function') atualizarIndicadorLockDrawerMOM();
+      iniciarPollingChatLateral((signal) => window.carregarHistoricoChatMOM(signal), 2500);
+    };
+
+    window.fecharChatLateralMOM = function () {
+      pararPollingChatLateral();
+      document.getElementById('momChatDrawer')?.classList.add('hidden');
+    };
+
+    window.chamarWppDrawerMOM = function (clienteObj = {}) {
+      const contatoRaw = clienteObj.chatId || clienteObj.telefone || clienteObj.contato || clienteObj.id || '';
+      const { chatId, telefone } = window.normalizarContatoChatMOM(contatoRaw);
+      window.abrirChatLateralMOM({
+        chatId,
+        telefone,
+        cliente: clienteObj.nome || clienteObj.cliente || 'Cliente',
+        pedidoId: clienteObj.ultimoPedidoId || ''
+      });
+    };
+
+    // Delegação segura para botões [data-chamar-wpp] sem quebrar aspas no HTML
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-chamar-wpp]');
+      if (!btn) return;
+      e.preventDefault();
+      try {
+        const payload = JSON.parse(decodeURIComponent(btn.getAttribute('data-chamar-wpp') || '%7B%7D'));
+        window.chamarWppDrawerMOM(payload);
+      } catch (_) {}
+    });
+
+    // 4. GUARDA DE ABA HISTÓRICO, VISIBILIDADE E ENCERRAMENTO
+    let turnosListenerLojaIdPatch = '';
+    if (typeof mudarAba === 'function') {
+      const _mudarAbaOrig = mudarAba;
+      window.mudarAba = function (nome) {
+        _mudarAbaOrig(nome);
+        if (nome === 'historico') {
+          if (typeof lojaAtualId !== 'undefined' && lojaAtualId && typeof db !== 'undefined') {
+            if (turnosListenerLojaIdPatch !== lojaAtualId) {
+              turnosListenerLojaIdPatch = lojaAtualId;
+              const refTurnos = db.ref(`mom_clientes/${lojaAtualId}/turnos`);
+              const cb = (s) => {
+                window.turnosCachePatch = s.val() || {};
+                if (typeof renderizarHistoricoPedidos === 'function') renderizarHistoricoPedidos();
+              };
+              if (typeof registrarListenerLoja === 'function') registrarListenerLoja(refTurnos, 'value', cb);
+              else refTurnos.on('value', cb);
+            }
+          } else if (typeof renderizarHistoricoPedidos === 'function') {
+            renderizarHistoricoPedidos();
+          }
+        }
+      };
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      const drawer = document.getElementById('momChatDrawer');
+      const aberto = drawer && !drawer.classList.contains('hidden');
+      if (document.hidden) pararPollingChatLateral();
+      else if (aberto && (window.momChatContextoAtual.chatId || window.momChatContextoAtual.telefone)) {
+        iniciarPollingChatLateral((signal) => window.carregarHistoricoChatMOM(signal), 2500);
+      }
+    });
+
+    function limparSessaoChatMOM() {
+      turnosListenerLojaIdPatch = '';
+      pararPollingChatLateral();
+    }
+
+    if (typeof sairDoPainel === 'function') {
+      const _sairOrig = sairDoPainel;
+      window.sairDoPainel = function (...args) {
+        limparSessaoChatMOM();
+        return _sairOrig.apply(this, args);
+      };
+    }
+
+    if (typeof abrirVisaoMaster === 'function') {
+      const _masterOrig = abrirVisaoMaster;
+      window.abrirVisaoMaster = function (...args) {
+        limparSessaoChatMOM();
+        return _masterOrig.apply(this, args);
+      };
+    }
+
+    window.addEventListener('beforeunload', () => {
+      limparSessaoChatMOM();
+      if (typeof lojaAtualId !== 'undefined' && lojaAtualId && typeof isMaster !== 'undefined' && !isMaster && typeof db !== 'undefined') {
+        db.ref(`mom_clientes/${lojaAtualId}/status/dashboardHeartbeat`).set(0);
+      }
+    });
+
+    const observer = new MutationObserver(() => injetarBotoesVerPedidosNoHistorico());
+    observer.observe(document.body, { childList: true, subtree: true });
+  })();
+</script>
+
 </body>
 </html>
