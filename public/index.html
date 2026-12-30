@@ -100,6 +100,52 @@
         box-sizing: border-box;
       }
     }
+    .mom-pedido-card {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .mom-pedido-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background: transparent;
+      color: inherit;
+      border: 0;
+      cursor: pointer;
+      text-align: left;
+    }
+    .mom-pedido-resumo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .mom-pedido-cliente {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mom-pedido-chevron {
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+    }
+    .mom-pedido-card[data-expanded="true"] .mom-pedido-chevron {
+      transform: rotate(180deg);
+    }
+    .mom-pedido-body {
+      display: none;
+      padding: 0 14px 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .mom-pedido-card[data-expanded="true"] .mom-pedido-body {
+      display: block;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -948,6 +994,8 @@
               </button>
             </div>
           </div>
+
+          <div id="listaPedidosAtivosMOM"></div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
             <!-- QUADRANTE 1: EM PREPARO / NOVOS -->
@@ -7103,6 +7151,101 @@ pause
       momChatPollController = null;
     }
 
+  </script>
+
+  <script>
+    const pedidosExpandidosMOM = new Set();
+
+    function escapeTextoMOM(valor) {
+      return String(valor ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function criarCardPedidoAcordeaoMOM(pedido) {
+      const id = String(pedido.id);
+      const expandido = pedidosExpandidosMOM.has(id);
+
+      const card = document.createElement("div");
+      card.className = "mom-pedido-card";
+      card.dataset.pedidoId = id;
+      card.dataset.expanded = expandido ? "true" : "false";
+
+      const header = document.createElement("button");
+      header.type = "button";
+      header.className = "mom-pedido-header";
+      header.setAttribute("aria-expanded", expandido ? "true" : "false");
+      header.dataset.action = "toggle-pedido";
+      header.dataset.pedidoId = id;
+
+      const resumo = document.createElement("div");
+      resumo.className = "mom-pedido-resumo";
+
+      const nomeCliente = document.createElement("span");
+      nomeCliente.className = "mom-pedido-cliente";
+      nomeCliente.textContent = pedido.clienteNome || "Cliente sem nome";
+
+      const meta = document.createElement("span");
+      meta.textContent = `#${id} • ${pedido.status || "Ativo"}`;
+
+      resumo.append(nomeCliente, meta);
+
+      const chevron = document.createElement("span");
+      chevron.className = "mom-pedido-chevron";
+      chevron.setAttribute("aria-hidden", "true");
+      chevron.textContent = "▾";
+
+      header.append(resumo, chevron);
+
+      const body = document.createElement("div");
+      body.className = "mom-pedido-body";
+      body.innerHTML = `
+        <div><strong>Itens:</strong> ${escapeTextoMOM(pedido.itensResumo || "")}</div>
+        <div><strong>Total:</strong> ${escapeTextoMOM(pedido.totalFormatado || "")}</div>
+        <div><strong>Pagamento:</strong> ${escapeTextoMOM(pedido.pagamento || "")}</div>
+      `;
+
+      card.append(header, body);
+      return card;
+    }
+
+    function renderizarPedidosAcordeaoMOM(pedidos) {
+      const container = document.getElementById("listaPedidosAtivosMOM");
+      if (!container) return;
+
+      const idsAtuais = new Set(pedidos.map((p) => String(p.id)));
+      for (const idSalvo of Array.from(pedidosExpandidosMOM)) {
+        if (!idsAtuais.has(idSalvo)) pedidosExpandidosMOM.delete(idSalvo);
+      }
+
+      const fragment = document.createDocumentFragment();
+      pedidos.forEach((pedido) => fragment.appendChild(criarCardPedidoAcordeaoMOM(pedido)));
+      container.replaceChildren(fragment);
+    }
+
+    document.addEventListener("click", (event) => {
+      const btn = event.target.closest('[data-action="toggle-pedido"]');
+      if (!btn) return;
+
+      const id = btn.dataset.pedidoId;
+      if (!id) return;
+
+      const card = document.querySelector(`.mom-pedido-card[data-pedido-id="${CSS.escape(id)}"]`);
+      if (!card) return;
+
+      const vaiExpandir = !pedidosExpandidosMOM.has(id);
+      if (vaiExpandir) {
+        pedidosExpandidosMOM.add(id);
+      } else {
+        pedidosExpandidosMOM.delete(id);
+      }
+
+      card.dataset.expanded = vaiExpandir ? "true" : "false";
+      btn.setAttribute("aria-expanded", vaiExpandir ? "true" : "false");
+    });
   </script>
 
 </body>
