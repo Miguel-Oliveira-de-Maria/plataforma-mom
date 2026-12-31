@@ -1702,10 +1702,17 @@
               <h2 class="text-lg font-extrabold text-white">Histórico de Pedidos & Conferência de Turnos</h2>
               <p class="text-xs text-slate-400">Filtre por dia, semana ou mês e confira turnos encerrados automaticamente sem clique em Fechar Caixa.</p>
             </div>
-            <div class="flex flex-wrap gap-2 text-xs font-extrabold">
+            <div class="flex flex-wrap items-center gap-2 text-xs font-extrabold">
               <button type="button" onclick="setFiltroHistorico('dia')" id="hist-btn-dia" class="px-3 py-1.5 rounded-xl mom-gradient-btn">Dia</button>
               <button type="button" onclick="setFiltroHistorico('semana')" id="hist-btn-semana" class="px-3 py-1.5 rounded-xl bg-[#0D131D] text-slate-300 border border-[#25334D]">Semana</button>
               <button type="button" onclick="setFiltroHistorico('mes')" id="hist-btn-mes" class="px-3 py-1.5 rounded-xl bg-[#0D131D] text-slate-300 border border-[#25334D]">Mês</button>
+              <div class="flex flex-wrap items-center gap-2 mt-2">
+                <input id="hist-data-ini" type="date" onchange="renderizarHistoricoPedidos()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200" />
+                <input id="hist-hora-ini" type="time" onchange="renderizarHistoricoPedidos()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200" />
+                <span class="text-slate-500 text-xs">até</span>
+                <input id="hist-data-fim" type="date" onchange="renderizarHistoricoPedidos()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200" />
+                <input id="hist-hora-fim" type="time" onchange="renderizarHistoricoPedidos()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200" />
+              </div>
             </div>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -3950,6 +3957,14 @@ pause
       return { texto: "Pagar na Entrega/Balcão", classe: "bg-slate-800 text-slate-300", comanda: "PAGAR NA ENTREGA/BALCAO" };
     }
 
+    const pedidosMinimizados = new Set();
+
+    function toggleMinimizarPedido(pid) {
+      if (pedidosMinimizados.has(pid)) pedidosMinimizados.delete(pid);
+      else pedidosMinimizados.add(pid);
+      renderizarQuadrantesPedidos();
+    }
+
     function renderizarCardPedidoQuadrante(pid, p, etapa) {
       const pidEsc = escaparHtml(pid);
       const retirada = ehPedidoRetirada(p);
@@ -4055,7 +4070,12 @@ pause
                 📱 ${telCli} ${horaStr ? `• ${horaStr}` : ""} ${tempoDecorrido ? `• <span class="text-amber-300 font-bold">${escaparHtml(tempoDecorrido)}</span>` : ""}
               </div>
             </div>
-            ${totalVal > 0 ? `<span class="text-xs font-black text-emerald-400 shrink-0">R$ ${totalVal.toFixed(2)}</span>` : ""}
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${totalVal > 0 ? `<span class="text-xs font-black text-emerald-400 shrink-0">R$ ${totalVal.toFixed(2)}</span>` : ""}
+              <button type="button" onclick="toggleMinimizarPedido('${pidEsc}')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
+                ${pedidosMinimizados.has(pid) ? "►" : "▼"}
+              </button>
+            </div>
           </div>
 
           <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -4066,6 +4086,7 @@ pause
             ${etapa !== "entregue" ? `<button type="button" onclick="cancelarPedidoPainel('${pidEsc}')" class="text-[10px] font-bold text-rose-400/80 hover:text-rose-300">Cancelar</button>` : ""}
           </div>
 
+          ${!pedidosMinimizados.has(pid) ? `
           <pre class="text-xs text-slate-200 whitespace-pre-wrap font-sans bg-[#151D2B] p-2.5 rounded-lg border border-[#25334D]/60">${resumoEsc}</pre>
 
           ${statusWppHtml}
@@ -4078,6 +4099,7 @@ pause
             ${botoesFluxo}
             ${btnConfirmarPix}
           </div>
+          ` : ``}
         </div>
       `;
     }
@@ -4225,6 +4247,21 @@ pause
       ultimoLogIdAlertado = "";
       somAniversarioClienteTocadoNaSessao = false;
       pedidosLojaCache = {};
+      ["infoEnderecoLoja", "atend-endereco-contato", "entrega-cep-origem", "pix-chave-manual", "pix-favorecido-manual"].forEach((campoId) => {
+        const el = document.getElementById(campoId);
+        if (el) el.value = "";
+      });
+
+      const listaLogsEl = document.getElementById("lista-logs");
+      if (listaLogsEl) {
+        listaLogsEl.innerHTML = `<p class="text-slate-500 text-sm">Nenhum registro ainda.</p>`;
+      }
+
+      const badgeOcorr = document.getElementById("badge-ocorrencias");
+      if (badgeOcorr) {
+        badgeOcorr.innerText = "0";
+        badgeOcorr.classList.add("hidden");
+      }
 
       document.getElementById("visao-master").classList.add("hidden");
       document.getElementById("tela-bloqueio").classList.add("hidden");
@@ -4783,6 +4820,11 @@ pause
           definirProgresso(100, "Arquivo enviado para a IA!", false);
         });
       };
+      reader.onerror = () => {
+        statusEl.className = "text-[11px] font-bold text-rose-400";
+        statusEl.innerText = "Erro ao ler o arquivo selecionado.";
+        definirProgresso(100, "Falha ao ler arquivo", false);
+      };
       reader.readAsDataURL(file);
     }
 
@@ -5021,7 +5063,15 @@ pause
         configAtual.msgAniversario = document.getElementById("msg-aniversario-padrao").value.trim();
       }
 
-      const pausaHumano = Number(document.getElementById("atend-pausa-min").value) || Number(document.getElementById("pausaHumanaMin").value) || 20;
+      const pausaHumano = Math.max(
+        1,
+        Math.min(
+          240,
+          Number(document.getElementById("atend-pausa-min")?.value) ||
+          Number(document.getElementById("pausaHumanaMin")?.value) ||
+          20
+        )
+      );
       configAtual.pausaHumanaMin = pausaHumano;
       configAtual.atendimento = {
         temAtendenteWhatsapp: document.getElementById("chk-tem-atendente-whatsapp").checked,
@@ -5678,28 +5728,51 @@ pause
       return m ? Number(m[1].replace(/\./g, "").replace(",", ".")) || 0 : 0;
     }
 
-    function fecharCaixaTurnoAtual() {
-      if (typeof lojaAtualId === "undefined" || !lojaAtualId) return;
-      const pedidos = Object.values(obterPedidosSeguroPatch());
-      const abertos = pedidos.filter((p) => {
-        if (!p || String(p.statusPedido || "").toUpperCase() === "CANCELADO") return false;
-        const etapa = (typeof obterEtapaPedido === "function") ? obterEtapaPedido(p) : "";
-        return etapa !== "entregue";
-      });
-      if (abertos.length && !confirm(`Ainda há ${abertos.length} pedido(s) em aberto. Deseja encerrar o turno mesmo assim?`)) return;
+    async function fecharCaixaTurnoAtual() {
+      if (!lojaAtualId) return;
+      const pedidos = obterPedidosSeguroPatch();
+      const ids = Object.keys(pedidos).filter(
+        (id) => pedidos[id] && String(pedidos[id].statusPedido || "").toUpperCase() !== "CANCELADO"
+      );
+      if (!ids.length) return alert("Não há pedidos ativos para fechar o caixa.");
+
+      const entreguesIds = ids.filter((id) => obterEtapaPedido(pedidos[id]) === "entregue");
+      const abertosIds = ids.filter((id) => obterEtapaPedido(pedidos[id]) !== "entregue");
+
+      let idsParaMover = entreguesIds;
+      if (abertosIds.length > 0) {
+        const moverTudo = confirm(
+          `Existem ${abertosIds.length} pedido(s) em aberto.\nOK = Mover TODOS (${ids.length}) para o histórico.\nCancelar = Mover apenas os ENTREGUES (${entreguesIds.length}).`
+        );
+        idsParaMover = moverTudo ? ids : entreguesIds;
+      }
+      if (!idsParaMover.length) return alert("Nenhum pedido entregue para mover ao histórico.");
+
       const tId = calcularTurnoOperacional();
-      const total = pedidos.reduce((acc, p) => acc + extrairTotalSeguroPatch(p), 0);
-      db.ref(`mom_clientes/${lojaAtualId}/turnos/${tId}`).set({
-        turnoId: tId,
-        fechadoEm: Date.now(),
-        fechadoPor: (typeof usuarioAtual !== "undefined" && usuarioAtual && usuarioAtual.email) || "",
-        total,
-        status: "FECHADO_MANUAL"
-      }).then(() => {
-        turnosCachePatch[tId] = { turnoId: tId, total, status: "FECHADO_MANUAL", fechadoEm: Date.now() };
-        renderizarHistoricoPedidos();
-        alert(`Caixa do turno ${tId} fechado! Total: R$ ${total.toFixed(2)}`);
+      const fechadoEm = Date.now();
+      const updates = {
+        [`turnos/${tId}`]: {
+          turnoId: tId,
+          fechadoEm,
+          fechadoPor: usuarioAtual?.email || "",
+          total: idsParaMover.reduce((acc, id) => acc + extrairTotalSeguroPatch(pedidos[id]), 0),
+          status: "FECHADO_MANUAL"
+        }
+      };
+
+      idsParaMover.forEach((pid) => {
+        const item = pedidos[pid] || {};
+        updates[`historico_pedidos/${pid}`] = {
+          ...item,
+          fechadoEm,
+          timestamp: item.timestamp || fechadoEm
+        };
+        updates[`pedidos/${pid}`] = null;
       });
+
+      await db.ref(`mom_clientes/${lojaAtualId}`).update(updates);
+      idsParaMover.forEach((pid) => pedidosMinimizados.delete(pid));
+      renderizarHistoricoPedidos();
     }
 
     function conferirTurnoRetroativo(turnoId) {
@@ -5725,6 +5798,25 @@ pause
       renderizarHistoricoPedidos();
     }
 
+    function parseFiltroTimestamp(dataId, horaId, fimDoDia = false) {
+      const dataVal = document.getElementById(dataId)?.value || "";
+      if (!dataVal) return null;
+      const horaVal = document.getElementById(horaId)?.value || (fimDoDia ? "23:59" : "00:00");
+      const dt = new Date(`${dataVal}T${horaVal}:${fimDoDia ? "59" : "00"}`);
+      return Number.isNaN(dt.getTime()) ? null : dt.getTime();
+    }
+
+    function filtrarPorDataHoraHistorico(lista) {
+      const ini = parseFiltroTimestamp("hist-data-ini", "hist-hora-ini", false);
+      const fim = parseFiltroTimestamp("hist-data-fim", "hist-hora-fim", true);
+      return lista.filter((item) => {
+        const ts = Number(item.timestamp || item.fechadoEm || item.atualizadoEm || item.criadoEm || 0);
+        if (ini && ts < ini) return false;
+        if (fim && ts > fim) return false;
+        return true;
+      });
+    }
+
     function renderizarHistoricoPedidos() {
       const esc = typeof escaparHtml === "function"
         ? escaparHtml
@@ -5738,8 +5830,12 @@ pause
 
       const dias = filtroHistoricoPatch === "mes" ? 30 : (filtroHistoricoPatch === "semana" ? 7 : 1);
       const corte = Date.now() - dias * 86400000;
+      const temFiltroDataHora = Boolean(
+        document.getElementById("hist-data-ini")?.value || document.getElementById("hist-data-fim")?.value
+      );
       const entries = Object.entries(obterPedidosSeguroPatch()).filter(([, p]) => {
         if (!p) return false;
+        if (temFiltroDataHora) return filtrarPorDataHoraHistorico([p]).length > 0;
         const ts = Number(p.atualizadoEm || p.criadoEm || p.timestamp || Date.now());
         return ts >= corte;
       });
