@@ -1154,7 +1154,7 @@
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1">Pausa Humana Manual (min)</label>
-                <input type="number" id="pausaHumanaMin" onchange="salvarConfigLoja(false, 'Atualizando pausa humana')" value="20" class="mom-input w-full p-3 rounded-xl text-sm font-bold" />
+                <input type="number" id="pausaHumanaMin" min="1" max="1440" onchange="const _ap = document.getElementById('atend-pausa-min'); if (_ap) _ap.value = this.value; salvarConfigLoja(false, 'Atualizando pausa humana')" value="20" class="mom-input w-full p-3 rounded-xl text-sm font-bold" />
               </div>
               <div class="flex flex-col justify-center gap-2 bg-[#0D131D] p-3 rounded-xl border border-[#25334D]">
                 <label class="flex items-center gap-2 cursor-pointer">
@@ -1237,7 +1237,7 @@
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label class="block text-xs font-bold text-slate-300 mb-1">Por quantos minutos o robô deve ficar parado sem responder?</label>
-                  <input type="number" id="atend-pausa-min" min="1" max="1440" value="20" onchange="salvarConfigLoja(false, 'Atualizando tempo de pausa do robô')" class="mom-input w-full p-3 rounded-xl text-sm font-bold" />
+                  <input type="number" id="atend-pausa-min" min="1" max="1440" value="20" onchange="const _ph = document.getElementById('pausaHumanaMin'); if (_ph) _ph.value = this.value; salvarConfigLoja(false, 'Atualizando tempo de pausa do robô')" class="mom-input w-full p-3 rounded-xl text-sm font-bold" />
                   <p class="text-[11px] text-slate-400 mt-1">Tempo em que o bot fica silencioso na conversa após intervenção/chamado humano.</p>
                 </div>
 
@@ -5507,7 +5507,7 @@ pause
         configAtual.msgAniversario = document.getElementById("msg-aniversario-padrao").value.trim();
       }
 
-      const pausaHumano = Number(document.getElementById("atend-pausa-min").value) || Number(document.getElementById("pausaHumanaMin").value) || 20;
+      const pausaHumano = Number(document.getElementById("pausaHumanaMin").value) || Number(document.getElementById("atend-pausa-min").value) || 20;
       configAtual.pausaHumanaMin = pausaHumano;
       configAtual.atendimento = {
         temAtendenteWhatsapp: document.getElementById("chk-tem-atendente-whatsapp").checked,
