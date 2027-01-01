@@ -1433,7 +1433,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#25334D] pb-4">
               <div>
                 <h2 class="text-lg font-extrabold text-white">Produtos Sincronizados, Preços, Descontos & Estoque</h2>
-                <p class="text-xs text-slate-400">Defina preço, desconto, estoque ilimitado ou quantidade e use o botão <strong>Esgotado</strong> para cortes rápidos.</p>
+                <p class="text-xs text-slate-400">Defina preço, desconto, estoque ilimitado ou quantidade e use o botão <strong>Esgotado</strong> para cortes rápidos. Tudo permanece em rascunho até clicar em <strong>Salvar Produtos</strong>.</p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <button type="button" onclick="importarProdutosDoCardapioTexto()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/40">
@@ -1448,10 +1448,155 @@
               </div>
             </div>
 
+            <!-- BARRA SUPERIOR: BUSCA, CHIPS, CONTADORES E DESFAZER -->
+            <div class="bg-[#0D131D] p-4 rounded-xl border border-[#25334D] space-y-3">
+              <div class="flex flex-wrap items-center gap-3">
+                <div class="flex-1 min-w-[220px]">
+                  <input
+                    type="text"
+                    id="produtos-busca"
+                    oninput="filtrarProdutosTabela()"
+                    placeholder="Buscar por trecho (ex: bacon, lanche, refrigerante) em nome ou categoria..."
+                    class="mom-input w-full px-3.5 py-2 rounded-xl text-xs"
+                  />
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                  <span class="px-2.5 py-1.5 rounded-lg bg-[#151D2B] border border-[#25334D] text-[#1CC6FF]">
+                    <span id="prod-contador-selecionados" class="tabular-nums">0</span> selecionados
+                  </span>
+                  <span class="px-2.5 py-1.5 rounded-lg bg-[#151D2B] border border-[#25334D] text-amber-300">
+                    <span id="prod-contador-alterados" class="tabular-nums">0</span> alterados
+                  </span>
+                  <button
+                    type="button"
+                    id="btn-prod-desfazer"
+                    onclick="desfazerUltimaAcaoProdutos()"
+                    disabled
+                    class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-300 border border-[#25334D] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    ↶ Desfazer última ação
+                  </button>
+                </div>
+              </div>
+
+              <!-- CHIPS DE FILTRO -->
+              <div class="flex flex-wrap items-center gap-1.5" id="produtos-chips-filtro">
+                <button type="button" data-filtro="todos" onclick="definirFiltroChipProdutos('todos')" class="prod-chip-btn px-3 py-1.5 rounded-lg text-xs font-bold mom-gradient-btn">
+                  Todos
+                </button>
+                <button type="button" data-filtro="selecionados" onclick="definirFiltroChipProdutos('selecionados')" class="prod-chip-btn px-3 py-1.5 rounded-lg text-xs font-bold mom-chip-neutro">
+                  Selecionados
+                </button>
+                <button type="button" data-filtro="desconto" onclick="definirFiltroChipProdutos('desconto')" class="prod-chip-btn px-3 py-1.5 rounded-lg text-xs font-bold mom-chip-neutro">
+                  Com desconto
+                </button>
+                <button type="button" data-filtro="esgotados" onclick="definirFiltroChipProdutos('esgotados')" class="prod-chip-btn px-3 py-1.5 rounded-lg text-xs font-bold mom-chip-neutro">
+                  Esgotados
+                </button>
+                <button type="button" data-filtro="ocultar_cabecalhos" onclick="alternarOcultarCabecalhosProdutos()" id="btn-chip-ocultar-cabecalhos" class="px-3 py-1.5 rounded-lg text-xs font-bold mom-chip-neutro">
+                  Ocultar cabeçalhos
+                </button>
+              </div>
+            </div>
+
+            <!-- PAINEL DE AÇÕES EM MASSA (APENAS SELECIONADOS) -->
+            <div class="bg-[#0D131D] p-4 rounded-xl border border-[#9D4EDD]/40 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-purple-300">
+                  Ações em Massa (aplicadas apenas aos itens marcados)
+                </div>
+                <span class="text-[11px] text-slate-400">Rascunho em memória até clicar em <strong>Salvar Produtos</strong></span>
+              </div>
+
+              <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
+                <!-- DESCONTO -->
+                <div class="bg-[#151D2B] p-3 rounded-xl border border-[#25334D] space-y-2">
+                  <div class="font-extrabold text-[#1CC6FF]">Desconto</div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <select id="massa-desc-unidade" class="mom-input px-2 py-1.5 rounded-lg text-xs font-bold">
+                      <option value="pct">%</option>
+                      <option value="brl">R$</option>
+                    </select>
+                    <select id="massa-desc-modo" class="mom-input px-2 py-1.5 rounded-lg text-xs font-bold">
+                      <option value="definir">Definir</option>
+                      <option value="somar">Somar</option>
+                      <option value="subtrair">Subtrair</option>
+                      <option value="limpar">Limpar</option>
+                    </select>
+                    <input type="number" step="0.01" min="0" id="massa-desc-valor" placeholder="Valor" class="mom-input w-20 px-2 py-1.5 rounded-lg text-xs font-bold" />
+                    <button type="button" onclick="aplicarDescontoEmMassa()" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#1CC6FF] text-slate-950 hover:brightness-110">
+                      Aplicar
+                    </button>
+                  </div>
+                </div>
+
+                <!-- PREÇO -->
+                <div class="bg-[#151D2B] p-3 rounded-xl border border-[#25334D] space-y-2">
+                  <div class="font-extrabold text-emerald-400">Preço</div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <select id="massa-preco-unidade" class="mom-input px-2 py-1.5 rounded-lg text-xs font-bold">
+                      <option value="pct">%</option>
+                      <option value="brl">R$</option>
+                    </select>
+                    <select id="massa-preco-modo" class="mom-input px-2 py-1.5 rounded-lg text-xs font-bold">
+                      <option value="definir">Definir</option>
+                      <option value="aumentar">Aumentar</option>
+                      <option value="diminuir">Diminuir</option>
+                    </select>
+                    <input type="number" step="0.01" min="0" id="massa-preco-valor" placeholder="Valor" class="mom-input w-20 px-2 py-1.5 rounded-lg text-xs font-bold" />
+                    <select id="massa-preco-arred" class="mom-input px-2 py-1.5 rounded-lg text-xs font-bold" title="Arredondamento">
+                      <option value="exato">Exato</option>
+                      <option value="90">.90</option>
+                      <option value="50">.50</option>
+                    </select>
+                    <button type="button" onclick="aplicarPrecoEmMassa()" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-500 text-slate-950 hover:brightness-110">
+                      Aplicar
+                    </button>
+                  </div>
+                </div>
+
+                <!-- ESTOQUE & STATUS -->
+                <div class="bg-[#151D2B] p-3 rounded-xl border border-[#25334D] space-y-2">
+                  <div class="font-extrabold text-amber-300">Estoque & Status</div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="aplicarEstoqueIlimitadoEmMassa(true)" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-[#1C2638] text-[#1CC6FF] border border-[#1CC6FF]/30">
+                      Ilimitado: Marcar
+                    </button>
+                    <button type="button" onclick="aplicarEstoqueIlimitadoEmMassa(false)" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-[#1C2638] text-slate-300 border border-[#25334D]">
+                      Desmarcar
+                    </button>
+                    <select id="massa-qtd-modo" class="mom-input px-2 py-1 rounded-lg text-[11px] font-bold">
+                      <option value="definir">QTD Definir</option>
+                      <option value="somar">QTD Somar</option>
+                      <option value="subtrair">QTD Subtrair</option>
+                    </select>
+                    <input type="number" min="0" id="massa-qtd-valor" placeholder="0" class="mom-input w-16 px-2 py-1 rounded-lg text-[11px] font-bold" />
+                    <button type="button" onclick="aplicarQtdEmMassa()" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-400 text-slate-950">
+                      OK
+                    </button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <button type="button" onclick="aplicarEsgotadoEmMassa(false)" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                      ✓ Disponível
+                    </button>
+                    <button type="button" onclick="aplicarEsgotadoEmMassa(true)" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                      🚫 Esgotado
+                    </button>
+                    <button type="button" onclick="excluirSelecionadosProdutos()" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-rose-600 text-white hover:brightness-110 ml-auto">
+                      🗑 Excluir selecionados
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr class="border-b border-[#25334D] text-[11px] uppercase text-slate-400">
+                    <th class="p-2.5 w-10 text-center">
+                      <input type="checkbox" id="chk-selecionar-todos-produtos" onchange="alternarSelecionarTodosVisiveis(this.checked)" class="w-4 h-4 accent-[#1CC6FF]" title="Selecionar todos os visíveis" />
+                    </th>
                     <th class="p-2.5">Nome do Produto</th>
                     <th class="p-2.5">Preço (R$)</th>
                     <th class="p-2.5">Desconto</th>
@@ -1702,17 +1847,10 @@
               <h2 class="text-lg font-extrabold text-white">Histórico de Pedidos & Conferência de Turnos</h2>
               <p class="text-xs text-slate-400">Filtre por dia, semana ou mês e confira turnos encerrados automaticamente sem clique em Fechar Caixa.</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2 text-xs font-extrabold">
+            <div class="flex flex-wrap gap-2 text-xs font-extrabold">
               <button type="button" onclick="setFiltroHistorico('dia')" id="hist-btn-dia" class="px-3 py-1.5 rounded-xl mom-gradient-btn">Dia</button>
               <button type="button" onclick="setFiltroHistorico('semana')" id="hist-btn-semana" class="px-3 py-1.5 rounded-xl bg-[#0D131D] text-slate-300 border border-[#25334D]">Semana</button>
               <button type="button" onclick="setFiltroHistorico('mes')" id="hist-btn-mes" class="px-3 py-1.5 rounded-xl bg-[#0D131D] text-slate-300 border border-[#25334D]">Mês</button>
-              <div class="flex flex-wrap items-center gap-2 mt-2">
-                <input id="hist-data-ini" type="date" onchange="renderizarHistoricoPedidos()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200" />
-                <input id="hist-hora-ini" type="time" onchange="renderizarHistoricoPedidos()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200" />
-                <span class="text-slate-500 text-xs">até</span>
-                <input id="hist-data-fim" type="date" onchange="renderizarHistoricoPedidos()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200" />
-                <input id="hist-hora-fim" type="time" onchange="renderizarHistoricoPedidos()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200" />
-              </div>
             </div>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -3554,6 +3692,301 @@ pause
       return Math.max(0, preco - valDesc);
     }
 
+    let produtosSelecionadosIds = new Set();
+    let produtosAlteradosIds = new Set();
+    let produtosPilhaUndo = [];
+    let produtosFiltroChipAtual = "todos";
+    let produtosOcultarCabecalhos = false;
+    let produtosBuscaTermo = "";
+    let _prodUidCounter = 1;
+
+    function garantirIdProduto(p) {
+      if (!p._uid) {
+        p._uid = "prod_" + Date.now() + "_" + (_prodUidCounter++);
+      }
+      return p._uid;
+    }
+
+    function clonarProdutosSnapshot() {
+      return (produtosSincronizadosCache || []).map((p) => ({ ...p }));
+    }
+
+    function registrarEstadoUndoProdutos() {
+      produtosPilhaUndo.push({
+        lista: clonarProdutosSnapshot(),
+        selecionados: Array.from(produtosSelecionadosIds),
+        alterados: Array.from(produtosAlteradosIds)
+      });
+      if (produtosPilhaUndo.length > 30) produtosPilhaUndo.shift();
+      atualizarContadoresProdutos();
+    }
+
+    function desfazerUltimaAcaoProdutos() {
+      if (!produtosPilhaUndo.length) return;
+      const snap = produtosPilhaUndo.pop();
+      produtosSincronizadosCache = snap.lista;
+      produtosSelecionadosIds = new Set(snap.selecionados);
+      produtosAlteradosIds = new Set(snap.alterados);
+      renderizarTabelaProdutosSincronizados();
+      definirProgresso(100, "Última ação desfeita no rascunho!", false);
+    }
+
+    function atualizarContadoresProdutos() {
+      const elSel = document.getElementById("prod-contador-selecionados");
+      const elAlt = document.getElementById("prod-contador-alterados");
+      const btnUndo = document.getElementById("btn-prod-desfazer");
+      if (elSel) elSel.innerText = produtosSelecionadosIds.size;
+      if (elAlt) elAlt.innerText = produtosAlteradosIds.size;
+      if (btnUndo) btnUndo.disabled = produtosPilhaUndo.length === 0;
+    }
+
+    function ehCabecalhoProduto(p) {
+      const preco = Number(p.preco) || 0;
+      const nome = String(p.nome || "").trim();
+      return preco <= 0 || /^===/.test(nome) || /^\[.*\]$/.test(nome);
+    }
+
+    function temDescontoProduto(p) {
+      const raw = String(p.desconto || "0").trim();
+      if (!raw || raw === "0") return false;
+      const num = Number(raw.replace("%", "").replace("R$", "").replace(",", ".").trim()) || 0;
+      return num > 0;
+    }
+
+    function produtoPassaNosFiltros(p) {
+      const uid = garantirIdProduto(p);
+      const termo = (produtosBuscaTermo || "").toLowerCase().trim();
+      if (termo) {
+        const nome = String(p.nome || "").toLowerCase();
+        const cat = String(p.categoria || "").toLowerCase();
+        if (!nome.includes(termo) && !cat.includes(termo)) return false;
+      }
+
+      if (produtosOcultarCabecalhos && ehCabecalhoProduto(p)) return false;
+
+      if (produtosFiltroChipAtual === "selecionados" && !produtosSelecionadosIds.has(uid)) return false;
+      if (produtosFiltroChipAtual === "desconto" && !temDescontoProduto(p)) return false;
+      if (produtosFiltroChipAtual === "esgotados") {
+        const ilimitado = p.estoqueIlimitado !== false;
+        const qtd = Math.max(0, Number(p.quantidade) || 0);
+        const esgotado = !!p.esgotado || (!ilimitado && qtd <= 0);
+        if (!esgotado) return false;
+      }
+      return true;
+    }
+
+    function filtrarProdutosTabela() {
+      const el = document.getElementById("produtos-busca");
+      produtosBuscaTermo = el ? el.value : "";
+      renderizarTabelaProdutosSincronizados();
+    }
+
+    function definirFiltroChipProdutos(filtro) {
+      produtosFiltroChipAtual = filtro;
+      document.querySelectorAll(".prod-chip-btn").forEach((btn) => {
+        if (btn.dataset.filtro === filtro) {
+          btn.className = "prod-chip-btn px-3 py-1.5 rounded-lg text-xs font-bold mom-gradient-btn";
+        } else {
+          btn.className = "prod-chip-btn px-3 py-1.5 rounded-lg text-xs font-bold mom-chip-neutro";
+        }
+      });
+      renderizarTabelaProdutosSincronizados();
+    }
+
+    function alternarOcultarCabecalhosProdutos() {
+      produtosOcultarCabecalhos = !produtosOcultarCabecalhos;
+      const btn = document.getElementById("btn-chip-ocultar-cabecalhos");
+      if (btn) {
+        btn.className = produtosOcultarCabecalhos
+          ? "px-3 py-1.5 rounded-lg text-xs font-bold bg-[#1CC6FF]/20 text-[#1CC6FF] border border-[#1CC6FF]/50"
+          : "px-3 py-1.5 rounded-lg text-xs font-bold mom-chip-neutro";
+      }
+      renderizarTabelaProdutosSincronizados();
+    }
+
+    function alternarSelecaoProduto(uid, checked) {
+      if (checked) produtosSelecionadosIds.add(uid);
+      else produtosSelecionadosIds.delete(uid);
+      atualizarContadoresProdutos();
+      const chkTodos = document.getElementById("chk-selecionar-todos-produtos");
+      if (chkTodos) {
+        const visiveis = produtosSincronizadosCache.filter(produtoPassaNosFiltros);
+        chkTodos.checked = visiveis.length > 0 && visiveis.every((p) => produtosSelecionadosIds.has(garantirIdProduto(p)));
+      }
+    }
+
+    function alternarSelecionarTodosVisiveis(checked) {
+      produtosSincronizadosCache.forEach((p) => {
+        if (produtoPassaNosFiltros(p)) {
+          const uid = garantirIdProduto(p);
+          if (checked) produtosSelecionadosIds.add(uid);
+          else produtosSelecionadosIds.delete(uid);
+        }
+      });
+      renderizarTabelaProdutosSincronizados();
+    }
+
+    function aplicarArredondamentoPreco(valor, modo) {
+      const v = Math.max(0, Number(valor) || 0);
+      if (modo === "90") return Math.max(0, Math.floor(v) + 0.90);
+      if (modo === "50") return Math.max(0, Math.floor(v) + 0.50);
+      return Number(v.toFixed(2));
+    }
+
+    function obterSelecionadosIndices() {
+      const idxs = [];
+      produtosSincronizadosCache.forEach((p, idx) => {
+        if (produtosSelecionadosIds.has(garantirIdProduto(p))) idxs.push(idx);
+      });
+      return idxs;
+    }
+
+    function aplicarDescontoEmMassa() {
+      const idxs = obterSelecionadosIndices();
+      if (!idxs.length) {
+        alert("Selecione ao menos um produto marcando a caixa de seleção.");
+        return;
+      }
+      const unidade = document.getElementById("massa-desc-unidade")?.value || "pct";
+      const modo = document.getElementById("massa-desc-modo")?.value || "definir";
+      const valInput = Math.max(0, Number(document.getElementById("massa-desc-valor")?.value) || 0);
+
+      registrarEstadoUndoProdutos();
+      idxs.forEach((idx) => {
+        const p = produtosSincronizadosCache[idx];
+        const uid = garantirIdProduto(p);
+        if (modo === "limpar") {
+          p.desconto = "0";
+        } else {
+          const atualRaw = String(p.desconto || "0").trim();
+          const atualNum = Math.max(0, Number(atualRaw.replace("%", "").replace("R$", "").replace(",", ".")) || 0);
+          let novo = atualNum;
+          if (modo === "definir") novo = valInput;
+          else if (modo === "somar") novo = atualNum + valInput;
+          else if (modo === "subtrair") novo = Math.max(0, atualNum - valInput);
+          if (unidade === "pct") {
+            novo = Math.min(100, Math.max(0, novo));
+            p.desconto = novo === 0 ? "0" : `${Number(novo.toFixed(2))}%`;
+          } else {
+            p.desconto = novo === 0 ? "0" : `${Number(novo.toFixed(2))}`;
+          }
+        }
+        produtosAlteradosIds.add(uid);
+      });
+      renderizarTabelaProdutosSincronizados();
+      definirProgresso(100, `Desconto aplicado em ${idxs.length} item(ns) (rascunho).`, false);
+    }
+
+    function aplicarPrecoEmMassa() {
+      const idxs = obterSelecionadosIndices();
+      if (!idxs.length) {
+        alert("Selecione ao menos um produto marcando a caixa de seleção.");
+        return;
+      }
+      const unidade = document.getElementById("massa-preco-unidade")?.value || "pct";
+      const modo = document.getElementById("massa-preco-modo")?.value || "definir";
+      const valInput = Math.max(0, Number(document.getElementById("massa-preco-valor")?.value) || 0);
+      const arred = document.getElementById("massa-preco-arred")?.value || "exato";
+
+      registrarEstadoUndoProdutos();
+      idxs.forEach((idx) => {
+        const p = produtosSincronizadosCache[idx];
+        const uid = garantirIdProduto(p);
+        const atual = Math.max(0, Number(p.preco) || 0);
+        let novo = atual;
+        if (modo === "definir") {
+          novo = unidade === "pct" ? atual * (valInput / 100) : valInput;
+        } else if (modo === "aumentar") {
+          novo = unidade === "pct" ? atual * (1 + valInput / 100) : atual + valInput;
+        } else if (modo === "diminuir") {
+          novo = unidade === "pct" ? atual * (1 - valInput / 100) : atual - valInput;
+        }
+        p.preco = aplicarArredondamentoPreco(novo, arred);
+        produtosAlteradosIds.add(uid);
+      });
+      renderizarTabelaProdutosSincronizados();
+      definirProgresso(100, `Preço atualizado em ${idxs.length} item(ns) (rascunho).`, false);
+    }
+
+    function aplicarEstoqueIlimitadoEmMassa(marcar) {
+      const idxs = obterSelecionadosIndices();
+      if (!idxs.length) {
+        alert("Selecione ao menos um produto marcando a caixa de seleção.");
+        return;
+      }
+      registrarEstadoUndoProdutos();
+      idxs.forEach((idx) => {
+        const p = produtosSincronizadosCache[idx];
+        p.estoqueIlimitado = !!marcar;
+        produtosAlteradosIds.add(garantirIdProduto(p));
+      });
+      renderizarTabelaProdutosSincronizados();
+      definirProgresso(100, `Estoque ilimitado atualizado em ${idxs.length} item(ns).`, false);
+    }
+
+    function aplicarQtdEmMassa() {
+      const idxs = obterSelecionadosIndices();
+      if (!idxs.length) {
+        alert("Selecione ao menos um produto marcando a caixa de seleção.");
+        return;
+      }
+      const modo = document.getElementById("massa-qtd-modo")?.value || "definir";
+      const valInput = Math.max(0, Number(document.getElementById("massa-qtd-valor")?.value) || 0);
+
+      registrarEstadoUndoProdutos();
+      idxs.forEach((idx) => {
+        const p = produtosSincronizadosCache[idx];
+        const atual = Math.max(0, Number(p.quantidade) || 0);
+        let novo = atual;
+        if (modo === "definir") novo = valInput;
+        else if (modo === "somar") novo = atual + valInput;
+        else if (modo === "subtrair") novo = Math.max(0, atual - valInput);
+        p.estoqueIlimitado = false;
+        p.quantidade = novo;
+        p.esgotado = novo <= 0;
+        produtosAlteradosIds.add(garantirIdProduto(p));
+      });
+      renderizarTabelaProdutosSincronizados();
+      definirProgresso(100, `Quantidade atualizada em ${idxs.length} item(ns).`, false);
+    }
+
+    function aplicarEsgotadoEmMassa(esgotado) {
+      const idxs = obterSelecionadosIndices();
+      if (!idxs.length) {
+        alert("Selecione ao menos um produto marcando a caixa de seleção.");
+        return;
+      }
+      registrarEstadoUndoProdutos();
+      idxs.forEach((idx) => {
+        const p = produtosSincronizadosCache[idx];
+        p.esgotado = !!esgotado;
+        if (!esgotado && !p.estoqueIlimitado && (Number(p.quantidade) || 0) <= 0) {
+          p.quantidade = 1;
+        }
+        produtosAlteradosIds.add(garantirIdProduto(p));
+      });
+      renderizarTabelaProdutosSincronizados();
+      definirProgresso(100, `Status atualizado em ${idxs.length} item(ns).`, false);
+    }
+
+    function excluirSelecionadosProdutos() {
+      const idxs = obterSelecionadosIndices();
+      if (!idxs.length) {
+        alert("Selecione ao menos um produto para excluir.");
+        return;
+      }
+      if (!confirm(`Deseja realmente excluir ${idxs.length} produto(s) selecionado(s) do rascunho?`)) return;
+      registrarEstadoUndoProdutos();
+      const removerSet = new Set(idxs.map((i) => garantirIdProduto(produtosSincronizadosCache[i])));
+      produtosSincronizadosCache = produtosSincronizadosCache.filter((p) => !removerSet.has(garantirIdProduto(p)));
+      removerSet.forEach((uid) => {
+        produtosSelecionadosIds.delete(uid);
+        produtosAlteradosIds.delete(uid);
+      });
+      renderizarTabelaProdutosSincronizados();
+      definirProgresso(100, `${idxs.length} produto(s) removido(s) do rascunho.`, false);
+    }
+
     function renderizarTabelaProdutosSincronizados() {
       const tbody = document.getElementById("tabela-produtos-sincronizados");
       if (!tbody) return;
@@ -3561,25 +3994,36 @@ pause
       if (!Array.isArray(produtosSincronizadosCache) || produtosSincronizadosCache.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="8" class="p-4 text-center text-slate-400">
+            <td colspan="9" class="p-4 text-center text-slate-400">
               Nenhum produto na tabela ainda. Clique em <strong>+ Novo Produto</strong> ou <strong>↻ Puxar do Cardápio</strong>.
             </td>
           </tr>
         `;
+        atualizarContadoresProdutos();
         atualizarAlertasPendenciasPlano();
         return;
       }
 
-      tbody.innerHTML = produtosSincronizadosCache.map((p, idx) => {
+      const linhasHtml = [];
+      produtosSincronizadosCache.forEach((p, idx) => {
+        const uid = garantirIdProduto(p);
+        if (!produtoPassaNosFiltros(p)) return;
+
+        const selecionado = produtosSelecionadosIds.has(uid);
+        const alterado = produtosAlteradosIds.has(uid);
         const ilimitado = p.estoqueIlimitado !== false;
         const qtd = Math.max(0, Number(p.quantidade) || 0);
         const esgotado = !!p.esgotado || (!ilimitado && qtd <= 0);
         const precoFinal = calcularPrecoFinalItem(p);
 
-        return `
-          <tr class="${esgotado ? 'bg-rose-950/20' : ''}">
+        linhasHtml.push(`
+          <tr class="${esgotado ? 'bg-rose-950/20' : ''} ${alterado ? 'ring-1 ring-inset ring-amber-400/40' : ''}">
+            <td class="p-2 text-center">
+              <input type="checkbox" ${selecionado ? "checked" : ""} onchange="alternarSelecaoProduto('${uid}', this.checked)" class="w-4 h-4 accent-[#1CC6FF]" />
+            </td>
             <td class="p-2">
               <input type="text" value="${escaparHtml(p.nome || "")}" onchange="atualizarCampoProduto(${idx}, 'nome', this.value)" placeholder="Nome do produto" class="mom-input w-44 p-2 rounded-lg text-xs font-bold" />
+              ${p.categoria ? `<div class="text-[10px] text-slate-400 mt-0.5">${escaparHtml(p.categoria)}</div>` : ""}
             </td>
             <td class="p-2">
               <input type="number" step="0.01" min="0" value="${Number(p.preco) || 0}" onchange="atualizarCampoProduto(${idx}, 'preco', this.value)" class="mom-input w-24 p-2 rounded-lg text-xs font-bold" />
@@ -3607,60 +4051,86 @@ pause
               </button>
             </td>
           </tr>
-        `;
-      }).join("");
+        `);
+      });
 
+      tbody.innerHTML = linhasHtml.length
+        ? linhasHtml.join("")
+        : `<tr><td colspan="9" class="p-4 text-center text-slate-400">Nenhum produto corresponde aos filtros atuais.</td></tr>`;
+
+      const chkTodos = document.getElementById("chk-selecionar-todos-produtos");
+      if (chkTodos) {
+        const visiveis = produtosSincronizadosCache.filter(produtoPassaNosFiltros);
+        chkTodos.checked = visiveis.length > 0 && visiveis.every((p) => produtosSelecionadosIds.has(garantirIdProduto(p)));
+      }
+
+      atualizarContadoresProdutos();
       atualizarAlertasPendenciasPlano();
     }
 
     function adicionarLinhaProduto() {
+      registrarEstadoUndoProdutos();
       definirProgresso(50, "Adicionando novo item à tabela de produtos...", true);
-      produtosSincronizadosCache.push({
+      const novo = {
+        _uid: "prod_" + Date.now() + "_" + (_prodUidCounter++),
         nome: "",
         preco: 0,
         desconto: "0",
         estoqueIlimitado: true,
         quantidade: 0,
         esgotado: false
-      });
+      };
+      produtosSincronizadosCache.push(novo);
+      produtosAlteradosIds.add(novo._uid);
       renderizarTabelaProdutosSincronizados();
       definirProgresso(100, "Novo item adicionado!", false);
     }
 
     function atualizarCampoProduto(idx, campo, valor) {
       if (!produtosSincronizadosCache[idx]) return;
+      registrarEstadoUndoProdutos();
       definirProgresso(55, `Atualizando item #${idx + 1} (${campo})...`, true);
+      const item = produtosSincronizadosCache[idx];
       if (campo === "preco") {
-        produtosSincronizadosCache[idx].preco = Math.max(0, Number(valor) || 0);
+        item.preco = Math.max(0, Number(valor) || 0);
       } else if (campo === "estoqueIlimitado") {
-        produtosSincronizadosCache[idx].estoqueIlimitado = !!valor;
+        item.estoqueIlimitado = !!valor;
       } else if (campo === "quantidade") {
         const q = Math.max(0, Number(valor) || 0);
-        produtosSincronizadosCache[idx].quantidade = q;
-        if (q === 0 && !produtosSincronizadosCache[idx].estoqueIlimitado) {
-          produtosSincronizadosCache[idx].esgotado = true;
+        item.quantidade = q;
+        if (q === 0 && !item.estoqueIlimitado) {
+          item.esgotado = true;
         }
       } else {
-        produtosSincronizadosCache[idx][campo] = valor;
+        item[campo] = valor;
       }
+      produtosAlteradosIds.add(garantirIdProduto(item));
       renderizarTabelaProdutosSincronizados();
       definirProgresso(100, "Item atualizado na tabela!", false);
     }
 
     function alternarEsgotadoProduto(idx) {
       if (!produtosSincronizadosCache[idx]) return;
+      registrarEstadoUndoProdutos();
       definirProgresso(55, "Atualizando disponibilidade do item...", true);
-      const atual = !!produtosSincronizadosCache[idx].esgotado;
-      produtosSincronizadosCache[idx].esgotado = !atual;
-      if (!produtosSincronizadosCache[idx].esgotado && !produtosSincronizadosCache[idx].estoqueIlimitado && (Number(produtosSincronizadosCache[idx].quantidade) || 0) <= 0) {
-        produtosSincronizadosCache[idx].quantidade = 1;
+      const item = produtosSincronizadosCache[idx];
+      const atual = !!item.esgotado;
+      item.esgotado = !atual;
+      if (!item.esgotado && !item.estoqueIlimitado && (Number(item.quantidade) || 0) <= 0) {
+        item.quantidade = 1;
       }
+      produtosAlteradosIds.add(garantirIdProduto(item));
       renderizarTabelaProdutosSincronizados();
       definirProgresso(100, "Disponibilidade atualizada!", false);
     }
 
     function removerLinhaProduto(idx) {
+      if (!produtosSincronizadosCache[idx]) return;
+      registrarEstadoUndoProdutos();
       definirProgresso(50, "Removendo item da tabela...", true);
+      const uid = garantirIdProduto(produtosSincronizadosCache[idx]);
+      produtosSelecionadosIds.delete(uid);
+      produtosAlteradosIds.delete(uid);
       produtosSincronizadosCache.splice(idx, 1);
       renderizarTabelaProdutosSincronizados();
       definirProgresso(100, "Item removido!", false);
@@ -3675,6 +4145,7 @@ pause
         return;
       }
 
+      registrarEstadoUndoProdutos();
       definirProgresso(35, "Extraindo itens do texto do cardápio...", true);
       const linhas = fonteTexto.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("==="));
       const existentes = new Set(produtosSincronizadosCache.map((p) => (p.nome || "").toLowerCase().trim()));
@@ -3691,14 +4162,17 @@ pause
 
         if (nomeLimpo && !existentes.has(nomeLimpo.toLowerCase())) {
           existentes.add(nomeLimpo.toLowerCase());
-          produtosSincronizadosCache.push({
+          const novo = {
+            _uid: "prod_" + Date.now() + "_" + (_prodUidCounter++),
             nome: nomeLimpo,
             preco,
             desconto: "0",
             estoqueIlimitado: true,
             quantidade: 0,
             esgotado: false
-          });
+          };
+          produtosSincronizadosCache.push(novo);
+          produtosAlteradosIds.add(novo._uid);
           adicionados++;
         }
         if (i % 5 === 0) {
@@ -3719,7 +4193,7 @@ pause
           const ilimitado = p.estoqueIlimitado !== false;
           const qtd = Math.max(0, Number(p.quantidade) || 0);
           const esgotado = !!p.esgotado || (!ilimitado && qtd <= 0);
-          return {
+          const obj = {
             nome: p.nome.trim(),
             preco: Math.max(0, Number(p.preco) || 0),
             desconto: String(p.desconto || "0").trim(),
@@ -3728,6 +4202,8 @@ pause
             quantidade: ilimitado ? 0 : qtd,
             esgotado
           };
+          if (p.categoria) obj.categoria = p.categoria;
+          return obj;
         });
 
       const esgotadosLista = listaLimpa.filter((p) => p.esgotado).map((p) => p.nome);
@@ -3749,6 +4225,9 @@ pause
         ])
       ).then(() => {
         produtosSincronizadosCache = listaLimpa;
+        produtosAlteradosIds.clear();
+        produtosSelecionadosIds.clear();
+        produtosPilhaUndo = [];
         renderizarTabelaProdutosSincronizados();
         if (notificar) alert("Produtos sincronizados salvos com sucesso!");
       });
@@ -3957,14 +4436,6 @@ pause
       return { texto: "Pagar na Entrega/Balcão", classe: "bg-slate-800 text-slate-300", comanda: "PAGAR NA ENTREGA/BALCAO" };
     }
 
-    const pedidosMinimizados = new Set();
-
-    function toggleMinimizarPedido(pid) {
-      if (pedidosMinimizados.has(pid)) pedidosMinimizados.delete(pid);
-      else pedidosMinimizados.add(pid);
-      renderizarQuadrantesPedidos();
-    }
-
     function renderizarCardPedidoQuadrante(pid, p, etapa) {
       const pidEsc = escaparHtml(pid);
       const retirada = ehPedidoRetirada(p);
@@ -4070,12 +4541,7 @@ pause
                 📱 ${telCli} ${horaStr ? `• ${horaStr}` : ""} ${tempoDecorrido ? `• <span class="text-amber-300 font-bold">${escaparHtml(tempoDecorrido)}</span>` : ""}
               </div>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              ${totalVal > 0 ? `<span class="text-xs font-black text-emerald-400 shrink-0">R$ ${totalVal.toFixed(2)}</span>` : ""}
-              <button type="button" onclick="toggleMinimizarPedido('${pidEsc}')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
-                ${pedidosMinimizados.has(pid) ? "►" : "▼"}
-              </button>
-            </div>
+            ${totalVal > 0 ? `<span class="text-xs font-black text-emerald-400 shrink-0">R$ ${totalVal.toFixed(2)}</span>` : ""}
           </div>
 
           <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -4086,7 +4552,6 @@ pause
             ${etapa !== "entregue" ? `<button type="button" onclick="cancelarPedidoPainel('${pidEsc}')" class="text-[10px] font-bold text-rose-400/80 hover:text-rose-300">Cancelar</button>` : ""}
           </div>
 
-          ${!pedidosMinimizados.has(pid) ? `
           <pre class="text-xs text-slate-200 whitespace-pre-wrap font-sans bg-[#151D2B] p-2.5 rounded-lg border border-[#25334D]/60">${resumoEsc}</pre>
 
           ${statusWppHtml}
@@ -4099,7 +4564,6 @@ pause
             ${botoesFluxo}
             ${btnConfirmarPix}
           </div>
-          ` : ``}
         </div>
       `;
     }
@@ -4247,21 +4711,6 @@ pause
       ultimoLogIdAlertado = "";
       somAniversarioClienteTocadoNaSessao = false;
       pedidosLojaCache = {};
-      ["infoEnderecoLoja", "atend-endereco-contato", "entrega-cep-origem", "pix-chave-manual", "pix-favorecido-manual"].forEach((campoId) => {
-        const el = document.getElementById(campoId);
-        if (el) el.value = "";
-      });
-
-      const listaLogsEl = document.getElementById("lista-logs");
-      if (listaLogsEl) {
-        listaLogsEl.innerHTML = `<p class="text-slate-500 text-sm">Nenhum registro ainda.</p>`;
-      }
-
-      const badgeOcorr = document.getElementById("badge-ocorrencias");
-      if (badgeOcorr) {
-        badgeOcorr.innerText = "0";
-        badgeOcorr.classList.add("hidden");
-      }
 
       document.getElementById("visao-master").classList.add("hidden");
       document.getElementById("tela-bloqueio").classList.add("hidden");
@@ -4820,11 +5269,6 @@ pause
           definirProgresso(100, "Arquivo enviado para a IA!", false);
         });
       };
-      reader.onerror = () => {
-        statusEl.className = "text-[11px] font-bold text-rose-400";
-        statusEl.innerText = "Erro ao ler o arquivo selecionado.";
-        definirProgresso(100, "Falha ao ler arquivo", false);
-      };
       reader.readAsDataURL(file);
     }
 
@@ -5063,15 +5507,7 @@ pause
         configAtual.msgAniversario = document.getElementById("msg-aniversario-padrao").value.trim();
       }
 
-      const pausaHumano = Math.max(
-        1,
-        Math.min(
-          240,
-          Number(document.getElementById("atend-pausa-min")?.value) ||
-          Number(document.getElementById("pausaHumanaMin")?.value) ||
-          20
-        )
-      );
+      const pausaHumano = Number(document.getElementById("atend-pausa-min").value) || Number(document.getElementById("pausaHumanaMin").value) || 20;
       configAtual.pausaHumanaMin = pausaHumano;
       configAtual.atendimento = {
         temAtendenteWhatsapp: document.getElementById("chk-tem-atendente-whatsapp").checked,
@@ -5728,51 +6164,28 @@ pause
       return m ? Number(m[1].replace(/\./g, "").replace(",", ".")) || 0 : 0;
     }
 
-    async function fecharCaixaTurnoAtual() {
-      if (!lojaAtualId) return;
-      const pedidos = obterPedidosSeguroPatch();
-      const ids = Object.keys(pedidos).filter(
-        (id) => pedidos[id] && String(pedidos[id].statusPedido || "").toUpperCase() !== "CANCELADO"
-      );
-      if (!ids.length) return alert("Não há pedidos ativos para fechar o caixa.");
-
-      const entreguesIds = ids.filter((id) => obterEtapaPedido(pedidos[id]) === "entregue");
-      const abertosIds = ids.filter((id) => obterEtapaPedido(pedidos[id]) !== "entregue");
-
-      let idsParaMover = entreguesIds;
-      if (abertosIds.length > 0) {
-        const moverTudo = confirm(
-          `Existem ${abertosIds.length} pedido(s) em aberto.\nOK = Mover TODOS (${ids.length}) para o histórico.\nCancelar = Mover apenas os ENTREGUES (${entreguesIds.length}).`
-        );
-        idsParaMover = moverTudo ? ids : entreguesIds;
-      }
-      if (!idsParaMover.length) return alert("Nenhum pedido entregue para mover ao histórico.");
-
-      const tId = calcularTurnoOperacional();
-      const fechadoEm = Date.now();
-      const updates = {
-        [`turnos/${tId}`]: {
-          turnoId: tId,
-          fechadoEm,
-          fechadoPor: usuarioAtual?.email || "",
-          total: idsParaMover.reduce((acc, id) => acc + extrairTotalSeguroPatch(pedidos[id]), 0),
-          status: "FECHADO_MANUAL"
-        }
-      };
-
-      idsParaMover.forEach((pid) => {
-        const item = pedidos[pid] || {};
-        updates[`historico_pedidos/${pid}`] = {
-          ...item,
-          fechadoEm,
-          timestamp: item.timestamp || fechadoEm
-        };
-        updates[`pedidos/${pid}`] = null;
+    function fecharCaixaTurnoAtual() {
+      if (typeof lojaAtualId === "undefined" || !lojaAtualId) return;
+      const pedidos = Object.values(obterPedidosSeguroPatch());
+      const abertos = pedidos.filter((p) => {
+        if (!p || String(p.statusPedido || "").toUpperCase() === "CANCELADO") return false;
+        const etapa = (typeof obterEtapaPedido === "function") ? obterEtapaPedido(p) : "";
+        return etapa !== "entregue";
       });
-
-      await db.ref(`mom_clientes/${lojaAtualId}`).update(updates);
-      idsParaMover.forEach((pid) => pedidosMinimizados.delete(pid));
-      renderizarHistoricoPedidos();
+      if (abertos.length && !confirm(`Ainda há ${abertos.length} pedido(s) em aberto. Deseja encerrar o turno mesmo assim?`)) return;
+      const tId = calcularTurnoOperacional();
+      const total = pedidos.reduce((acc, p) => acc + extrairTotalSeguroPatch(p), 0);
+      db.ref(`mom_clientes/${lojaAtualId}/turnos/${tId}`).set({
+        turnoId: tId,
+        fechadoEm: Date.now(),
+        fechadoPor: (typeof usuarioAtual !== "undefined" && usuarioAtual && usuarioAtual.email) || "",
+        total,
+        status: "FECHADO_MANUAL"
+      }).then(() => {
+        turnosCachePatch[tId] = { turnoId: tId, total, status: "FECHADO_MANUAL", fechadoEm: Date.now() };
+        renderizarHistoricoPedidos();
+        alert(`Caixa do turno ${tId} fechado! Total: R$ ${total.toFixed(2)}`);
+      });
     }
 
     function conferirTurnoRetroativo(turnoId) {
@@ -5798,25 +6211,6 @@ pause
       renderizarHistoricoPedidos();
     }
 
-    function parseFiltroTimestamp(dataId, horaId, fimDoDia = false) {
-      const dataVal = document.getElementById(dataId)?.value || "";
-      if (!dataVal) return null;
-      const horaVal = document.getElementById(horaId)?.value || (fimDoDia ? "23:59" : "00:00");
-      const dt = new Date(`${dataVal}T${horaVal}:${fimDoDia ? "59" : "00"}`);
-      return Number.isNaN(dt.getTime()) ? null : dt.getTime();
-    }
-
-    function filtrarPorDataHoraHistorico(lista) {
-      const ini = parseFiltroTimestamp("hist-data-ini", "hist-hora-ini", false);
-      const fim = parseFiltroTimestamp("hist-data-fim", "hist-hora-fim", true);
-      return lista.filter((item) => {
-        const ts = Number(item.timestamp || item.fechadoEm || item.atualizadoEm || item.criadoEm || 0);
-        if (ini && ts < ini) return false;
-        if (fim && ts > fim) return false;
-        return true;
-      });
-    }
-
     function renderizarHistoricoPedidos() {
       const esc = typeof escaparHtml === "function"
         ? escaparHtml
@@ -5830,12 +6224,8 @@ pause
 
       const dias = filtroHistoricoPatch === "mes" ? 30 : (filtroHistoricoPatch === "semana" ? 7 : 1);
       const corte = Date.now() - dias * 86400000;
-      const temFiltroDataHora = Boolean(
-        document.getElementById("hist-data-ini")?.value || document.getElementById("hist-data-fim")?.value
-      );
       const entries = Object.entries(obterPedidosSeguroPatch()).filter(([, p]) => {
         if (!p) return false;
-        if (temFiltroDataHora) return filtrarPorDataHoraHistorico([p]).length > 0;
         const ts = Number(p.atualizadoEm || p.criadoEm || p.timestamp || Date.now());
         return ts >= corte;
       });
