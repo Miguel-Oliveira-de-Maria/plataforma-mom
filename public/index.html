@@ -147,6 +147,8 @@
       display: block;
     }
   </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -1672,6 +1674,13 @@
               <label class="block text-xs font-extrabold uppercase tracking-wider text-[#9D4EDD]">Faixas de Distância por KM (1 faixa por linha)</label>
               <p class="text-xs text-slate-400">Formato: <code>até X km: VALOR</code>. Exemplo: <code>2: 5.00</code> (até 2 km = R$ 5,00).</p>
               <textarea id="entrega-faixas-km" rows="5" onchange="salvarConfigLoja(false, 'Atualizando faixas por KM')" placeholder="2: 5.00&#10;4: 7.00&#10;6: 10.00&#10;10: 14.00" class="mom-input w-full p-3 rounded-xl text-xs font-mono"></textarea>
+            </div>
+
+            <div style="margin-top: 12px;">
+              <label>Localização exata da loja (arraste o pino até a porta):</label>
+              <div id="mapaOrigemLoja" style="height: 260px; border-radius: 8px; margin-top: 6px;"></div>
+              <input type="hidden" id="latOrigem" />
+              <input type="hidden" id="lonOrigem" />
             </div>
           </div>
         </section>
@@ -5382,7 +5391,13 @@ pause
         const dGeo = await resGeo.json();
         if (dGeo && dGeo[0]) {
           configAtual.entrega.latOrigem = Number(dGeo[0].lat);
+          configAtual.entrega.lonOrigem = Number(dGeo[0].lon);
           configAtual.entrega.lngOrigem = Number(dGeo[0].lon);
+          atualizarCoords(Number(dGeo[0].lat), Number(dGeo[0].lon));
+          if (window._mapaOrigemLoja && window._pinoOrigemLoja) {
+            window._mapaOrigemLoja.setView([Number(dGeo[0].lat), Number(dGeo[0].lon)], 16);
+            window._pinoOrigemLoja.setLatLng([Number(dGeo[0].lat), Number(dGeo[0].lon)]);
+          }
           out.innerText = `✅ ${endereco} (GPS salvo)`;
         } else {
           out.innerText = `✅ ${endereco}`;
@@ -5534,6 +5549,13 @@ pause
       configAtual.entrega.raioMaxKm = Number(document.getElementById("entrega-raio-max").value) || 10;
       configAtual.entrega.tabelaBairros = document.getElementById("entrega-tabela-bairros").value.trim();
       configAtual.entrega.faixasKm = document.getElementById("entrega-faixas-km").value.trim();
+      const latInputVal = document.getElementById("latOrigem")?.value;
+      const lonInputVal = document.getElementById("lonOrigem")?.value;
+      if (latInputVal && !isNaN(Number(latInputVal))) configAtual.entrega.latOrigem = Number(latInputVal);
+      if (lonInputVal && !isNaN(Number(lonInputVal))) {
+        configAtual.entrega.lonOrigem = Number(lonInputVal);
+        configAtual.entrega.lngOrigem = Number(lonInputVal);
+      }
 
       configAtual.pagamentos.aceitaPix = document.getElementById("pag-aceita-pix").checked;
       configAtual.pagamentos.pixChaveQr = document.getElementById("pag-pix-chave-qr").checked;
@@ -6126,6 +6148,61 @@ pause
       }
 
       if (nome === "insights") renderizarAbaInsights();
+      if (nome === "entrega") {
+        setTimeout(() => {
+          inicializarMapaOrigemLoja();
+          if (window._mapaOrigemLoja) window._mapaOrigemLoja.invalidateSize();
+        }, 150);
+      }
+    }
+
+    function atualizarCoords(lat, lng) {
+      const latEl = document.getElementById("latOrigem");
+      const lonEl = document.getElementById("lonOrigem");
+      if (latEl) latEl.value = Number(lat).toFixed(6);
+      if (lonEl) lonEl.value = Number(lng).toFixed(6);
+      if (configAtual && configAtual.entrega) {
+        configAtual.entrega.latOrigem = Number(Number(lat).toFixed(6));
+        configAtual.entrega.lonOrigem = Number(Number(lng).toFixed(6));
+        configAtual.entrega.lngOrigem = Number(Number(lng).toFixed(6));
+      }
+    }
+
+    function inicializarMapaOrigemLoja() {
+      const el = document.getElementById("mapaOrigemLoja");
+      if (!el || typeof L === "undefined") return;
+
+      const entrega = (configAtual && configAtual.entrega) || {};
+      const latInicial = Number(entrega.latOrigem ?? entrega.lat) || -22.9964;
+      const lonInicial = Number(entrega.lonOrigem ?? entrega.lngOrigem ?? entrega.lon) || -47.5079;
+
+      if (!window._mapaOrigemLoja) {
+        const mapa = L.map("mapaOrigemLoja").setView([latInicial, lonInicial], 16);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap"
+        }).addTo(mapa);
+
+        const pino = L.marker([latInicial, lonInicial], { draggable: true }).addTo(mapa);
+
+        atualizarCoords(latInicial, lonInicial);
+
+        pino.on("dragend", () => {
+          const pos = pino.getLatLng();
+          atualizarCoords(pos.lat, pos.lng);
+        });
+
+        mapa.on("click", (e) => {
+          pino.setLatLng(e.latlng);
+          atualizarCoords(e.latlng.lat, e.latlng.lng);
+        });
+
+        window._mapaOrigemLoja = mapa;
+        window._pinoOrigemLoja = pino;
+      } else {
+        window._mapaOrigemLoja.setView([latInicial, lonInicial], 16);
+        if (window._pinoOrigemLoja) window._pinoOrigemLoja.setLatLng([latInicial, lonInicial]);
+        atualizarCoords(latInicial, lonInicial);
+      }
     }
 
     window.addEventListener("beforeunload", () => {
