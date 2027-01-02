@@ -1677,10 +1677,41 @@
             </div>
 
             <div style="margin-top: 12px;">
-              <label>Localização exata da loja (arraste o pino até a porta):</label>
-              <div id="mapaOrigemLoja" style="height: 260px; border-radius: 8px; margin-top: 6px;"></div>
+              <label style="display:block; font-size:13px; margin-bottom:6px; color:#cbd5e1;">
+                Localização exata da loja (digite o endereço ou arraste o pino até a porta):
+              </label>
+
+              <!-- Caixa de busca -->
+              <div style="display:flex; gap:8px; margin-bottom:10px;">
+                <input
+                  type="text"
+                  id="buscaEnderecoInput"
+                  placeholder="Ex: Rua José Luiz Carneiro, 123, Capivari - SP"
+                  style="flex:1; padding:10px 12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#fff;"
+                />
+                <button
+                  type="button"
+                  id="btnBuscarEndereco"
+                  style="padding:10px 16px; border-radius:8px; border:none; background:#0284c7; color:#fff; font-weight:600; cursor:pointer;"
+                >
+                  Localizar
+                </button>
+              </div>
+
+              <!-- Mapa existente -->
+              <div id="map" style="height: 320px; border-radius: 10px;"></div>
+              <div id="mapaOrigemLoja" style="display:none;"></div>
               <input type="hidden" id="latOrigem" />
               <input type="hidden" id="lonOrigem" />
+
+              <!-- Guia mostrando exatamente onde o pino parou -->
+              <div
+                id="infoPino"
+                style="margin-top:10px; padding:10px 12px; border-radius:8px; background:#0f172a; border:1px solid #334155; font-size:13px; color:#e2e8f0;"
+              >
+                <strong>📍 Ponto atual do pino:</strong> <span id="enderecoAtual">Aguardando posicionamento...</span><br>
+                <span style="color:#94a3b8; font-size:12px;">Coordenadas: <span id="coordAtual">-</span></span>
+              </div>
             </div>
           </div>
         </section>
@@ -6168,41 +6199,143 @@ pause
       }
     }
 
+    let _eventosBuscaMapaInicializados = false;
+
     function inicializarMapaOrigemLoja() {
-      const el = document.getElementById("mapaOrigemLoja");
+      const el = document.getElementById("map") || document.getElementById("mapaOrigemLoja");
       if (!el || typeof L === "undefined") return;
 
       const entrega = (configAtual && configAtual.entrega) || {};
       const latInicial = Number(entrega.latOrigem ?? entrega.lat) || -22.9964;
       const lonInicial = Number(entrega.lonOrigem ?? entrega.lngOrigem ?? entrega.lon) || -47.5079;
 
+      const inputEndereco = document.getElementById('buscaEnderecoInput');
+      const btnBuscar = document.getElementById('btnBuscarEndereco');
+      const spanEndereco = document.getElementById('enderecoAtual');
+      const spanCoord = document.getElementById('coordAtual');
+
+      // Atualiza o guia textual baseado nas coordenadas do pino (Geocoding reverso)
+      async function atualizarGuiaPino(lat, lng) {
+        if (spanCoord) spanCoord.textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+        if (spanEndereco) spanEndereco.textContent = 'Buscando endereço...';
+        atualizarCoords(lat, lng);
+
+        try {
+          const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=pt-BR`;
+          const res = await fetch(url);
+          const data = await res.json();
+
+          if (data && data.address) {
+            const a = data.address;
+            const rua = a.road || a.pedestrian || a.street || '';
+            const numero = a.house_number ? `, ${a.house_number}` : '';
+            const bairro = a.suburb || a.neighbourhood || a.city_district || '';
+            const cidade = a.city || a.town || a.village || '';
+            const uf = a.state || '';
+
+            const partes = [
+              rua + numero,
+              bairro,
+              cidade && uf ? `${cidade} - ${uf}` : (cidade || uf)
+            ].filter(Boolean);
+
+            if (spanEndereco) spanEndereco.textContent = partes.join(' • ') || data.display_name;
+          } else {
+            if (spanEndereco) spanEndereco.textContent = 'Endereço não identificado nesse ponto.';
+          }
+        } catch (err) {
+          if (spanEndereco) spanEndereco.textContent = 'Erro ao consultar endereço.';
+          console.error(err);
+        }
+      }
+
+      // Busca endereço digitado e move o pino
+      async function buscarEnderecoPorTexto() {
+        const termo = inputEndereco ? inputEndereco.value.trim() : '';
+        if (!termo) return;
+
+        if (btnBuscar) {
+          btnBuscar.disabled = true;
+          btnBuscar.textContent = 'Buscando...';
+        }
+
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(termo)}&countrycodes=br&limit=1&accept-language=pt-BR`;
+          const res = await fetch(url);
+          const results = await res.json();
+
+          if (results.length > 0) {
+            const lat = parseFloat(results[0].lat);
+            const lng = parseFloat(results[0].lon);
+
+            const map = window._mapaOrigemLoja;
+            const marker = window._pinoOrigemLoja;
+            if (map) map.setView([lat, lng], 18); // zoom bem próximo para ajustar na porta
+            if (marker) marker.setLatLng([lat, lng]);
+
+            // Atualiza o guia e salva nas suas variáveis/inputs ocultos de lat/lng se houver
+            await atualizarGuiaPino(lat, lng);
+          } else {
+            alert('Endereço não encontrado. Tente incluir a cidade e o estado (ex: Capivari - SP).');
+          }
+        } catch (err) {
+          console.error(err);
+          alert('Erro ao buscar o endereço.');
+        } finally {
+          if (btnBuscar) {
+            btnBuscar.disabled = false;
+            btnBuscar.textContent = 'Localizar';
+          }
+        }
+      }
+
       if (!window._mapaOrigemLoja) {
-        const mapa = L.map("mapaOrigemLoja").setView([latInicial, lonInicial], 16);
+        const map = L.map("map").setView([latInicial, lonInicial], 16);
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution: "© OpenStreetMap"
-        }).addTo(mapa);
+        }).addTo(map);
 
-        const pino = L.marker([latInicial, lonInicial], { draggable: true }).addTo(mapa);
+        const marker = L.marker([latInicial, lonInicial], { draggable: true }).addTo(map);
 
         atualizarCoords(latInicial, lonInicial);
 
-        pino.on("dragend", () => {
-          const pos = pino.getLatLng();
-          atualizarCoords(pos.lat, pos.lng);
+        // Quando arrastar o pino
+        marker.on('dragend', () => {
+          const pos = marker.getLatLng();
+          atualizarGuiaPino(pos.lat, pos.lng);
         });
 
-        mapa.on("click", (e) => {
-          pino.setLatLng(e.latlng);
-          atualizarCoords(e.latlng.lat, e.latlng.lng);
+        // Quando clicar em qualquer ponto do mapa (opcional, facilita muito)
+        map.on('click', (e) => {
+          marker.setLatLng(e.latlng);
+          atualizarGuiaPino(e.latlng.lat, e.latlng.lng);
         });
 
-        window._mapaOrigemLoja = mapa;
-        window._pinoOrigemLoja = pino;
+        window._mapaOrigemLoja = map;
+        window._pinoOrigemLoja = marker;
       } else {
         window._mapaOrigemLoja.setView([latInicial, lonInicial], 16);
         if (window._pinoOrigemLoja) window._pinoOrigemLoja.setLatLng([latInicial, lonInicial]);
         atualizarCoords(latInicial, lonInicial);
       }
+
+      if (!_eventosBuscaMapaInicializados) {
+        _eventosBuscaMapaInicializados = true;
+        if (btnBuscar) btnBuscar.addEventListener('click', buscarEnderecoPorTexto);
+        if (inputEndereco) {
+          inputEndereco.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              buscarEnderecoPorTexto();
+            }
+          });
+        }
+      }
+
+      // Chamada inicial ao carregar o mapa com a posição salva
+      const markerAtual = window._pinoOrigemLoja;
+      const inicial = markerAtual ? markerAtual.getLatLng() : { lat: latInicial, lng: lonInicial };
+      atualizarGuiaPino(inicial.lat, inicial.lng);
     }
 
     window.addEventListener("beforeunload", () => {
